@@ -60,7 +60,6 @@ class ServicesManager {
         self.settingsManager = settingsManager
         self.servicesManagerDelegate = servicesManagerDelegate
         self.servicesManagerDosingDelegate = servicesManagerDosingDelegate
-        restoreState()
     }
 
     public var availableServices: [ServiceDescriptor] {
@@ -180,7 +179,7 @@ class ServicesManager {
         UserDefaults.appGroup?.clearLegacyServicesState()
     }
 
-    private func restoreState() {
+    func restoreServices() {
         let rawServices = rawServices ?? UserDefaults.appGroup?.legacyServicesState ?? []
         rawServices.forEach { rawValue in
             if let service = serviceFromRawValue(rawValue) {

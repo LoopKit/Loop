@@ -29,7 +29,6 @@ class StatefulPluginManager: StatefulPluggableProvider {
     {
         self.pluginManager = pluginManager
         self.servicesManager = servicesManager
-        restoreState()
     }
 
     public var availableStatefulPluginIdentifiers: [String] {
@@ -103,7 +102,7 @@ class StatefulPluginManager: StatefulPluggableProvider {
         rawStatefulPlugins = statefulPlugins.compactMap { $0.rawValue }
     }
     
-    private func restoreState() {
+    func restoreStatefulPlugins() {
         let rawStatefulPlugins = rawStatefulPlugins ?? []
         rawStatefulPlugins.forEach { rawValue in
             if let statefulPlugin = statefulPluginFromRawValue(rawValue) {
