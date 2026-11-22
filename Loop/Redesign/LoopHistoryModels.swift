@@ -20,6 +20,12 @@ struct GlucosePoint: Equatable {
     var userEntered = false
 }
 
+/// One value of a curve, such as active insulin.
+struct TimedValue: Equatable {
+    let date: Date
+    let value: Double
+}
+
 struct BolusEvent: Equatable, Identifiable {
     let id: String
     let date: Date
@@ -246,6 +252,14 @@ struct GlucoseUnitStyle: Equatable {
         isMmol ? LoopFormat.number(mgdl / Self.mgdlPerMmol, decimals: 1) : LoopFormat.number(mgdl, decimals: 0)
     }
 
+    /// The lowest glucose a sensor reads, in mg/dL. Predictions are neither drawn nor named below it.
+    static let lowestReadable: Double = 40
+
+    /// A prediction can run far below anything a sensor reads, even below zero, so those are only called "below 2.2".
+    func formatPrediction(_ mgdl: Double) -> String {
+        mgdl < Self.lowestReadable ? "<" + format(Self.lowestReadable) : format(mgdl)
+    }
+
     /// Fixed chart scales from the design: 2–20 mmol/L on day views, 0–22 on AGP.
     var dayDomain: ClosedRange<Double> { isMmol ? 2...20 : 36...360 }
     var agpDomain: ClosedRange<Double> { isMmol ? 0...22 : 0...400 }
@@ -306,6 +320,16 @@ enum LoopFormat {
         formatter.calendar = calendar
         formatter.dateTemplate = "dMMMy"
         return formatter.string(from: start, to: end)
+    }
+
+    /// "2m", "1h 5m": how long ago, for the status pill.
+    static func ago(_ date: Date, now: Date = Date()) -> String {
+        let minutes = max(0, Int(now.timeIntervalSince(date) / 60))
+        let formatter = DateComponentsFormatter()
+        formatter.unitsStyle = .abbreviated
+        formatter.allowedUnits = minutes >= 1440 ? [.day, .hour] : minutes >= 60 ? [.hour, .minute] : [.minute]
+        formatter.zeroFormattingBehavior = minutes == 0 ? .pad : .dropAll
+        return formatter.string(from: TimeInterval(minutes * 60)) ?? ""
     }
 
     /// "13d 11h", "9h 45m", "40m" in English; abbreviated in the user's language.

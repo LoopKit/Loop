@@ -574,7 +574,7 @@ extension StoredCarbEntry {
     }
 }
 
-/// The look of one logbook row.
+/// The look of one logbook row, shared with the insulin log.
 struct LogEntryRow: View {
     let entry: LogEntry
     @Environment(\.dynamicTypeSize) private var typeSize
