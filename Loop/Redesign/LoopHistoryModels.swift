@@ -106,6 +106,18 @@ struct CarbEvent: Equatable, Identifiable {
 }
 
 /// Everything known about one day or reporting period, for InsulinTimeline.
+struct PumpLogEvent: Equatable, Identifiable {
+    enum Kind: Equatable {
+        case siteChange(String)
+        case alarm(String)
+        case resume
+    }
+
+    let id: String
+    let date: Date
+    let kind: Kind
+}
+
 struct DayHistory {
     var window: DateInterval
     var glucose: [GlucosePoint] = []
@@ -145,6 +157,9 @@ struct InsulinSplit: Equatable {
     var automaticBolus = 0.0
     /// Bolus that doesn't say whether it was manual or automatic; while there is any, the split isn't shown.
     var unclassifiedBolus = 0.0
+    /// Boluses still going in. They join the total when they should have finished, confirmed or not: some pumps take long
+    /// to confirm, and insulin missing from a total could be given again.
+    var unconfirmedBolus = 0.0
 
     var bolus: Double { manualBolus + automaticBolus + unclassifiedBolus }
     var total: Double { basal + bolus }
@@ -156,10 +171,13 @@ struct InsulinSplit: Equatable {
 }
 
 extension InsulinSplit {
-    init(basal: Double, boluses: [BolusEvent]) {
+    init(basal: Double, boluses: [BolusEvent], now: Date = Date()) {
         self.basal = basal
-        for bolus in boluses {
-            if !bolus.automaticKnown {
+        // A dose can be logged for later, and hasn't been taken until then.
+        for bolus in boluses where bolus.date <= now {
+            if let dose = bolus.dose, dose.confirmedUnits == nil, dose.endDate > now {
+                unconfirmedBolus += bolus.units
+            } else if !bolus.automaticKnown {
                 unclassifiedBolus += bolus.units
             } else if bolus.automatic {
                 automaticBolus += bolus.units
@@ -302,6 +320,11 @@ enum LoopFormat {
 }
 
 // MARK: - Store conversion boundaries
+
+extension DoseEntry {
+    /// What a bolus has given, or nil while only the pump knows: one that hasn't finished can still stop part way.
+    var confirmedUnits: Double? { deliveredUnits ?? (isMutable ? nil : programmedUnits) }
+}
 
 extension BolusEvent {
     init?(dose: DoseEntry, in interval: DateInterval) {

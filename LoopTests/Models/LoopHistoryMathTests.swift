@@ -421,7 +421,37 @@ class LoopHistoryMathTests: XCTestCase {
         XCTAssertEqual(LoopFormat.signed(0.0001), "+0.00")
     }
 
-    // MARK: Day history
+    // MARK: Day history and Logbook folding
+
+    private func logRow(_ id: String, _ minutes: Double, automaticUnits: Double? = nil, basalSummary: Bool = false) -> LogEntry {
+        LogEntry(id: id, date: at(minutes), title: id, subtitle: "", amount: "", amountColor: .primary, detail: "",
+                 icon: "plus", iconStyle: .solid(.primary), filters: [],
+                 basalChanges: basalSummary ? [BasalSegment(start: at(0), end: at(30), rate: 0, scheduledRate: 1, kind: .temp, automatic: true)] : [],
+                 automaticUnits: automaticUnits)
+    }
+
+    @MainActor
+    func testLogbookFoldsRunsOfAutomaticBolusesBetweenOtherEntries() {
+        // Newest first, as the Logbook lists them.
+        let rows = [
+            logRow("auto5", 100, automaticUnits: 0.3),
+            logRow("auto4", 95, automaticUnits: 0.2),
+            logRow("basal", 90, basalSummary: true),
+            logRow("auto3", 85, automaticUnits: 0.1),
+            logRow("carbs", 60),
+            logRow("auto2", 30, automaticUnits: 0.5),
+            logRow("manual", 20),
+            logRow("auto1", 10, automaticUnits: 0.1),
+        ]
+        let folded = LogbookModel.foldingAutomaticBoluses(rows)
+        // auto5, auto4 and auto3 fold together: the basal summary doesn't break a run, the carbs do.
+        XCTAssertEqual(folded.map(\.id), ["autorun-auto5", "basal", "carbs", "auto2", "manual", "auto1"])
+        XCTAssertEqual(folded[0].bolusRun.map(\.id), ["auto5", "auto4", "auto3"])
+        XCTAssertEqual(folded[0].date, at(100))
+        XCTAssertTrue(folded[0].matches(.loop) && folded[0].matches(.bolus))
+        XCTAssertEqual(folded[0].amount, LoopFormat.doseUnits(0.6))
+    }
+
 
     func testDayHistoryClippedToNowDropsLaterEventsAndCutsBasal() {
         var history = DayHistory(window: DateInterval(start: at(0), end: at(1440)))
@@ -434,5 +464,31 @@ class LoopHistoryMathTests: XCTestCase {
         XCTAssertEqual(clipped.glucose.count, 1)
         XCTAssertEqual(clipped.boluses.map(\.id), ["a"])
         XCTAssertEqual(clipped.basalUnits, 10, accuracy: 1e-9)
+    }
+
+    func testABolusStillGoingInIsLeftOutOfTheTotalUntilItShouldHaveFinished() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func bolus(at minutes: Double, units: Double, delivered: Double?, isMutable: Bool) -> DoseEntry {
+            DoseEntry(type: .bolus, startDate: start.addingTimeInterval(.minutes(minutes)), endDate: start.addingTimeInterval(.minutes(minutes + 3)),
+                      value: units, unit: .units, deliveredUnits: delivered, isMutable: isMutable)
+        }
+        let day = DateInterval(start: start.addingTimeInterval(.hours(-1)), duration: .hours(24))
+        let boluses = [bolus(at: 0, units: 2, delivered: nil, isMutable: true),
+                       bolus(at: 0, units: 2, delivered: 0.6, isMutable: false),
+                       bolus(at: 120, units: 4, delivered: 4, isMutable: false)].compactMap { BolusEvent(dose: $0, in: day) }
+
+        let running = InsulinSplit(basal: 1, boluses: boluses, now: start.addingTimeInterval(.minutes(1)))
+        XCTAssertEqual(running.total, 1.6, accuracy: 0.001)
+        XCTAssertEqual(running.unconfirmedBolus, 2, accuracy: 0.001)
+        // Counted from then on even if the pump hasn't confirmed it, and never before a dose logged for later.
+        let finished = InsulinSplit(basal: 1, boluses: boluses, now: start.addingTimeInterval(.minutes(4)))
+        XCTAssertEqual(finished.total, 3.6, accuracy: 0.001)
+    }
+
+    func testCarbsCanBeEditedForTwelveHours() {
+        let eaten = Date(timeIntervalSince1970: 1_800_000_000)
+        let entry = StoredCarbEntry(startDate: eaten, quantity: LoopQuantity(unit: .gram, doubleValue: 20))
+        XCTAssertTrue(entry.isInEntryWindow(at: eaten.addingTimeInterval(.hours(12))))
+        XCTAssertFalse(entry.isInEntryWindow(at: eaten.addingTimeInterval(.hours(12) + 1)))
     }
 }
