@@ -158,7 +158,11 @@ struct SettingsView: View {
                             )
                         }
                     case .favoriteFoods:
-                        FavoriteFoodsView(insightsDelegate: viewModel.favoriteFoodInsightsDelegate)
+                        if LoopInterfacePreference.useRedesign {
+                            FoodsScreen(insightsDelegate: viewModel.favoriteFoodInsightsDelegate)
+                        } else {
+                            FavoriteFoodsView(insightsDelegate: viewModel.favoriteFoodInsightsDelegate)
+                        }
                     case .trends:
                         if let historyProvider = viewModel.historyProvider {
                             // Trends brings its own navigation stack, so it is a sheet rather than a push. Done closes only Trends.

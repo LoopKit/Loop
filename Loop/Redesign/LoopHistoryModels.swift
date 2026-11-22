@@ -291,6 +291,12 @@ enum LoopFormat {
         String(format: NSLocalizedString("%1$@ g", comment: "Format string for an amount of carbohydrate in grams. (1: grams)"), number(grams, decimals: 0))
     }
 
+    /// Carbs as they were entered, which can be to a tenth of a gram.
+    static func enteredGrams(_ grams: Double) -> String {
+        let tenths = (grams * 10).rounded()
+        return String(format: NSLocalizedString("%1$@ g", comment: "Format string for an amount of carbohydrate in grams. (1: grams)"), number(tenths / 10, decimals: tenths.truncatingRemainder(dividingBy: 10) == 0 ? 0 : 1))
+    }
+
     static func signed(_ value: Double, decimals: Int = 2) -> String {
         let s = number(abs(value), decimals: decimals)
         if abs(value) < pow(10, -Double(decimals)) / 2 { return "+" + s }

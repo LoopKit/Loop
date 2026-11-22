@@ -175,4 +175,39 @@ final class InsulinScreenTests: XCTestCase {
         XCTAssertEqual(finished.total, 3.6, accuracy: 0.001, "A bolus that should have finished is never missing")
         XCTAssertEqual(finished.unconfirmedBolus, 0)
     }
+
+    // MARK: Logging a dose
+
+    @MainActor
+    func testADoseBeingLoggedCountsOnlyWhatIsStillWorking() async throws {
+        let delegate = LogDoseDelegate()
+        let viewModel = ManualEntryDoseViewModel(delegate: delegate, now: { self.noon }, debounceIntervalMilliseconds: 0)
+
+        func stillActive(takenAt minutes: Double) async throws -> Double {
+            viewModel.selectedDoseDate = at(minutes)
+            viewModel.enteredBolus = LoopQuantity(unit: .internationalUnit, doubleValue: 2)
+            // The date is debounced for 400 ms.
+            try await Task.sleep(nanoseconds: NSEC_PER_SEC)
+            let dose = try XCTUnwrap(viewModel.predictedDose)
+            XCTAssertEqual(dose.units, 2)
+            return dose.stillActive(at: noon)
+        }
+
+        let later = try await stillActive(takenAt: 60)
+        XCTAssertEqual(later, 0, "A dose for later isn't working yet")
+        let twoHoursAgo = try await stillActive(takenAt: -120)
+        XCTAssertEqual(twoHoursAgo, 2 * ExponentialInsulinModelPreset.rapidActingAdult.percentEffectRemaining(at: .hours(2)), accuracy: 0.001)
+        XCTAssertLessThan(twoHoursAgo, 2)
+    }
+}
+
+@MainActor
+private final class LogDoseDelegate: ManualDoseViewModelDelegate {
+    var algorithmDisplayState = AlgorithmDisplayState()
+    var pumpInsulinType: InsulinType?
+    var settings = StoredSettings()
+    var scheduleOverride: TemporaryScheduleOverride?
+
+    func addManuallyEnteredDose(startDate: Date, units: Double, insulinType: InsulinType?) async {}
+    func insulinModel(for type: InsulinType?) -> InsulinModel { ExponentialInsulinModelPreset.rapidActingAdult }
 }

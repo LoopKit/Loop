@@ -481,7 +481,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
         presets: { [weak self] in self?.presentPresets() },
         showPrediction: { [weak self] in self?.showPredictionFromNow() },
         showInsulin: { [weak self] in self?.showInsulinDelivery(sender: self) },
-        showCarbs: { [weak self] in self?.performSegue(withIdentifier: CarbAbsorptionViewController.className, sender: self) },
+        showCarbs: { [weak self] in self?.showCarbsFromNow() },
         pumpTapped: { [weak self] in self?.executeHUDTapAction(self?.deviceManager.didTapOnPumpStatus(), from: self?.view) },
         cgmTapped: { [weak self] in self?.executeHUDTapAction(self?.deviceManager.didTapOnCGMStatus(), from: self?.view) },
         loopStatusTapped: { [weak self] in self?.showLoopStatusFromNow() },
@@ -1584,8 +1584,13 @@ final class StatusTableViewController: LoopChartsTableViewController {
 
     private func presentManualDoseEntry() {
         let viewModel = ManualEntryDoseViewModel(delegate: loopManager)
-        let manualEntryDoseView = ManualEntryDoseView(viewModel: viewModel)
-        let hostingController = DismissibleHostingController(rootView: manualEntryDoseView, isModalInPresentation: false)
+        let hostingController: UIViewController
+        if LoopInterfacePreference.useRedesign {
+            hostingController = DismissibleHostingController(rootView: LogDoseScreen(viewModel: viewModel)
+                .environmentObject(deviceManager.displayGlucosePreference), isModalInPresentation: false)
+        } else {
+            hostingController = DismissibleHostingController(rootView: ManualEntryDoseView(viewModel: viewModel), isModalInPresentation: false)
+        }
         let navigationWrapper = UINavigationController(rootViewController: hostingController)
         hostingController.navigationItem.leftBarButtonItem = UIBarButtonItem(title: NSLocalizedString("Cancel", comment: ""), style: .plain, target: navigationWrapper, action: #selector(dismissWithAnimation))
         present(navigationWrapper, animated: true)
@@ -1845,9 +1850,18 @@ final class StatusTableViewController: LoopChartsTableViewController {
             if let activity {
                 viewModel.restoreUserActivityState(activity)
             }
-            let carbEntryView = CarbEntryView(viewModel: viewModel)
-                .environmentObject(deviceManager.displayGlucosePreference)
-            let hostingController = DismissibleHostingController(rootView: carbEntryView, isModalInPresentation: false)
+            let hostingController: UIViewController
+            if LoopInterfacePreference.useRedesign {
+                hostingController = DismissibleHostingController(rootView: CarbEntryScreen(viewModel: viewModel, loadEarlierCarbs: { [weak loopManager] in
+                    let now = Date()
+                    let values = await loopManager?.dynamicCarbsOnBoard(from: now.addingTimeInterval(LoopConstants.maxCarbEntryPastTime), to: now.addingTimeInterval(LoopConstants.maxCarbAbsorptionTime * 1.5))
+                    return (values ?? []).map { TimedValue(date: $0.startDate, value: $0.value) }
+                })
+                    .environmentObject(deviceManager.displayGlucosePreference), isModalInPresentation: false)
+            } else {
+                hostingController = DismissibleHostingController(rootView: CarbEntryView(viewModel: viewModel)
+                    .environmentObject(deviceManager.displayGlucosePreference), isModalInPresentation: false)
+            }
             present(hostingController, animated: true)
         }
         analyticsServicesManager?.didDisplayCarbEntryScreen()
@@ -1881,8 +1895,13 @@ final class StatusTableViewController: LoopChartsTableViewController {
                 return viewModel
             }()
             
-            BolusEntryView(viewModel: viewModel)
-                .environmentObject(deviceManager.displayGlucosePreference)
+            if LoopInterfacePreference.useRedesign {
+                BolusScreen(viewModel: viewModel)
+                    .environmentObject(deviceManager.displayGlucosePreference)
+            } else {
+                BolusEntryView(viewModel: viewModel)
+                    .environmentObject(deviceManager.displayGlucosePreference)
+            }
         }
     }
 
@@ -2789,6 +2808,11 @@ extension StatusTableViewController {
     private func showPredictionFromNow() {
         guard settingsManager.dosingEnabled || !FeatureFlags.simpleBolusCalculatorEnabled else { return }
         pushFromNow(PredictionScreen(loopDataManager: loopManager, provider: nowModel.provider))
+    }
+
+    private func showCarbsFromNow() {
+        pushFromNow(CarbsOnBoardScreen(loopDataManager: loopManager, carbStore: carbStore, provider: nowModel.provider,
+                                       canAdd: onboardingManager.isComplete, addCarbs: { [weak self] in self?.userTappedAddCarbs() }))
     }
 
     private func pushFromNow<Screen: View>(_ screen: Screen) {
