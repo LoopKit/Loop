@@ -351,6 +351,9 @@
     "Basal adjustments" : {
       "comment" : "Logbook row title summarising the temp basals Loop set in a day"
     },
+    "Basal and bolus" : {
+      "comment" : "Trends card title: insulin split into basal and bolus"
+    },
     "Basal given" : {
       "comment" : "Chart legend: filled area is basal insulin actually delivered"
     },
@@ -575,8 +578,14 @@
     "From %1$@, %2$@ after eating" : {
       "comment" : "Favourite food insights, under the highest glucose after the meal. (1: glucose at the meal; 2: how long after eating it peaked, e.g. 1h 40m)"
     },
+    "From Apple Health: Loop keeps 7 days, so this day has no temp basal or schedule detail." : {
+      "comment" : "Day page note when the day is older than Loop's 7-day history and was read from Apple Health"
+    },
     "From logged carbs" : {
       "comment" : "Chart legend: glucose change Loop puts down to the carbs that were logged"
+    },
+    "Gaps" : {
+      "comment" : "Trends Loop status button and screen title: list of times Loop wasn't in closed loop"
     },
     "Given" : {
       "comment" : "Dose details row: units actually given"
@@ -907,6 +916,9 @@
     "No CGM data yet today" : {
       "comment" : "Chart note: there are no glucose readings so far today"
     },
+    "No gaps: Loop ran closed loop all through this period." : {
+      "comment" : "Trends Gaps list when Loop was in closed loop for the whole period"
+    },
     "No insulin recorded in this period" : {
       "comment" : "Trends Insulin per day chart placeholder when no insulin was delivered in the period"
     },
@@ -1008,6 +1020,9 @@
     },
     "Opens the entry to change it" : {
       "comment" : "VoiceOver hint for a meal on the carbs on board screen"
+    },
+    "Opens the full day" : {
+      "comment" : "VoiceOver hint for the Today so far card on the Now screen"
     },
     "Opens the preset" : {
       "comment" : "VoiceOver hint for the active preset row on the Now screen"
@@ -1246,6 +1261,9 @@
     "Time in range, daily pattern, insulin per day and Loop status" : {
       "comment" : "Trends settings descriptive text"
     },
+    "Today" : {
+      "comment" : "Day page title when showing today"
+    },
     "today so far" : {
       "comment" : "Trends Basal and bolus card subtitle when the figures are today's total so far"
     },
@@ -1272,6 +1290,9 @@
     },
     "Total so far %1$@" : {
       "comment" : "VoiceOver: today's total insulin so far. (1: units)"
+    },
+    "Touch and hold a chart to see exact values." : {
+      "comment" : "Hint under the day page charts explaining how to scrub them"
     },
     "Trends" : {
       "comment" : "Title of the Trends tab    Title of the Trends tab in the redesigned interface"

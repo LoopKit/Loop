@@ -480,6 +480,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
         bolus: { [weak self] in self?.presentBolusScreen() },
         presets: { [weak self] in self?.presentPresets() },
         showPrediction: { [weak self] in self?.showPredictionFromNow() },
+        showToday: { [weak self] in self?.showDay(Date()) },
         showInsulin: { [weak self] in self?.showInsulinDelivery(sender: self) },
         showCarbs: { [weak self] in self?.showCarbsFromNow() },
         pumpTapped: { [weak self] in self?.executeHUDTapAction(self?.deviceManager.didTapOnPumpStatus(), from: self?.view) },
@@ -2824,6 +2825,13 @@ extension StatusTableViewController {
         let controller = UIHostingController(rootView: screen.environmentObject(deviceManager.displayGlucosePreference))
         controller.hidesBottomBarWhenPushed = true
         navigationController?.pushViewController(controller, animated: true)
+    }
+
+    func showDay(_ day: Date) {
+        let detail = UIHostingController(rootView: DayDetailView(provider: nowModel.provider, day: day))
+        // As for the Insulin, Carbohydrates and Predicted Glucose screens pushed from Now.
+        detail.hidesBottomBarWhenPushed = true
+        navigationController?.pushViewController(detail, animated: true)
     }
 
     private func showLoopStatusFromNow() {
