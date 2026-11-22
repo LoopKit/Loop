@@ -61,6 +61,9 @@
     "%1$@ h" : {
       "comment" : "Time in range row: average hours a day spent in the band, abbreviated. (1: hours with one decimal)"
     },
+    "%1$@ high" : {
+      "comment" : "Time above range for a period, under the high end of its bar. (1: percent)"
+    },
     "%1$@ in total" : {
       "comment" : "On the bolus card on the Now screen while the pump hasn't said how much has gone in. (1: the whole bolus, e.g. 1.20 U)"
     },
@@ -69,6 +72,9 @@
     },
     "%1$@ less than your scheduled basal" : {
       "comment" : "Prediction screen, under Insulin: active insulin is negative because Loop has given less than the basal schedule. (1: amount, e.g. 0.35 U)"
+    },
+    "%1$@ low" : {
+      "comment" : "Time below range for a period, under the low end of its bar. (1: percent)"
     },
     "%1$@ manual, %2$@ automatic" : {
       "comment" : "VoiceOver: how the bolus divides. (1: manual units, 2: automatic units)"
@@ -258,6 +264,9 @@
     "5–95%" : {
       "comment" : "Trends Daily pattern legend: band between the 5th and 95th percentiles of glucose"
     },
+    "A copy you save or send yourself goes only where you choose, and doesn't include your note." : {
+      "comment" : "Footer explaining that a saved copy of an outcomes share isn't sent to the developers"
+    },
     "Above what your sensor can read" : {
       "comment" : "Under HIGH on the Now screen, in place of the change in glucose"
     },
@@ -290,6 +299,15 @@
     },
     "Amount to log" : {
       "comment" : "VoiceOver label for the amount on the screen for logging insulin taken outside Loop"
+    },
+    "App Icon" : {
+      "comment" : "Header for the app icon choice"
+    },
+    "Appearance" : {
+      "comment" : "Title of the light or dark appearance choice"
+    },
+    "Appearance and App Icon" : {
+      "comment" : "Title of the row that opens the appearance and app icon settings"
     },
     "As expected" : {
       "comment" : "Carbs on board screen: a meal is absorbing, or absorbed, at the expected speed"
@@ -399,6 +417,12 @@
     "CGM data covers %1$@." : {
       "comment" : "Trends Summary note when glucose readings start partway through the period. (1: days covered, e.g. 5 of 14 days)"
     },
+    "Changes with the home screen's light or dark appearance" : {
+      "comment" : "Description of the app icon that follows the home screen appearance"
+    },
+    "Classic" : {
+      "comment" : "Name of Loop's original app icon"
+    },
     "Change time" : {
       "comment" : "Button that opens the time panel on Add carbs"
     },
@@ -499,6 +523,9 @@
           }
         }
       }
+    },
+    "Day and Night" : {
+      "comment" : "Name of the app icon that follows the home screen's light or dark appearance"
     },
     "Decrease to %1$@" : {
       "comment" : "VoiceOver label for the minus button on the bolus screen. (1: the amount it sets, e.g. 4.3 U)"
@@ -670,6 +697,9 @@
     },
     "Limited" : {
       "comment" : "Trends Loop status: time closed loop was on but Loop wasn't completing runs"
+    },
+    "Lock Screen, Dynamic Island and CarPlay" : {
+      "comment" : "Header over the switch for Loop's Live Activity"
     },
     "Log %1$@" : {
       "comment" : "Button that logs insulin taken outside Loop. It gives no insulin. (1: amount of insulin, e.g. 2 U)"
@@ -843,6 +873,9 @@
     },
     "Next period" : {
       "comment" : "VoiceOver label for the Trends button that moves forward one period"
+    },
+    "Night" : {
+      "comment" : "Appearance option that always uses dark mode"
     },
     "No basal is going in, and Loop can't adjust insulin." : {
       "comment" : "Detail on the Now screen while insulin is suspended"
@@ -1051,6 +1084,9 @@
     "Recommendation changed. Amount cleared." : {
       "comment" : "Under the amount on the bolus screen when an update from Loop has cleared the amount the person had entered"
     },
+    "Remove %1$@" : {
+      "comment" : "VoiceOver label for the button that takes an item off the Live Activity's row. (1: item, e.g. Active Insulin (IOB))"
+    },
     "Reservoir changed" : {
       "comment" : "Pump event in the history: the insulin reservoir was replaced"
     },
@@ -1074,6 +1110,9 @@
     },
     "Save food" : {
       "comment" : "Button that saves a favourite food"
+    },
+    "Save or Send a Copy…" : {
+      "comment" : "Button that opens the share sheet with a copy of the outcomes share"
     },
     "Save reading and deliver %1$@" : {
       "comment" : "Button on the bolus screen that saves a fingerstick reading and gives the bolus. (1: amount of insulin, e.g. 4.4 U)"
@@ -1138,6 +1177,12 @@
     "Suspended" : {
       "comment" : "Chart callout value: insulin delivery was suspended at the touched time    Shown in the Basal tile on the Now screen when insulin delivery is suspended"
     },
+    "System" : {
+      "comment" : "Appearance option that follows the iPhone's light or dark setting"
+    },
+    "System follows your iPhone's light or dark setting." : {
+      "comment" : "Footer for the appearance choice"
+    },
     "Tap an entry to change it, or swipe to delete it. After 12 hours it can only be deleted. Entries from other apps can't be changed here." : {
       "comment" : "Foot of the carbs on board screen: which entries can be edited or deleted"
     },
@@ -1155,6 +1200,9 @@
     },
     "That isn't an amount" : {
       "comment" : "Under the amount on the bolus screen when what was typed isn't a number, e.g. 4..4"
+    },
+    "The icon couldn't be changed: %@" : {
+      "comment" : "Error shown when iOS refuses an app icon change"
     },
     "The last run failed" : {
       "comment" : "Loop status sheet: title over the error from Loop's last run"
@@ -1258,8 +1306,14 @@
     "Waiting for your pump to stop" : {
       "comment" : "Under the bolus card on the Now screen after Stop was tapped, until the pump confirms"
     },
+    "was %1$@" : {
+      "comment" : "The value before a setup change, under the value since it. (1: value, e.g. 78%)"
+    },
     "What it did to your glucose" : {
       "comment" : "Favourite food: link to how glucose, insulin and absorption went after eating it"
+    },
+    "What it shows" : {
+      "comment" : "Header over the choices for what Loop's Live Activity shows"
     },
     "What's pushing it" : {
       "comment" : "Title of the prediction screen's card showing how much each input raises or lowers glucose"

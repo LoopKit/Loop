@@ -77,20 +77,71 @@ struct AlertManagementView: View {
 
     var body: some View {
         List {
-            alertPermissionsSection
-            muteAlertsSection
-            if let glucoseAlertManager {
-                glucoseAlertsSection(manager: glucoseAlertManager)
+            if LoopInterfacePreference.useRedesign {
+                redesignedSections
+            } else {
+                alertPermissionsSection
+                muteAlertsSection
+                if let glucoseAlertManager {
+                    glucoseAlertsSection(manager: glucoseAlertManager)
+                }
+                if FeatureFlags.missedMealNotifications {
+                    missedMealAlertSection
+                }
+                if let alertStore {
+                    historySection(alertStore: alertStore)
+                }
+                supportSection
             }
-            if FeatureFlags.missedMealNotifications {
-                missedMealAlertSection
-            }
-            if let alertStore {
-                historySection(alertStore: alertStore)
-            }
-            supportSection
         }
+        .settingsPage()
         .navigationTitle(NSLocalizedString("Alert Management", comment: "Title of alert management screen"))
+    }
+
+    /// While sounds are muted, that comes first. Otherwise the alerts do, and muting them waits below.
+    @ViewBuilder
+    private var redesignedSections: some View {
+        if alertMuter.configuration.shouldMute {
+            Section { muteAlertsSummary }
+            Section { unmuteAlertsButton }
+        }
+
+        Section {
+            if let glucoseAlertManager {
+                NavigationLink(destination: GlucoseAlertSettingsView(manager: glucoseAlertManager, permissionsChecker: checker)) {
+                    SettingsRow(symbol: "drop.fill", title: NSLocalizedString("Glucose Alerts", comment: "A link in the alert management screen that takes the user to the glucose alert settings view."),
+                                notes: AlertState.glucoseNotes(glucoseAlertManager.activeConfiguration(), isFromCGM: !glucoseAlertManager.effectiveLoopAlertsEnabled))
+                }
+                .accessibilityIdentifier("alertManagementGlucoseAlerts")
+            }
+            NavigationLink(destination: NotificationsCriticalAlertPermissionsView(mode: .flow, checker: checker)) {
+                SettingsRow(symbol: "iphone", title: NSLocalizedString("iOS Permissions", comment: "iOS Permissions button text"),
+                            notes: AlertState.permissionNotes(checker.notificationCenterSettings),
+                            warningIdentifier: "settingsViewAlertManagementAlertPermissionsAlertWarning")
+            }
+        }
+
+        if FeatureFlags.missedMealNotifications {
+            Section(footer: Text(missedMealDescription)) {
+                SettingsToggle(symbol: "fork.knife", title: missedMealTitle, isOn: missedMealNotificationsEnabled)
+            }
+        }
+
+        if !alertMuter.configuration.shouldMute {
+            Section(footer: Text(muteAlertsDescription)) { muteAlertsButton }
+        }
+
+        Section {
+            if let alertStore {
+                NavigationLink(destination: AlertHistoryView(alertStore: alertStore)) {
+                    SettingsRow(symbol: "clock.arrow.circlepath", title: NSLocalizedString("Alert History", comment: "Alert history navigation link label"))
+                }
+                .accessibilityIdentifier("alertManagementAlertHistory")
+            }
+            NavigationLink(destination: HowMuteAlertWorkView()) {
+                SettingsRow(symbol: "questionmark", title: NSLocalizedString("Learn more about Alerts", comment: "Link to learn more about alerts"))
+            }
+        }
     }
 
     private func historySection(alertStore: AlertStore) -> some View {
@@ -142,7 +193,7 @@ struct AlertManagementView: View {
     private var muteAlertsSection: some View {
         Section(
             header: Text(String(format: "%1$@", appName)),
-            footer: !alertMuter.configuration.shouldMute ? Text(String(format: NSLocalizedString("Temporarily silence all sounds from %1$@, including sounds for all critical alerts such as Urgent Low, Sensor Fail, Pump Expiration and others.", comment: ""), appName)) : nil
+            footer: !alertMuter.configuration.shouldMute ? Text(muteAlertsDescription) : nil
         ) {
             if !alertMuter.configuration.shouldMute {
                 muteAlertsButton
@@ -154,6 +205,10 @@ struct AlertManagementView: View {
         }
     }
     
+    private var muteAlertsDescription: String {
+        String(format: NSLocalizedString("Temporarily silence all sounds from %1$@, including sounds for all critical alerts such as Urgent Low, Sensor Fail, Pump Expiration and others.", comment: ""), appName)
+    }
+
     private var muteAlertsButton: some View {
         Button {
             if !alertMuter.configuration.shouldMute {
@@ -166,8 +221,9 @@ struct AlertManagementView: View {
                     .fontWeight(.semibold)
                 Spacer()
             }
-            .padding(.vertical, 8)
+            .padding(.vertical, inRedesign(0, classic: 8))
         }
+        .settingsAction(.quiet) { $0 }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .durationSelection:
@@ -195,34 +251,46 @@ struct AlertManagementView: View {
         Button(action: alertMuter.unmuteAlerts) {
             Group {
                 Text(Image(systemName: "speaker.slash.fill"))
-                    .foregroundColor(guidanceColors.critical)
+                    .foregroundColor(inRedesign(LoopDesign.Palette.onFill, classic: guidanceColors.critical))
                 + Text("  ")
                 + Text(NSLocalizedString("Tap to Unmute All App Sounds", comment: "Label for button to unmute all app sounds"))
                     .fontWeight(.semibold)
             }
             .frame(maxWidth: .infinity)
-            .padding(8)
+            .padding(inRedesign(0, classic: 8))
         }
+        .settingsAction(.primary) { $0 }
     }
     
     private var muteAlertsSummary: some View {
         VStack(spacing: 12) {
             HStack {
                 Text(NSLocalizedString("Muted until", comment: "Label for when mute alert will end"))
+                    .font(inRedesign(.headline, classic: nil))
                 Spacer()
                 Text(alertMuter.formattedEndTime)
-                    .foregroundColor(.secondary)
+                    .font(inRedesign(LoopDesign.Typeface.statValueSmall, classic: nil))
+                    .foregroundColor(inRedesign(LoopDesign.Palette.ink, classic: .secondary))
             }
             
             Text("All app sounds, including sounds for all critical alerts such as Urgent Low, Sensor Fail, Pump Expiration, and others will NOT sound.", comment: "Warning label that all alerts will not sound")
-                .font(.footnote)
+                .font(inRedesign(.subheadline, classic: .footnote))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .listRowBackground(inRedesign(LoopDesign.Palette.statusCritical.opacity(0.16), classic: nil))
+    }
+
+    private var missedMealTitle: String {
+        NSLocalizedString("Missed Meal Notifications", comment: "Title for missed meal notifications toggle")
+    }
+
+    private var missedMealDescription: String {
+        NSLocalizedString("When enabled, Loop can notify you when it detects a meal that wasn't logged.", comment: "Description of missed meal notifications.")
     }
     
     private var missedMealAlertSection: some View {
-        Section(footer: DescriptiveText(label: NSLocalizedString("When enabled, Loop can notify you when it detects a meal that wasn't logged.", comment: "Description of missed meal notifications."))) {
-            Toggle(NSLocalizedString("Missed Meal Notifications", comment: "Title for missed meal notifications toggle"), isOn: missedMealNotificationsEnabled)
+        Section(footer: DescriptiveText(label: missedMealDescription)) {
+            Toggle(missedMealTitle, isOn: missedMealNotificationsEnabled)
         }
     }
     

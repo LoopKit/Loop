@@ -33,7 +33,7 @@ struct GlucoseAlertSettingsView: View {
             timeSensitiveDisabledBanner
             sourceSection
 
-            Section(header: Text("Alert Profiles").textCase(nil)) {
+            Section(header: Text("Alert Profiles").textCase(nil).settingsHeader()) {
                 ForEach(manager.profiles) { profile in
                     profileRow(profile)
                 }
@@ -67,7 +67,9 @@ struct GlucoseAlertSettingsView: View {
                 isActive: $navigateToNew
             ) { EmptyView() }
         )
-        .navigationTitle("Alerts")
+        .settingsPage()
+        .navigationTitle(inRedesign(NSLocalizedString("Glucose Alerts", comment: "A link in the alert management screen that takes the user to the glucose alert settings view."),
+                                    classic: NSLocalizedString("Alerts", comment: "Title of the classic glucose alert settings screen")))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -80,7 +82,7 @@ struct GlucoseAlertSettingsView: View {
             } label: {
                 Image(systemName: isActive ? "circle.inset.filled" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isActive ? Color.green : Color(uiColor: .tertiaryLabel))
+                    .foregroundStyle(isActive ? inRedesign(LoopDesign.Palette.accent, classic: .green) : Color(uiColor: .tertiaryLabel))
             }
             .buttonStyle(.plain)
 
@@ -109,17 +111,24 @@ struct GlucoseAlertSettingsView: View {
     @ViewBuilder
     private var timeSensitiveDisabledBanner: some View {
         if permissionsChecker.notificationCenterSettings.timeSensitiveDisabled {
-            Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                        Text("Time-sensitive notifications are off for Loop. Focus modes (including Sleep) will silence these glucose alerts. Enable Time Sensitive Notifications in iOS Settings to let them break through.")
-                            .font(.footnote)
+            let warning = NSLocalizedString("Time-sensitive notifications are off for Loop. Focus modes (including Sleep) will silence these glucose alerts. Enable Time Sensitive Notifications in iOS Settings to let them break through.", comment: "Warning above the glucose alert settings when iOS doesn't allow Time Sensitive Notifications")
+            let openSettings = Button("Open iOS Settings") { AlertPermissionsChecker.gotoSettings() }
+            if LoopInterfacePreference.useRedesign {
+                Section { SettingsCallout(severity: .critical, message: warning) }
+                Section { openSettings.settingsAction(.primary) { $0 } }
+            } else {
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            Text(warning)
+                                .font(.footnote)
+                        }
+                        openSettings
+                            .buttonStyle(.borderedProminent)
                     }
-                    Button("Open iOS Settings") { AlertPermissionsChecker.gotoSettings() }
-                        .buttonStyle(.borderedProminent)
+                    .padding(.vertical, 4)
                 }
-                .padding(.vertical, 4)
             }
         }
     }
@@ -190,7 +199,7 @@ struct AlertProfileDetailView: View {
                 ))
             }
 
-            Section("Glucose Alerts") {
+            Section {
                 alertRow(title: NSLocalizedString("Urgent Low", comment: "Urgent low glucose alert name"),
                          value: config.urgentLowEnabled ? formatGlucose(config.urgentLowThresholdMgDL, displayGlucosePreference) : NSLocalizedString("Off", comment: "Glucose alert disabled status"),
                          destination: GlucoseAlertDetailView.urgentLow(manager: manager, profileID: profileID, detail: self))
@@ -203,6 +212,8 @@ struct AlertProfileDetailView: View {
                 alertRow(title: NSLocalizedString("High", comment: "High glucose alert name"),
                          value: config.highEnabled ? formatGlucose(config.highThresholdMgDL, displayGlucosePreference) : NSLocalizedString("Off", comment: "Glucose alert disabled status"),
                          destination: GlucoseAlertDetailView.high(manager: manager, profileID: profileID, detail: self))
+            } header: {
+                Text("Glucose Alerts").settingsHeader()
             }
             .disabled(!manager.effectiveLoopAlertsEnabled)
 
@@ -343,7 +354,7 @@ private struct DaysPickerView: View {
                             Text(weekdays[idx]).foregroundStyle(.primary)
                             Spacer()
                             if activeDays.contains(idx) {
-                                Image(systemName: "checkmark").foregroundStyle(.green).fontWeight(.semibold)
+                                Image(systemName: "checkmark").foregroundStyle(inRedesign(LoopDesign.Palette.accent, classic: .green)).fontWeight(.semibold)
                             }
                         }
                     }
@@ -526,10 +537,10 @@ private struct ArmTestSection: View {
         Section {
             if isArmed {
                 HStack {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(inRedesign(LoopDesign.Palette.accent, classic: .green))
                     Text(armedLabel)
                     Spacer()
-                    Button("Cancel") { manager.cancelArmedTest() }.foregroundStyle(.red)
+                    Button("Cancel") { manager.cancelArmedTest() }.foregroundStyle(inRedesign(LoopDesign.Palette.accent, classic: .red))
                 }
             } else {
                 Button("Test This Alert") { manager.armTest(for: kind) }

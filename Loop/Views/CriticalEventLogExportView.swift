@@ -17,14 +17,18 @@ struct CriticalEventLogExportView: View {
 
     var body: some View {
         Group {
-            Spacer()
-            if !viewModel.showingSuccess {
-                exportingView
+            if LoopInterfacePreference.useRedesign {
+                redesignedView
             } else {
-                exportedView
+                Spacer()
+                if !viewModel.showingSuccess {
+                    exportingView
+                } else {
+                    exportedView
+                }
+                Spacer()
+                Spacer()
             }
-            Spacer()
-            Spacer()
         }
         .navigationBarTitle(Text("Critical Event Logs", comment: "Critical event log export title"), displayMode: .automatic)
         .navigationBarBackButtonHidden(true)
@@ -36,12 +40,43 @@ struct CriticalEventLogExportView: View {
     }
 
     private var cancelButton: some View {
-        Button(action: {
-            self.viewModel.cancel()
-            self.presentationMode.wrappedValue.dismiss()
-        }) {
+        Button(action: close) {
             Text("Cancel", comment: "Cancel export button title")
         }
+    }
+
+    private var redesignedView: some View {
+        ScrollView {
+            LoopCard {
+                CardHeader(title: viewModel.showingSuccess
+                           ? NSLocalizedString("Critical Event Log Ready", comment: "Critical event log ready text")
+                           : NSLocalizedString("Preparing Critical Event Logs", comment: "Preparing critical event log text")) {
+                    Text(viewModel.progress.formatted(.percent.precision(.fractionLength(0)))).monospacedDigit()
+                }
+                SwiftUI.ProgressView(value: viewModel.progress)
+                    .tint(LoopDesign.Palette.accent)
+                    .accessibilityHidden(true)
+                if let remaining = viewModel.remainingDuration, !viewModel.showingSuccess {
+                    Text(remaining)
+                        .font(LoopDesign.Typeface.subhead)
+                        .foregroundStyle(LoopDesign.Palette.inkMuted)
+                }
+            }
+            .padding(LoopDesign.Space.s4)
+        }
+        .frame(maxWidth: .infinity)
+        .background(LoopDesign.Palette.surface)
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $viewModel.showingShare, onDismiss: close) { shareSheet }
+    }
+
+    private func close() {
+        viewModel.cancel()
+        presentationMode.wrappedValue.dismiss()
+    }
+
+    private var shareSheet: some View {
+        ActivityViewController(activityItems: viewModel.activityItems, applicationActivities: nil)
     }
 
     private var exportingView: some View {
@@ -65,12 +100,7 @@ struct CriticalEventLogExportView: View {
             Text("Critical Event Log Ready", comment: "Critical event log ready text")
                 .bold()
         }
-        .sheet(isPresented: $viewModel.showingShare, onDismiss: {
-            self.viewModel.cancel()
-            self.presentationMode.wrappedValue.dismiss()
-        }) {
-            ActivityViewController(activityItems: self.viewModel.activityItems, applicationActivities: nil)
-        }
+        .sheet(isPresented: $viewModel.showingShare, onDismiss: close) { shareSheet }
     }
 
     private var errorAlert: SwiftUI.Alert {
@@ -81,10 +111,7 @@ struct CriticalEventLogExportView: View {
     }
 
     private var errorAlertPrimaryButton: SwiftUI.Alert.Button {
-        .cancel() {
-            self.viewModel.cancel()
-            self.presentationMode.wrappedValue.dismiss()
-        }
+        .cancel(close)
     }
 
     private var errorAlertSecondaryButton: SwiftUI.Alert.Button {
