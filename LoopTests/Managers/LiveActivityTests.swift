@@ -42,11 +42,11 @@ final class LiveActivityTests: XCTestCase {
         withExtendedLifetime(manager) {}
     }
 
-    func testCGMReadingsAdvanceWhileSuspendedLoopCompletionRemainsStale() async throws {
+    func testCGMUpdatesDoNotDependOnLoopCompletionAdvancing() async throws {
         let h = Harness()
         let lastCompleted = h.date.addingTimeInterval(-.hours(1))
-        // Suspending delivery does not turn off the closed-loop preference. Its
-        // completion date can remain frozen while the CGM keeps producing readings.
+        // Loop-completion metadata can lag behind fresh CGM data. Glucose
+        // freshness must use the reading's date independently.
         var context = StatusExtensionContext()
         context.isClosedLoop = true
         context.lastLoopCompleted = lastCompleted
@@ -242,7 +242,7 @@ final class LiveActivityTests: XCTestCase {
         withExtendedLifetime(manager) {}
     }
 
-    func testForegroundReusesActiveActivityAndRecreatesExpiredActivity() async throws {
+    func testForegroundRefreshHonorsClientRecreationDecision() async throws {
         let h = Harness()
         h.store.samples = [h.sample(100)]
         let manager = try h.makeManager()
@@ -265,21 +265,35 @@ final class LiveActivityTests: XCTestCase {
         withExtendedLifetime(manager) {}
     }
 
-    func testBackgroundRelaunchAdoptsAndUpdatesSurvivingActiveOrStaleActivity() async throws {
-        let h = Harness()
-        h.store.samples = [h.sample(125)]
-
+    func testBackgroundAdoptionTransitionsToForegroundRecreation() async throws {
         for activityState in [ActivityState.active, .stale] {
+            let h = Harness()
+            h.store.samples = [h.sample(125)]
             let survivor = TestActivityHandle(attributes: GlucoseActivityAttributes(h.settings), state: activityState)
             let extra = TestActivityHandle(
                 attributes: GlucoseActivityAttributes(h.settings),
                 state: activityState == .active ? .stale : .ended
             )
             // Put the extra first so retaining the first returned activity is insufficient.
+            var activities = [extra, survivor]
+            var isAppActive = false
+            var replacements: [TestActivityHandle] = []
+            let replacementRequested = expectation(description: "Foreground replacement for \(activityState)")
             let client = ActivityKitLiveActivityClient(
-                existingActivities: { [extra, survivor] },
-                isAppActive: { false },
-                activitiesEnabled: { true }
+                existingActivities: { activities },
+                isAppActive: { isAppActive },
+                activitiesEnabled: { true },
+                requestActivity: { attributes, content in
+                    XCTAssertTrue(isAppActive, "Background refresh must reuse the survivor")
+                    XCTAssertTrue(survivor.wasEnded, "End the adopted activity before requesting its replacement")
+                    let replacement = TestActivityHandle(
+                        attributes: attributes, state: .active, initialState: content.state
+                    )
+                    activities.append(replacement)
+                    replacements.append(replacement)
+                    replacementRequested.fulfill()
+                    return replacement
+                }
             )
             let manager = try XCTUnwrap(LiveActivityManager(
                 glucoseStore: h.store,
@@ -295,9 +309,31 @@ final class LiveActivityTests: XCTestCase {
             XCTAssertEqual(survivor.updates.map(\.currentGlucose), [125])
             XCTAssertFalse(survivor.wasEnded)
             XCTAssertTrue(extra.wasEnded)
-            // Adopted activities are refreshed in place in the background and
-            // deliberately recreated on the next foreground refresh.
+            XCTAssertTrue(replacements.isEmpty)
             XCTAssertTrue(client.needsRecreation(settings: h.settings))
+
+            // Foregrounding must replace an adopted activity whose creation time
+            // is unknown, using the latest complete snapshot.
+            h.date = h.date.addingTimeInterval(.minutes(5))
+            h.store.samples.append(h.sample(130))
+            isAppActive = true
+            h.center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+            await fulfillment(of: [replacementRequested], timeout: 2)
+
+            let replacement = try XCTUnwrap(replacements.first)
+            XCTAssertEqual(replacements.count, 1)
+            XCTAssertTrue(survivor.wasEnded)
+            XCTAssertEqual(survivor.updates.map(\.currentGlucose), [125])
+            XCTAssertEqual(replacement.attributes, GlucoseActivityAttributes(h.settings))
+            XCTAssertEqual(replacement.initialState?.currentGlucose, 130)
+            XCTAssertEqual(replacement.initialState?.glucoseSamples.last?.y, 130)
+            XCTAssertFalse(client.needsRecreation(settings: h.settings))
+
+            // Subsequent refreshes must update the replacement, not create
+            // another activity or publish to the ended survivor.
+            await manager.refresh()
+            XCTAssertEqual(replacements.count, 1)
+            XCTAssertEqual(replacement.updates.map(\.currentGlucose), [130])
         }
     }
 
@@ -402,13 +438,19 @@ final class LiveActivityTests: XCTestCase {
     private final class TestActivityHandle: LiveActivityHandle {
         let id = UUID().uuidString
         let attributes: GlucoseActivityAttributes
+        let initialState: GlucoseActivityAttributes.ContentState?
         private(set) var activityState: ActivityState
         private(set) var wasEnded = false
         private(set) var updates: [GlucoseActivityAttributes.ContentState] = []
 
-        init(attributes: GlucoseActivityAttributes, state: ActivityState) {
+        init(
+            attributes: GlucoseActivityAttributes,
+            state: ActivityState,
+            initialState: GlucoseActivityAttributes.ContentState? = nil
+        ) {
             self.attributes = attributes
             self.activityState = state
+            self.initialState = initialState
         }
 
         func update(_ content: ActivityContent<GlucoseActivityAttributes.ContentState>) async {

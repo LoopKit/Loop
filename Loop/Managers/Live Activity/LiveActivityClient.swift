@@ -29,23 +29,36 @@ protocol LiveActivityHandle {
 @available(iOS 16.2, *)
 @MainActor
 final class ActivityKitLiveActivityClient: LiveActivityClient {
+    typealias ActivityRequest = @MainActor (
+        GlucoseActivityAttributes, ActivityContent<GlucoseActivityAttributes.ContentState>
+    ) throws -> LiveActivityHandle
+
     private var activity: LiveActivityHandle?
     private var activitySettings: LiveActivitySettings?
     private var startDate = Date.now
     private let existingActivities: @MainActor () -> [LiveActivityHandle]
     private let isAppActive: @MainActor () -> Bool
     private let authorizationEnabled: @MainActor () -> Bool
+    private let requestActivity: ActivityRequest
 
     init(
         existingActivities: (@MainActor () -> [LiveActivityHandle])? = nil,
         isAppActive: (@MainActor () -> Bool)? = nil,
-        activitiesEnabled: (@MainActor () -> Bool)? = nil
+        activitiesEnabled: (@MainActor () -> Bool)? = nil,
+        requestActivity: ActivityRequest? = nil
     ) {
         self.existingActivities = existingActivities ?? {
             Activity<GlucoseActivityAttributes>.activities.map { ActivityKitHandle($0) }
         }
         self.isAppActive = isAppActive ?? { UIApplication.shared.applicationState == .active }
         self.authorizationEnabled = activitiesEnabled ?? { ActivityAuthorizationInfo().areActivitiesEnabled }
+        self.requestActivity = requestActivity ?? { attributes, content in
+            ActivityKitHandle(try Activity.request(
+                attributes: attributes,
+                content: content,
+                pushType: .token
+            ))
+        }
     }
 
     var activitiesEnabled: Bool { authorizationEnabled() }
@@ -89,11 +102,7 @@ final class ActivityKitLiveActivityClient: LiveActivityClient {
         if let activity {
             await activity.update(content)
         } else if canCreateActivity {
-            activity = ActivityKitHandle(try Activity.request(
-                attributes: GlucoseActivityAttributes(settings),
-                content: content,
-                pushType: .token
-            ))
+            activity = try requestActivity(GlucoseActivityAttributes(settings), content)
             activitySettings = settings
             startDate = .now
         }
