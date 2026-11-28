@@ -9,20 +9,47 @@ protocol LiveActivityClient {
     var activitiesEnabled: Bool { get }
     var canCreateActivity: Bool { get }
     func needsRecreation(settings: LiveActivitySettings) -> Bool
+    func adoptExistingActivity(settings: LiveActivitySettings) async
     func endActivities() async
     func publish(_ state: GlucoseActivityAttributes.ContentState, settings: LiveActivitySettings) async throws
+}
+
+/// An ActivityKit activity's identity, lifecycle, and update operations.
+@available(iOS 16.2, *)
+@MainActor
+protocol LiveActivityHandle {
+    var id: String { get }
+    var attributes: GlucoseActivityAttributes { get }
+    var activityState: ActivityState { get }
+    func update(_ content: ActivityContent<GlucoseActivityAttributes.ContentState>) async
+    func end() async
 }
 
 /// Owns ActivityKit operations. The manager serializes calls to this client.
 @available(iOS 16.2, *)
 @MainActor
 final class ActivityKitLiveActivityClient: LiveActivityClient {
-    private var activity: Activity<GlucoseActivityAttributes>?
+    private var activity: LiveActivityHandle?
     private var activitySettings: LiveActivitySettings?
     private var startDate = Date.now
+    private let existingActivities: @MainActor () -> [LiveActivityHandle]
+    private let isAppActive: @MainActor () -> Bool
+    private let authorizationEnabled: @MainActor () -> Bool
 
-    var activitiesEnabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
-    var canCreateActivity: Bool { UIApplication.shared.applicationState == .active }
+    init(
+        existingActivities: (@MainActor () -> [LiveActivityHandle])? = nil,
+        isAppActive: (@MainActor () -> Bool)? = nil,
+        activitiesEnabled: (@MainActor () -> Bool)? = nil
+    ) {
+        self.existingActivities = existingActivities ?? {
+            Activity<GlucoseActivityAttributes>.activities.map { ActivityKitHandle($0) }
+        }
+        self.isAppActive = isAppActive ?? { UIApplication.shared.applicationState == .active }
+        self.authorizationEnabled = activitiesEnabled ?? { ActivityAuthorizationInfo().areActivitiesEnabled }
+    }
+
+    var activitiesEnabled: Bool { authorizationEnabled() }
+    var canCreateActivity: Bool { isAppActive() }
 
     func needsRecreation(settings: LiveActivitySettings) -> Bool {
         guard let activity else { return false }
@@ -35,9 +62,23 @@ final class ActivityKitLiveActivityClient: LiveActivityClient {
         }
     }
 
+    // Ending the activity after a background relaunch would leave none until Loop is opened.
+    func adoptExistingActivity(settings: LiveActivitySettings) async {
+        let activities = existingActivities()
+        // Stale content can still be updated after a background relaunch.
+        activity = activities.first { $0.activityState == .active }
+            ?? activities.first { $0.activityState == .stale }
+        for other in activities where other.id != activity?.id {
+            await other.end()
+        }
+        guard let activity else { return }
+        activitySettings = activity.attributes == GlucoseActivityAttributes(settings) ? settings : nil
+        startDate = .distantPast
+    }
+
     func endActivities() async {
-        for activity in Activity<GlucoseActivityAttributes>.activities {
-            await activity.end(nil, dismissalPolicy: .immediate)
+        for activity in existingActivities() {
+            await activity.end()
         }
         activity = nil
         activitySettings = nil
@@ -48,21 +89,50 @@ final class ActivityKitLiveActivityClient: LiveActivityClient {
         if let activity {
             await activity.update(content)
         } else if canCreateActivity {
-            activity = try Activity.request(
-                attributes: GlucoseActivityAttributes(
-                    mode: settings.mode,
-                    addPredictiveLine: settings.addPredictiveLine,
-                    useLimits: settings.useLimits,
-                    upperLimitChartMmol: settings.upperLimitChartMmol,
-                    lowerLimitChartMmol: settings.lowerLimitChartMmol,
-                    upperLimitChartMg: settings.upperLimitChartMg,
-                    lowerLimitChartMg: settings.lowerLimitChartMg
-                ),
+            activity = ActivityKitHandle(try Activity.request(
+                attributes: GlucoseActivityAttributes(settings),
                 content: content,
                 pushType: .token
-            )
+            ))
             activitySettings = settings
             startDate = .now
         }
+    }
+}
+
+@available(iOS 16.2, *)
+extension GlucoseActivityAttributes {
+    init(_ settings: LiveActivitySettings) {
+        self.init(
+            mode: settings.mode,
+            addPredictiveLine: settings.addPredictiveLine,
+            useLimits: settings.useLimits,
+            upperLimitChartMmol: settings.upperLimitChartMmol,
+            lowerLimitChartMmol: settings.lowerLimitChartMmol,
+            upperLimitChartMg: settings.upperLimitChartMg,
+            lowerLimitChartMg: settings.lowerLimitChartMg
+        )
+    }
+}
+
+@available(iOS 16.2, *)
+@MainActor
+private final class ActivityKitHandle: LiveActivityHandle {
+    private let activity: Activity<GlucoseActivityAttributes>
+
+    init(_ activity: Activity<GlucoseActivityAttributes>) {
+        self.activity = activity
+    }
+
+    var id: String { activity.id }
+    var attributes: GlucoseActivityAttributes { activity.attributes }
+    var activityState: ActivityState { activity.activityState }
+
+    func update(_ content: ActivityContent<GlucoseActivityAttributes.ContentState>) async {
+        await activity.update(content)
+    }
+
+    func end() async {
+        await activity.end(nil, dismissalPolicy: .immediate)
     }
 }

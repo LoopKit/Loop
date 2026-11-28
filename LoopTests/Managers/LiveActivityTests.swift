@@ -1,3 +1,4 @@
+import ActivityKit
 import XCTest
 import LoopKit
 import LoopCore
@@ -36,7 +37,8 @@ final class LiveActivityTests: XCTestCase {
         XCTAssertEqual(updated.bottomRow.first?.value, "125")
         XCTAssertEqual(updated.glucoseSamples.last?.y, 125)
         XCTAssertEqual(h.client.states.count, 2)
-        XCTAssertEqual(h.client.endCount, 1)
+        XCTAssertEqual(h.client.adoptCount, 1)
+        XCTAssertEqual(h.client.endCount, 0)
         withExtendedLifetime(manager) {}
     }
 
@@ -70,7 +72,7 @@ final class LiveActivityTests: XCTestCase {
             XCTAssertFalse(state.ended)
         }
         XCTAssertEqual(h.client.states.count, 3)
-        XCTAssertEqual(h.client.endCount, 1)
+        XCTAssertEqual(h.client.endCount, 0)
         withExtendedLifetime(manager) {}
     }
 
@@ -192,14 +194,14 @@ final class LiveActivityTests: XCTestCase {
         XCTAssertEqual(h.client.endCount, 1)
     }
 
-    func testRequestDuringCleanupInvalidatesPreparedSnapshot() async throws {
+    func testRequestDuringAdoptionInvalidatesPreparedSnapshot() async throws {
         let h = Harness()
         h.store.samples = [h.sample(100)]
-        let started = expectation(description: "Initial cleanup started")
+        let started = expectation(description: "Initial adoption started")
         var pending: CheckedContinuation<Void, Never>?
-        defer { h.client.onEnd = nil }
-        h.client.onEnd = {
-            if h.client.endCount == 1 {
+        defer { h.client.onAdopt = nil }
+        h.client.onAdopt = {
+            if h.client.adoptCount == 1 {
                 await withCheckedContinuation {
                     pending = $0
                     started.fulfill()
@@ -215,7 +217,8 @@ final class LiveActivityTests: XCTestCase {
         await manager.refresh()
 
         XCTAssertEqual(h.client.states.map(\.currentGlucose), [125])
-        XCTAssertEqual(h.client.endCount, 1)
+        XCTAssertEqual(h.client.adoptCount, 1)
+        XCTAssertEqual(h.client.endCount, 0)
     }
 
     func testSettingsNotificationReenablesWithCompleteSnapshot() async throws {
@@ -248,7 +251,7 @@ final class LiveActivityTests: XCTestCase {
         h.client.onPublish = { _ in reused.fulfill() }
         h.center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
         await fulfillment(of: [reused], timeout: 2)
-        XCTAssertEqual(h.client.endCount, 1)
+        XCTAssertEqual(h.client.endCount, 0)
 
         h.client.recreationNeeded = true
         h.store.samples = [h.sample(125)]
@@ -257,9 +260,45 @@ final class LiveActivityTests: XCTestCase {
         h.center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
         await fulfillment(of: [published], timeout: 2)
 
-        XCTAssertEqual(h.client.endCount, 2)
+        XCTAssertEqual(h.client.endCount, 1)
         XCTAssertEqual(h.client.states.last?.glucoseSamples.last?.y, 125)
         withExtendedLifetime(manager) {}
+    }
+
+    func testBackgroundRelaunchAdoptsAndUpdatesSurvivingActiveOrStaleActivity() async throws {
+        let h = Harness()
+        h.store.samples = [h.sample(125)]
+
+        for activityState in [ActivityState.active, .stale] {
+            let survivor = TestActivityHandle(attributes: GlucoseActivityAttributes(h.settings), state: activityState)
+            let extra = TestActivityHandle(
+                attributes: GlucoseActivityAttributes(h.settings),
+                state: activityState == .active ? .stale : .ended
+            )
+            // Put the extra first so retaining the first returned activity is insufficient.
+            let client = ActivityKitLiveActivityClient(
+                existingActivities: { [extra, survivor] },
+                isAppActive: { false },
+                activitiesEnabled: { true }
+            )
+            let manager = try XCTUnwrap(LiveActivityManager(
+                glucoseStore: h.store,
+                glucoseUnit: { h.unit },
+                client: client,
+                notificationCenter: h.center,
+                settings: { h.settings },
+                statusContext: { nil },
+                now: { h.date }
+            ))
+            await manager.refresh()
+
+            XCTAssertEqual(survivor.updates.map(\.currentGlucose), [125])
+            XCTAssertFalse(survivor.wasEnded)
+            XCTAssertTrue(extra.wasEnded)
+            // Adopted activities are refreshed in place in the background and
+            // deliberately recreated on the next foreground refresh.
+            XCTAssertTrue(client.needsRecreation(settings: h.settings))
+        }
     }
 
     func testFailedQueryPreservesPublishedSnapshot() async throws {
@@ -334,13 +373,19 @@ final class LiveActivityTests: XCTestCase {
         var maxConcurrentPublications = 0
         private var concurrentPublications = 0
         var onPublish: ((GlucoseActivityAttributes.ContentState) async -> Void)?
-        var onEnd: (() async -> Void)?
 
         func needsRecreation(settings: LiveActivitySettings) -> Bool { recreationNeeded }
 
+        var adoptCount = 0
+        var onAdopt: (() async -> Void)?
+
+        func adoptExistingActivity(settings: LiveActivitySettings) async {
+            adoptCount += 1
+            await onAdopt?()
+        }
+
         func endActivities() async {
             endCount += 1
-            await onEnd?()
             recreationNeeded = false
         }
 
@@ -350,6 +395,34 @@ final class LiveActivityTests: XCTestCase {
             await onPublish?(state)
             states.append(state)
             concurrentPublications -= 1
+        }
+    }
+
+    @MainActor
+    private final class TestActivityHandle: LiveActivityHandle {
+        let id = UUID().uuidString
+        let attributes: GlucoseActivityAttributes
+        private(set) var activityState: ActivityState
+        private(set) var wasEnded = false
+        private(set) var updates: [GlucoseActivityAttributes.ContentState] = []
+
+        init(attributes: GlucoseActivityAttributes, state: ActivityState) {
+            self.attributes = attributes
+            self.activityState = state
+        }
+
+        func update(_ content: ActivityContent<GlucoseActivityAttributes.ContentState>) async {
+            guard activityState == .active || activityState == .stale else {
+                XCTFail("Publishing to an ended or dismissed activity cannot update its reading")
+                return
+            }
+            updates.append(content.state)
+            activityState = .active
+        }
+
+        func end() async {
+            wasEnded = true
+            activityState = .ended
         }
     }
 }

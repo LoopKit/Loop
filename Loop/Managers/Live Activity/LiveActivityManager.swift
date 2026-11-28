@@ -33,7 +33,7 @@ final class LiveActivityManager: LiveActivityManagerProxy {
 
     private var refreshTask: Task<Void, Never>?
     private var revision: UInt = 0
-    private var needsInitialCleanup = true
+    private var needsInitialAdoption = true
 
     private let cobFormatter: NumberFormatter =  {
         let numberFormatter = NumberFormatter()
@@ -131,7 +131,7 @@ final class LiveActivityManager: LiveActivityManagerProxy {
             let settings = loadSettings()
             if !settings.enabled {
                 await client.endActivities()
-                needsInitialCleanup = false
+                needsInitialAdoption = false
             } else {
                 do {
                     let date = now()
@@ -145,8 +145,13 @@ final class LiveActivityManager: LiveActivityManagerProxy {
                     // New input invalidates an in-flight fetch. Only the newest snapshot is published.
                     guard requestedRevision == revision else { continue }
                     let state = makeContentState(glucoseSamples: samples, unit: glucoseUnit(), settings: settings, now: date)
-                    if needsInitialCleanup || (client.canCreateActivity && client.needsRecreation(settings: settings)) {
-                        needsInitialCleanup = false
+                    if needsInitialAdoption {
+                        needsInitialAdoption = false
+                        await client.adoptExistingActivity(settings: settings)
+                        guard !Task.isCancelled else { return }
+                        guard requestedRevision == revision else { continue }
+                    }
+                    if client.canCreateActivity && client.needsRecreation(settings: settings) {
                         await client.endActivities()
                         guard !Task.isCancelled else { return }
                         guard requestedRevision == revision else { continue }

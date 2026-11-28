@@ -11,7 +11,7 @@ import Foundation
 import LoopKit
 import LoopCore
 
-public struct GlucoseActivityAttributes: ActivityAttributes {
+public struct GlucoseActivityAttributes: ActivityAttributes, Equatable {
     public struct ContentState: Codable, Hashable {
         // Meta data
         public let date: Date
