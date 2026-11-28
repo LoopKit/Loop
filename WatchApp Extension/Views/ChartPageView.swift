@@ -150,7 +150,7 @@ struct ChartPageView: View {
     }
 
     var reservoirVolume: String? {
-        loopManager.activeContext?.reservoirLevel?.formatted(maximumFractionDigits: 0)
+        loopManager.activeContext?.reservoirLevel?.formatted()
     }
 
     var body: some View {
