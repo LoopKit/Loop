@@ -147,6 +147,7 @@ extension WatchDataManager {
             },
             noteWatchLoopCompleted: { [weak self] date in
                 self?.loopDataManager.seedLastLoopCompleted(fromWatch: date)
+                self?.deviceManager.podLoanWatchDidLoop(at: date)
             },
             doseHistory: { [weak self] start, completion in
                 guard let self = self else { completion([]); return }
