@@ -75,7 +75,8 @@ final class DeviceDataManager {
 
     @Published var pumpIsAllowingAutomation: Bool
 
-    private var lastCGMLoopTrigger: Date = .distantPast
+    /// Not private: a pod loan counts the watch's loops too (`DeviceDataManager+PodLoan.swift`).
+    var lastCGMLoopTrigger: Date = .distantPast
 
     var closedLoopDisallowedLocalizedDescription: String? {
         if !cgmHasValidSensorSession {
@@ -974,7 +975,7 @@ extension DeviceDataManager: CGMManagerDelegate {
         // poll). Only a reading that was actually stored is a reason to run the loop.
         if storedNewGlucose, now.timeIntervalSince(self.lastCGMLoopTrigger) > .minutes(4.2) {
             self.log.default("Triggering loop from new CGM data at %{public}@", String(describing: now))
-            self.lastCGMLoopTrigger = now
+            if !holdsAutomaticDosingForPodLoan { self.lastCGMLoopTrigger = now }
             // Not awaited: the manager's next call shouldn't wait for a loop cycle.
             Task {
                 await self.checkPumpDataAndLoop()
