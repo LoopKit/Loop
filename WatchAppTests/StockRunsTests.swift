@@ -1244,12 +1244,33 @@ final class StockRunsTests: XCTestCase {
     }
 
     /// The gate both glucose sources share: one claim per 4.2 minutes.
-    func testTheCGMTriggerGateIsClaimedOncePerWindow() async {
+    func testTheCGMTriggerGateIsClaimedOncePerWindow() async throws {
         let manager = await makeManager()
+        manager.pumpManager = try makePump()
         let now = Date()
         XCTAssertTrue(manager.claimCGMLoopTrigger(at: now))
         XCTAssertFalse(manager.claimCGMLoopTrigger(at: now.addingTimeInterval(4 * 60)))
         XCTAssertTrue(manager.claimCGMLoopTrigger(at: now.addingTimeInterval(4.3 * 60)))
+    }
+
+    /// Without a pod nothing can loop, so a reading then does not hold back the first one with it.
+    func testAReadingWithoutAPodDoesNotHoldBackTheNext() async throws {
+        let manager = await makeManager()
+        let now = Date()
+        XCTAssertTrue(manager.claimCGMLoopTrigger(at: now))
+        manager.pumpManager = try makePump()
+        XCTAssertTrue(manager.claimCGMLoopTrigger(at: now.addingTimeInterval(60)), "the first reading with the pod")
+        XCTAssertFalse(manager.claimCGMLoopTrigger(at: now.addingTimeInterval(2 * 60)))
+    }
+
+    /// The phone's last loop, taken at the grant, counts as the watch's own.
+    func testThePhonesLastLoopHoldsBackTheNextReading() async throws {
+        let manager = await makeManager()
+        manager.pumpManager = try makePump()
+        let now = Date()
+        manager.seedLastLoopCompleted(now.addingTimeInterval(-2 * 60), source: "test")
+        XCTAssertFalse(manager.claimCGMLoopTrigger(at: now))
+        XCTAssertTrue(manager.claimCGMLoopTrigger(at: now.addingTimeInterval(2.3 * 60)))
     }
 
     @MainActor
