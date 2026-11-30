@@ -25,16 +25,15 @@ extension Color {
     
     public static let warning = Color("warning")
     
-    // Same as the Statistics time-in-range bar; Loop has no glucose-band colorsets.
-    public static let glucoseVeryHigh = Color(red: 0.85, green: 0.55, blue: 0.24)
-
-    public static let glucoseHigh = Color(red: 0.91, green: 0.77, blue: 0.26)
-
-    public static let glucoseNormal = Color(red: 0.36, green: 0.65, blue: 0.37)
-
-    public static let glucoseLow = Color(red: 0.85, green: 0.26, blue: 0.24)
-
-    public static let glucoseVeryLow = Color(red: 0.60, green: 0.13, blue: 0.15)
+    public static let glucoseVeryHigh = Color("glucose-very-high")
+    
+    public static let glucoseHigh = Color("glucose-high")
+    
+    public static let glucoseNormal = Color("glucose-normal")
+    
+    public static let glucoseLow = Color("glucose-low")
+    
+    public static let glucoseVeryLow = Color("glucose-very-low")
 }
 
 
