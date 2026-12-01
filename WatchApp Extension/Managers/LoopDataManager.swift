@@ -600,7 +600,7 @@ extension WatchContext {
         potentialCarbEntry = watch.potentialCarbEntry
         cob = watch.cob
         iob = watch.iob
-        reservoir = watch.reservoir
+        reservoirLevel = watch.reservoirLevel
         reservoirPercentage = watch.reservoirPercentage
         batteryPercentage = watch.batteryPercentage
         isClosedLoop = watch.isClosedLoop

@@ -278,7 +278,7 @@ final class WatchLoanContextTests: XCTestCase {
         phone.cgmConfiguration = SharedDeviceConfiguration(managerIdentifier: "G7CGMManager", asOf: Date(), state: sensor.sharedState).rawValue
         phone.iob = 3.2
         phone.recommendedBolusDose = 1.5
-        phone.reservoir = 80
+        phone.reservoirLevel = .measured(units: 30)
 
         let watch = WatchContext()
         watch.glucose = LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: 95)
@@ -291,7 +291,7 @@ final class WatchLoanContextTests: XCTestCase {
         XCTAssertEqual(published.glucose?.doubleValue(for: .milligramsPerDeciliter), 95)
         XCTAssertEqual(published.iob, 1.1)
         XCTAssertNil(published.recommendedBolusDose, "the phone's dosing state does not survive")
-        XCTAssertNil(published.reservoir)
+        XCTAssertNil(published.reservoirLevel)
     }
 }
 
