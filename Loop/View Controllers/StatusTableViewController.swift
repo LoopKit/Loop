@@ -415,7 +415,6 @@ final class StatusTableViewController: LoopChartsTableViewController {
     /// The status screen's profile row: the active profile's name, and until when it stays active.
     private struct ActiveProfileRow: Equatable {
         var name: String
-        var startsPaused: Bool
         var accessibilityLabel: String
     }
 
@@ -431,7 +430,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
         let pausedCount = scheduledSwitches.filter(\.paused).count
         if !scheduledSwitches.isEmpty, pausedCount == scheduledSwitches.count {
             label += " · " + NSLocalizedString("all starts paused", comment: "Status screen: every scheduled profile start is paused")
-            return ActiveProfileRow(name: name, startsPaused: true, accessibilityLabel: label)
+            return ActiveProfileRow(name: name, accessibilityLabel: label)
         }
         if let next = deviceManager.nextScheduledProfileSwitch(after: loopSettings.scheduledSwitchesSettledAt ?? Date()) {
             label += " · " + String(format: NSLocalizedString("until %1$@ starts %2$@ %3$@", comment: "Status screen: the next scheduled profile start (1: profile name, 2: short weekday, 3: time)"),
@@ -442,7 +441,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
         } else if pausedCount > 1 {
             label += " · " + String(format: NSLocalizedString("%1$d starts paused", comment: "Status screen: scheduled profile starts are paused (1: number of paused starts)"), pausedCount)
         }
-        return ActiveProfileRow(name: name, startsPaused: pausedCount > 0, accessibilityLabel: label)
+        return ActiveProfileRow(name: name, accessibilityLabel: label)
     }
 
     private var displayedActiveProfileRow: ActiveProfileRow?
@@ -1130,9 +1129,6 @@ final class StatusTableViewController: LoopChartsTableViewController {
                         Text(row.name)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
-                        if row.startsPaused {
-                            Image(systemName: "pause.circle")
-                        }
                     }
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.primary)
