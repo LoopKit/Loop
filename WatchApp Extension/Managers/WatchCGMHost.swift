@@ -80,7 +80,7 @@ final class WatchCGMHost {
         save(manager)
     }
 
-    /// Takes the person's OK to an alert the watch's CGM raised.
+    /// Takes the person's acknowledgement of an alert the watch's CGM raised.
     func alertResponder(for managerIdentifier: String) -> AlertResponder? {
         cgmManager?.pluginIdentifier == managerIdentifier ? cgmManager : nil
     }
