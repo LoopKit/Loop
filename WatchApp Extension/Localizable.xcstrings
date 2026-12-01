@@ -2647,7 +2647,7 @@
       }
     },
     "OK" : {
-      "comment" : "Acknowledge button on a glucose alert\nAcknowledge button on a test glucose alert\nThe title of the notification action to acknowledge a device alert",
+      "comment" : "Acknowledge button on a glucose alert\nAcknowledge button on a test glucose alert",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -2923,6 +2923,9 @@
     },
     "One-time use override has ended." : {
 
+    },
+    "Open" : {
+      "comment" : "The title of the notification action that opens the app on a device alert"
     },
     "Open Can" : {
       "comment" : "Name of a glucose alarm sound"

@@ -3,7 +3,7 @@
 //  WatchApp Extension
 //
 //  Shows a device manager's alerts as the watch's own notifications, one identifier per alert, and
-//  takes the person's OK back to the manager, as `AlertManager` does on the phone.
+//  takes the person's acknowledgement back to the manager, as `AlertManager` does on the phone.
 //
 //  Copyright © 2026 LoopKit Authors. All rights reserved.
 //
@@ -16,9 +16,9 @@ import UserNotifications
 enum WatchAlertPresenter {
     private static let requestPrefix = "watch.alert."
 
-    /// OK, and a dismissal that also acknowledges. OK opens the app, where the alert's next step is; Dismiss
-    /// does not. Not the phone's alert category, whose notifications also reach the watch and are answered
-    /// on the phone.
+    /// Open does what tapping the notification does: the app opens, where the alert's next step is. Dismiss,
+    /// which the system adds, does not open it. Not the phone's alert category, whose notifications also reach
+    /// the watch and are answered on the phone.
     static let category = "watch.alert"
 
     static func requestIdentifier(for identifier: LoopKit.Alert.Identifier) -> String {
@@ -30,7 +30,7 @@ enum WatchAlertPresenter {
     }
 
     /// Uses `backgroundContent`; a `.repeating` trigger becomes a repeating notification. `category` is for an
-    /// alert that offers more than OK.
+    /// alert that offers more than Open.
     static func present(_ alert: LoopKit.Alert, category: String? = nil) {
         let content = UNMutableNotificationContent()
         content.title = alert.backgroundContent.title
@@ -69,15 +69,16 @@ enum WatchAlertPresenter {
     // MARK: - Acknowledgement
 
     static func notificationCategory() -> UNNotificationCategory {
-        let ok = UNNotificationAction(identifier: NotificationManager.Action.acknowledgeAlert.rawValue,
-                                      title: NSLocalizedString("OK", comment: "The title of the notification action to acknowledge a device alert"),
-                                      options: .foreground)
-        return UNNotificationCategory(identifier: category, actions: [ok], intentIdentifiers: [], options: .customDismissAction)
+        let open = UNNotificationAction(identifier: NotificationManager.Action.acknowledgeAlert.rawValue,
+                                        title: NSLocalizedString("Open", comment: "The title of the notification action that opens the app on a device alert"),
+                                        options: .foreground)
+        return UNNotificationCategory(identifier: category, actions: [open], intentIdentifiers: [], options: .customDismissAction)
     }
 
-    /// OK and dismissal acknowledge, as on the phone; opening the alert does not.
+    /// Open, a tap and a dismissal all acknowledge: unlike the phone, the app on screen does not ask again.
     static func acknowledges(_ actionIdentifier: String) -> Bool {
         actionIdentifier == NotificationManager.Action.acknowledgeAlert.rawValue
+            || actionIdentifier == UNNotificationDefaultActionIdentifier
             || actionIdentifier == UNNotificationDismissActionIdentifier
     }
 
