@@ -262,35 +262,16 @@ final class GlanceViewModel: ObservableObject {
         let cgm = WatchCGMHost.shared.cgmManager
         let context = ExtensionDelegate.sharedIfAvailable()?.loopManager.activeContext
         // A reading from the sensor the phone just left says nothing about when the new one reads.
-        let fromAnotherSensor = watchCGMReadingIsFromAnotherSensor(cgm, syncIdentifier: context?.glucoseSyncIdentifier)
+        let fromAnotherSensor = watchCGMReadingIsFromAnotherSensor(cgm, readingDeviceName: context?.glucoseDeviceName)
         if fromAnotherSensor != phoneReadingFromAnotherSensor {
             phoneReadingFromAnotherSensor = fromAnotherSensor
             SportLog.event("sensor", fromAnotherSensor
                 ? "wait: the phone's last reading is from its previous sensor"
                 : "wait: the phone has a reading from this sensor")
         }
-        let checkingCode = watchCGMIsCheckingCode(cgm)
-        let awaitingPairing = watchCGMNeedsPairingAcceptance(cgm)
-        if let wait = SensorWait.state(refusal: refusal, checkingCode: checkingCode, awaitingPairing: awaitingPairing) {
-            switch (lastSensorWait, wait) {
-            case (nil, _):
+        if let wait = SensorWait.state(refusal: refusal, note: WatchCGMHost.shared.statusNote) {
+            if wait != lastSensorWait {
                 SportLog.event("sensor", "wait: Start is held for the sensor (\(wait))")
-            case (.acceptPairing?, .acceptPairing):
-                break
-            case (_, .acceptPairing):
-                SportLog.event("sensor", "wait: the sensor accepted the code and asks to pair")
-            case (.acceptPairing?, _):
-                SportLog.event("sensor", "wait: the sensor's link closed before the pairing was accepted (\(wait))")
-            case (.connecting?, .connecting):
-                break
-            case (_, .connecting):
-                SportLog.event("sensor", "wait: linked to the sensor; it is checking the code")
-            case (.connecting?, .pairingCodeRejected):
-                SportLog.event("sensor", "wait: the sensor refused the code")
-            case (.connecting?, _):
-                SportLog.event("sensor", "wait: the link closed before a reading (\(wait))")
-            default:
-                break
             }
             lastSensorWait = wait
             sensorConnectedAt = nil

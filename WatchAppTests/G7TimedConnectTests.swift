@@ -278,7 +278,7 @@ final class WatchLoanContextTests: XCTestCase {
         phone.cgmConfiguration = SharedDeviceConfiguration(managerIdentifier: "G7CGMManager", asOf: Date(), state: sensor.sharedState).rawValue
         phone.iob = 3.2
         phone.recommendedBolusDose = 1.5
-        phone.reservoir = 80
+        phone.reservoirLevel = .measured(units: 30)
 
         let watch = WatchContext()
         watch.glucose = LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: 95)
@@ -291,7 +291,37 @@ final class WatchLoanContextTests: XCTestCase {
         XCTAssertEqual(published.glucose?.doubleValue(for: .milligramsPerDeciliter), 95)
         XCTAssertEqual(published.iob, 1.1)
         XCTAssertNil(published.recommendedBolusDose, "the phone's dosing state does not survive")
-        XCTAssertNil(published.reservoir)
+        XCTAssertNil(published.reservoirLevel)
+    }
+}
+
+/// After the phone moves to a new sensor, its latest reading is still the old sensor's. The reading carries
+/// its device's name to the watch, which compares it with its own CGM's.
+final class ReadingFromAnotherSensorTests: XCTestCase {
+    func testThePhonesReadingIsComparedByItsDevicesName() throws {
+        var phone = G7CGMManagerState()
+        phone.sensorID = "DXCMnw"
+        let adopted = G7CGMManagerState.adopted(from: phone.sharedState)
+        let manager = G7CGMManager(state: adopted, sensor: G7Sensor(mode: .direct, credentials: adopted.sensorCredentials,
+                                                                    bluetoothManager: TestBluetoothManager()))
+        let context = WatchContext()
+        context.glucoseDeviceName = "DXCMol"
+        let received = try XCTUnwrap(WatchContext(rawValue: context.rawValue))
+        XCTAssertTrue(watchCGMReadingIsFromAnotherSensor(manager, readingDeviceName: received.glucoseDeviceName))
+        XCTAssertFalse(watchCGMReadingIsFromAnotherSensor(manager, readingDeviceName: "DXCMnw"))
+        XCTAssertFalse(watchCGMReadingIsFromAnotherSensor(manager, readingDeviceName: nil), "cannot tell")
+        XCTAssertFalse(watchCGMReadingIsFromAnotherSensor(nil, readingDeviceName: "DXCMol"), "no CGM on the watch")
+    }
+
+    func testTheWatchCanReadItsSensorUnlessItsCGMSaysNot() {
+        XCTAssertTrue(watchCGMCanReadSensor(nil), "no CGM on the watch: nothing to wait for")
+        var phone = G7CGMManagerState()
+        phone.sensorID = "DXCMnw"
+        let adopted = G7CGMManagerState.adopted(from: phone.sharedState)
+        let manager = G7CGMManager(state: adopted, sensor: G7Sensor(mode: .direct, credentials: adopted.sensorCredentials,
+                                                                    bluetoothManager: TestBluetoothManager()))
+        XCTAssertFalse(watchCGMCanReadSensor(manager))
+        XCTAssertNotNil(watchCGMStatusNote(manager), "and its note says what is missing")
     }
 }
 
