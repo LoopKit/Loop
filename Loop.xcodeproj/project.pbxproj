@@ -310,6 +310,7 @@
 		4FC8C8011DEB93E400A1452E /* NSUserDefaults+StatusExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FC8C8001DEB93E400A1452E /* NSUserDefaults+StatusExtension.swift */; };
 		4FDDD23720DC51DF00D04B16 /* LoopDataManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FDDD23620DC51DF00D04B16 /* LoopDataManager.swift */; };
 		D7A3000100000000000A0002 /* WatchCGMHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A3000100000000000A0001 /* WatchCGMHost.swift */; };
+		D7A3000100000000000A0102 /* WatchAlertPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A3000100000000000A0101 /* WatchAlertPresenter.swift */; };
 		D7A3000100000000000A0004 /* WatchDeviceManagers.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A3000100000000000A0003 /* WatchDeviceManagers.swift */; };
 		E4419E527A90825DF65EE417 /* WatchPluginManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9851EB2E0332D299034E1BE9 /* WatchPluginManager.swift */; };
 		8B5CF0144D79477AACBE4A82 /* LoopKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4344628320A7A3BE00C4BE6F /* LoopKit.framework */; };
@@ -1135,6 +1136,7 @@
 		4FC8C8001DEB93E400A1452E /* NSUserDefaults+StatusExtension.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "NSUserDefaults+StatusExtension.swift"; sourceTree = "<group>"; };
 		4FDDD23620DC51DF00D04B16 /* LoopDataManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopDataManager.swift; sourceTree = "<group>"; };
 		D7A3000100000000000A0001 /* WatchCGMHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchCGMHost.swift; sourceTree = "<group>"; };
+		D7A3000100000000000A0101 /* WatchAlertPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchAlertPresenter.swift; sourceTree = "<group>"; };
 		D7A3000100000000000A0003 /* WatchDeviceManagers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDeviceManagers.swift; sourceTree = "<group>"; };
 		9851EB2E0332D299034E1BE9 /* WatchPluginManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchPluginManager.swift; sourceTree = "<group>"; };
 		4FF4D0FF1E18374700846527 /* WatchContext.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WatchContext.swift; sourceTree = "<group>"; };
@@ -2425,6 +2427,7 @@
 			children = (
 				4FDDD23620DC51DF00D04B16 /* LoopDataManager.swift */,
 				D7A3000100000000000A0001 /* WatchCGMHost.swift */,
+				D7A3000100000000000A0101 /* WatchAlertPresenter.swift */,
 				D7A3000100000000000A0003 /* WatchDeviceManagers.swift */,
 				9851EB2E0332D299034E1BE9 /* WatchPluginManager.swift */,
 				898ECA62218ABD21001E9D35 /* ComplicationChartManager.swift */,
@@ -4023,6 +4026,7 @@
 				894F6DDB243C07CF00CCE676 /* GramLabel.swift in Sources */,
 				4FDDD23720DC51DF00D04B16 /* LoopDataManager.swift in Sources */,
 				D7A3000100000000000A0002 /* WatchCGMHost.swift in Sources */,
+				D7A3000100000000000A0102 /* WatchAlertPresenter.swift in Sources */,
 				D7A3000100000000000A0004 /* WatchDeviceManagers.swift in Sources */,
 				E4419E527A90825DF65EE417 /* WatchPluginManager.swift in Sources */,
 				89E267FD2292456700A3F2AF /* FeatureFlags.swift in Sources */,
