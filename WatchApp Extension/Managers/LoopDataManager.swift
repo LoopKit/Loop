@@ -371,6 +371,7 @@ extension LoopDataManager {
         context.glucoseIsDisplayOnly = direct.isDisplayOnly
         context.glucoseWasUserEntered = direct.wasUserEntered
         context.glucoseSyncIdentifier = direct.syncIdentifier
+        context.glucoseDeviceName = direct.device?.name
         return context
     }
 
@@ -590,6 +591,7 @@ extension WatchContext {
         glucoseIsDisplayOnly = watch.glucoseIsDisplayOnly
         glucoseWasUserEntered = watch.glucoseWasUserEntered
         glucoseSyncIdentifier = watch.glucoseSyncIdentifier
+        glucoseDeviceName = watch.glucoseDeviceName
         predictedGlucose = watch.predictedGlucose
         loopLastRunDate = watch.loopLastRunDate
         lastNetTempBasalDose = watch.lastNetTempBasalDose
@@ -600,7 +602,7 @@ extension WatchContext {
         potentialCarbEntry = watch.potentialCarbEntry
         cob = watch.cob
         iob = watch.iob
-        reservoir = watch.reservoir
+        reservoirLevel = watch.reservoirLevel
         reservoirPercentage = watch.reservoirPercentage
         batteryPercentage = watch.batteryPercentage
         isClosedLoop = watch.isClosedLoop

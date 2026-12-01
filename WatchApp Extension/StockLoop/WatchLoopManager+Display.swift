@@ -149,6 +149,8 @@ extension WatchLoopManager {
             ctx.cob = cob
         }
 
+        ctx.reservoirLevel = pumpManager?.status.reservoirLevel
+
         // No recommended bolus here: the bolus screen asks for its own while it is open
         // (`CarbAndBolusFlowViewModel.recommendLoanBolus`), so no model run is spent on a number
         // nobody is looking at.
