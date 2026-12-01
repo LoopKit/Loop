@@ -16,8 +16,9 @@ import UserNotifications
 enum WatchAlertPresenter {
     private static let requestPrefix = "watch.alert."
 
-    /// OK, and a dismissal that also acknowledges. Not the phone's alert category, whose notifications
-    /// also reach the watch and are answered on the phone.
+    /// OK, and a dismissal that also acknowledges. OK opens the app, where the alert's next step is; Dismiss
+    /// does not. Not the phone's alert category, whose notifications also reach the watch and are answered
+    /// on the phone.
     static let category = "watch.alert"
 
     static func requestIdentifier(for identifier: LoopKit.Alert.Identifier) -> String {
@@ -70,7 +71,7 @@ enum WatchAlertPresenter {
     static func notificationCategory() -> UNNotificationCategory {
         let ok = UNNotificationAction(identifier: NotificationManager.Action.acknowledgeAlert.rawValue,
                                       title: NSLocalizedString("OK", comment: "The title of the notification action to acknowledge a device alert"),
-                                      options: [])
+                                      options: .foreground)
         return UNNotificationCategory(identifier: category, actions: [ok], intentIdentifiers: [], options: .customDismissAction)
     }
 
