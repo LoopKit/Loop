@@ -244,7 +244,7 @@ extension PodLoanWatchController {
     /// Asked by the Start page, which then offers no Start, and again at the tap. On main.
     func startRefusal() -> LoanControl.Tell? {
         guard phase == .idle || phase == .recoveredDrain else { return nil }
-        let situation = LoanControl.Situation(device: .watch, trigger: .startTapped, watchSensorNeed: watchSensorNeed())
+        let situation = LoanControl.Situation(device: .watch, trigger: .startTapped, watchCanReadSensor: watchCanReadSensor())
         guard case .refuse(let tell) = LoanControl.decide(situation) else { return nil }
         return tell
     }
@@ -655,30 +655,31 @@ extension PodLoanWatchController {
 /// shown in the place of the Start button. The watch connects to a new sensor from behind the clock, so
 /// the page asks nothing of the looper until the sensor asks to pair.
 enum SensorWait: Equatable {
-    /// The watch has no pairing code: it is entered on the phone.
-    case pairingCodeNeeded
-    /// The sensor did not accept the watch's code: it is corrected on the phone.
-    case pairingCodeRejected
-    /// The code is here and the watch has not connected to the sensor yet.
-    case waiting
-    /// The watch has a link to the sensor and the sensor is checking the code: a few seconds, ending in a
-    /// reading, a request to pair, or a refused code.
-    case connecting
-    /// The sensor accepted the code and asks to pair: the system's request shows with Loop on screen, and
-    /// the looper accepts it.
-    case acceptPairing
+    /// The watch cannot read its sensor yet; the CGM says what is missing.
+    case notReady(note: String?)
     /// The watch authenticated with the sensor while this page was waiting for it.
     case connected
 
     /// How long "Sensor connected" stays above the Start button.
     static let connectedNoteDuration: TimeInterval = 5 * 60
 
+    /// The CGM's note for the page: its first sentence is the heading, the rest the detail under it.
+    static func headingAndDetail(_ note: String) -> (heading: String, detail: String?) {
+        var firstSentence: Range<String.Index>?
+        note.enumerateSubstrings(in: note.startIndex..., options: [.bySentences, .substringNotRequired]) { _, range, _, stop in
+            firstSentence = range
+            stop = true
+        }
+        guard let firstSentence, firstSentence.upperBound < note.endIndex else { return (note, nil) }
+        var heading = note[firstSentence].trimmingCharacters(in: .whitespacesAndNewlines)
+        if let last = heading.last, ".。".contains(last) { heading.removeLast() }
+        return (heading, note[firstSentence.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
     /// The page for a refused Start; nil when the refusal is not about the sensor.
-    static func state(refusal: LoanControl.Tell?, checkingCode: Bool, awaitingPairing: Bool = false) -> SensorWait? {
+    static func state(refusal: LoanControl.Tell?, note: String?) -> SensorWait? {
         switch refusal {
-        case .sensorPairingCodeNeeded?: return .pairingCodeNeeded
-        case .sensorPairingCodeRejected?: return .pairingCodeRejected
-        case .sensorFirstContactNeeded?: return awaitingPairing ? .acceptPairing : checkingCode ? .connecting : .waiting
+        case .sensorNotReady?: return .notReady(note: note)
         default: return nil
         }
     }

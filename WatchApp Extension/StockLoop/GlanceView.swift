@@ -180,66 +180,23 @@ struct GlanceView: View {
     }
 
 
-    /// In the place of Start while the watch has not yet authenticated with the sensor.
+    /// In the place of Start while the watch cannot read its sensor: what the CGM says is missing.
     @ViewBuilder
     private func sensorWaitCenter(_ wait: SensorWait) -> some View {
         switch wait {
-        case .pairingCodeNeeded:
+        case .notReady(let note):
+            let text = SensorWait.headingAndDetail(note ?? NSLocalizedString("Waiting for the sensor", comment: "Glance, in the place of Start: the watch cannot read its sensor yet and the CGM does not say why"))
             VStack(spacing: 6) {
-                Text(NSLocalizedString("Pairing code needed", comment: "Glance, in the place of Start: the watch has no pairing code for the sensor"))
+                Text(text.heading)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(.glanceAttention)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(NSLocalizedString("Enter the sensor's 4-digit code in Loop's CGM settings on your phone.", comment: "Glance, in the place of Start: where the sensor's pairing code is entered"))
-                    .font(.system(size: 12))
-                    .foregroundColor(.glanceInk)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(NSLocalizedString("No Start yet", comment: "Glance, in the place of Start: Sport Mode cannot start until the sensor's code is entered"))
-                    .font(.system(size: 11))
-                    .foregroundColor(.glanceDim)
-            }
-            .multilineTextAlignment(.center)
-        case .pairingCodeRejected:
-            VStack(spacing: 6) {
-                Text(NSLocalizedString("Pairing code didn't match", comment: "Glance, in the place of Start: the sensor did not accept the watch's pairing code"))
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(.glanceAttention)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(NSLocalizedString("Check the sensor's 4-digit code in Loop's CGM settings on your phone.", comment: "Glance, in the place of Start: where the sensor's pairing code is corrected"))
-                    .font(.system(size: 12))
-                    .foregroundColor(.glanceInk)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(NSLocalizedString("No Start yet", comment: "Glance, in the place of Start: Sport Mode cannot start until the sensor's code is entered"))
-                    .font(.system(size: 11))
-                    .foregroundColor(.glanceDim)
-            }
-            .multilineTextAlignment(.center)
-        case .acceptPairing:
-            // The sensor keeps its link for the pairing request, which the system shows with Loop on screen.
-            VStack(spacing: 6) {
-                Text(NSLocalizedString("Sensor ready to pair", comment: "Glance, in the place of Start: the new sensor is waiting for its Bluetooth pairing request to be accepted on the watch"))
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(.glanceAttention)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(NSLocalizedString("Tap Pair when your watch asks.", comment: "Glance, in the place of Start: accept the system's Bluetooth pairing request for the new sensor"))
-                    .font(.system(size: 12))
-                    .foregroundColor(.glanceInk)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .multilineTextAlignment(.center)
-        case .waiting, .connecting:
-            // A real sensor asks each new watch to pair, and the system shows its request only with Loop on
-            // screen (devices, 11-24): the watch notifies when the sensor asks. The code check lasts seconds:
-            // no screen of its own.
-            VStack(spacing: 6) {
-                Text(NSLocalizedString("Connecting to the new sensor", comment: "Glance, in the place of Start: the watch has the code and has not connected to the new sensor yet"))
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(.glanceAttention)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(NSLocalizedString("Your watch will ask you to pair it, within about 5 minutes. Tap the notification, then tap Pair.", comment: "Glance, in the place of Start: what the looper will be asked to do when the new sensor connects to the watch"))
-                    .font(.system(size: 12))
-                    .foregroundColor(.glanceInk)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let detail = text.detail {
+                    Text(detail)
+                        .font(.system(size: 12))
+                        .foregroundColor(.glanceInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .multilineTextAlignment(.center)
         case .connected:
@@ -799,27 +756,11 @@ private final class PreviewBolusProgress: DoseProgressReporter {
     }))
 }
 
-#Preview("Idle · sensor code needed") {
-    GlanceView(model: GlanceViewModel(preview: previewState { s in
-        s.phase = .idle; s.bgText = "112"; s.bgColor = .dim
-        s.viaPhone = true; s.loopStatusText = "phone loop active"
-        s.sensorWait = .pairingCodeNeeded
-    }))
-}
-
-#Preview("Idle · sensor code rejected") {
-    GlanceView(model: GlanceViewModel(preview: previewState { s in
-        s.phase = .idle; s.bgText = "112"; s.bgColor = .dim
-        s.viaPhone = true; s.loopStatusText = "phone loop active"
-        s.sensorWait = .pairingCodeRejected
-    }))
-}
-
 #Preview("Idle · sensor wait") {
     GlanceView(model: GlanceViewModel(preview: previewState { s in
         s.phase = .idle; s.bgText = "112"; s.bgColor = .dim
         s.viaPhone = true; s.loopStatusText = "phone loop active"
-        s.sensorWait = .waiting
+        s.sensorWait = .notReady(note: "Sensor ready to pair. Tap Pair when your watch asks.")
     }))
 }
 
