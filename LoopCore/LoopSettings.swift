@@ -59,6 +59,9 @@ public struct LoopSettings: Equatable {
     /// What made the active profile change last.
     public var activeProfileSwitchTrigger: TherapyProfileSwitchTrigger?
 
+    /// The remote command that made the active profile change last; nil unless the trigger is remote.
+    public var activeProfileSwitchRequest: DoseMetadata.RemoteRequest?
+
     public var glucoseUnit: LoopUnit? {
         return glucoseTargetRangeSchedule?.unit
     }
@@ -80,7 +83,8 @@ public struct LoopSettings: Equatable {
         activeProfileName: String? = nil,
         scheduledSwitches: [ScheduledProfileSwitch] = [],
         scheduledSwitchesSettledAt: Date? = nil,
-        activeProfileSwitchTrigger: TherapyProfileSwitchTrigger? = nil
+        activeProfileSwitchTrigger: TherapyProfileSwitchTrigger? = nil,
+        activeProfileSwitchRequest: DoseMetadata.RemoteRequest? = nil
     ) {
         self.dosingEnabled = dosingEnabled
         self.glucoseTargetRangeSchedule = glucoseTargetRangeSchedule
@@ -99,6 +103,7 @@ public struct LoopSettings: Equatable {
         self.scheduledSwitches = scheduledSwitches
         self.scheduledSwitchesSettledAt = scheduledSwitchesSettledAt
         self.activeProfileSwitchTrigger = activeProfileSwitchTrigger
+        self.activeProfileSwitchRequest = activeProfileSwitchRequest
     }
 
     /// The live schedules as a profile named after the active profile, or nil when any schedule is missing.

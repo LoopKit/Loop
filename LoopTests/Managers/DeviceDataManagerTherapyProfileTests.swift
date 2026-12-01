@@ -185,6 +185,21 @@ extension DeviceDataManagerTests {
         XCTAssertEqual(settingsManager.loopSettings.therapyProfiles, [])
     }
 
+    func testRemoteSwitchKeepsWhoAskedUntilTheNextSwitch() async throws {
+        setUpTherapySettings()
+        try await deviceDataManager.saveTherapyProfile(sportProfile(), originalName: nil)
+        let request = DoseMetadata.RemoteRequest(serviceIdentifier: "NightscoutService", requester: "Mom")
+
+        try await deviceDataManager.activateTherapyProfile(named: "Sport", expectedFingerprint: nil, trigger: .remote, request: request)
+        XCTAssertEqual(settingsManager.loopSettings.activeProfileSwitchTrigger, .remote)
+        XCTAssertEqual(settingsManager.loopSettings.activeProfileSwitchRequest, request)
+        XCTAssertEqual(settingsManager.settings.activeProfileSwitchRequest, request)
+
+        try await deviceDataManager.activateTherapyProfile(named: "Default")
+        XCTAssertEqual(settingsManager.loopSettings.activeProfileSwitchTrigger, .local)
+        XCTAssertNil(settingsManager.loopSettings.activeProfileSwitchRequest)
+    }
+
     // MARK: Editors and profile changes
 
     func testEditorSaveFromPreviousActiveProfileIsRefused() async throws {

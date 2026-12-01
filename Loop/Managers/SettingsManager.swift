@@ -128,7 +128,8 @@ class SettingsManager {
                 activeProfileName: settings.activeProfileName,
                 scheduledSwitches: settings.scheduledSwitches,
                 scheduledSwitchesSettledAt: settings.scheduledSwitchesSettledAt,
-                activeProfileSwitchTrigger: settings.activeProfileSwitchTrigger)
+                activeProfileSwitchTrigger: settings.activeProfileSwitchTrigger,
+                activeProfileSwitchRequest: settings.activeProfileSwitchRequest)
         }
     }
 
@@ -166,7 +167,8 @@ class SettingsManager {
                               activeProfileName: newLoopSettings.activeProfileName,
                               scheduledSwitches: newLoopSettings.scheduledSwitches,
                               scheduledSwitchesSettledAt: newLoopSettings.scheduledSwitchesSettledAt,
-                              activeProfileSwitchTrigger: newLoopSettings.activeProfileSwitchTrigger)
+                              activeProfileSwitchTrigger: newLoopSettings.activeProfileSwitchTrigger,
+                              activeProfileSwitchRequest: newLoopSettings.activeProfileSwitchRequest)
     }
 
     func storeSettings(newLoopSettings: LoopSettings? = nil, notificationSettings: NotificationSettings? = nil) {
@@ -365,6 +367,10 @@ extension SettingsManager {
                 settings.overridePresets = newValue.overridePresets ?? []
                 if let therapyProfiles = newValue.therapyProfiles {
                     settings.therapyProfiles = therapyProfiles
+                    if newValue.activeProfileName != settings.activeProfileName {
+                        settings.activeProfileSwitchTrigger = nil
+                        settings.activeProfileSwitchRequest = nil
+                    }
                     settings.activeProfileName = newValue.activeProfileName
                 }
                 // Only starts after the list is set run.
