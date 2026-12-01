@@ -23963,6 +23963,9 @@
     "iOS Permissions and Mute All App Sounds" : {
       "comment" : "Alert Permissions descriptive text"
     },
+    "iPhone Can't Reach the Pod" : {
+      "comment" : "Phone notice title: the phone has the pod again after Sport Mode and has not reached it for five minutes"
+    },
     "ISF" : {
 
     },
@@ -28429,6 +28432,9 @@
           }
         }
       }
+    },
+    "Nobody is looping. Start Sport Mode again to resume looping." : {
+      "comment" : "Phone notice body: the phone has the pod again after Sport Mode and has not reached it for five minutes"
     },
     "None" : {
       "comment" : "Indicates no favorite food is selected",
@@ -37413,6 +37419,9 @@
     },
     "The watch is still looping. Try again." : {
       "comment" : "Phone notice body when a take-back found the pod out of reach"
+    },
+    "The watch's records arrived. Insulin on board is exact again." : {
+      "comment" : "Notice: the watch's late records corrected an overstated insulin on board"
     },
     "The watch's records replaced the estimated %.2f U. Insulin on board is exact again." : {
       "comment" : "Phone notice body: the watch's records replaced an estimate (1: units)"

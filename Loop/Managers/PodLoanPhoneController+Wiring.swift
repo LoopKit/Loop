@@ -15,7 +15,7 @@ import LoopCore
 
 extension WatchDataManager {
     func makePodLoanController() -> PodLoanPhoneController {
-        return PodLoanPhoneController(dependencies: .init(
+        let controller = PodLoanPhoneController(dependencies: .init(
             pumpManager: { [weak self] in self?.deviceManager.pumpManager },
             settings: { [weak self] in self?.settingsManager.loopSettings ?? LoopSettings() },
             // A phone that has released the pump does not warn that it is not looping.
@@ -147,6 +147,7 @@ extension WatchDataManager {
             },
             noteWatchLoopCompleted: { [weak self] date in
                 self?.loopDataManager.seedLastLoopCompleted(fromWatch: date)
+                self?.deviceManager.podLoanWatchDidLoop(at: date)
             },
             doseHistory: { [weak self] start, completion in
                 guard let self = self else { completion([]); return }
@@ -240,19 +241,6 @@ extension WatchDataManager {
                 Task {
                     do {
                         try await self.loopDataManager.cancelTempBasalAfterPodReturn()
-                        completion(nil)
-                    } catch {
-                        completion(error)
-                    }
-                }
-            },
-            // Start of a loan: the pod must acknowledge the cancel before the link is released.
-            cancelTempBasalForGrant: { [weak self] completion in
-
-                guard let self = self else { return completion(nil) }
-                Task {
-                    do {
-                        try await self.loopDataManager.cancelTempBasalForPodLoan(reason: .pumpControlReleased)
                         completion(nil)
                     } catch {
                         completion(error)
@@ -378,6 +366,10 @@ extension WatchDataManager {
             isBluetoothPoweredOff: { [weak self] in self?.deviceManager.bluetoothProvider.bluetoothState == .poweredOff },
             latestGlucoseDate: { [weak self] in self?.deviceManager.glucoseStore.latestGlucose?.startDate }
         ))
+        if #available(iOS 16.2, *) {
+            LiveActivityManager.watchLoop = { [weak controller] in controller?.watchLoopForLiveActivity ?? (false, nil) }
+        }
+        return controller
     }
 }
 

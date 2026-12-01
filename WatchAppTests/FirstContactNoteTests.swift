@@ -161,25 +161,21 @@ final class FirstContactNoteTests: XCTestCase {
     /// Start that still arrives does not reach the phone.
     func testAStartIsRefusedUntilTheWatchHasAuthenticatedWithTheSensor() async throws {
         let controller = await makeController()
-        var need: LoanControl.WatchSensorNeed? = .pairingCode
+        var canRead = false
         var refusalsFelt = 0
         await controller.onMain {
-            controller.watchSensorNeed = { need }
+            controller.watchCanReadSensor = { canRead }
             controller.playRefusal = { refusalsFelt += 1 }
         }
-        let codeNeeded = await controller.fencedSnapshot().startRefusal
-        XCTAssertEqual(codeNeeded, .sensorPairingCodeNeeded)
-
-        need = .firstContact
-        let firstContact = await controller.fencedSnapshot().startRefusal
-        XCTAssertEqual(firstContact, .sensorFirstContactNeeded)
+        let notReady = await controller.fencedSnapshot().startRefusal
+        XCTAssertEqual(notReady, .sensorNotReady)
 
         controller.requestLoan(watchBuild: "test")
         let refused = await controller.fencedSnapshot()
         XCTAssertEqual(refused.phase, .idle, "the request never went out")
         XCTAssertEqual(refusalsFelt, 1)
 
-        need = nil
+        canRead = true
         let ready = await controller.fencedSnapshot().startRefusal
         XCTAssertNil(ready, "authenticated: Start is offered")
         controller.requestLoan(watchBuild: "test")
@@ -188,23 +184,25 @@ final class FirstContactNoteTests: XCTestCase {
         XCTAssertNil(requested.startRefusal, "the refusal is a resting-state answer only")
     }
 
-    /// The sensor keeps its link for the system's pairing request: the page asks for Pair.
-    func testTheSensorWaitAsksForPairWhileTheSensorKeepsItsLink() {
-        XCTAssertEqual(SensorWait.state(refusal: .sensorFirstContactNeeded, checkingCode: false, awaitingPairing: true), .acceptPairing)
-        XCTAssertEqual(SensorWait.state(refusal: .sensorFirstContactNeeded, checkingCode: true, awaitingPairing: true), .acceptPairing)
-        XCTAssertEqual(SensorWait.state(refusal: .sensorPairingCodeNeeded, checkingCode: false, awaitingPairing: true), .pairingCodeNeeded)
-        XCTAssertNil(SensorWait.state(refusal: nil, checkingCode: false, awaitingPairing: true))
+    /// The page in the place of Start says what the CGM says is missing.
+    func testTheSensorWaitPage() {
+        XCTAssertNil(SensorWait.state(refusal: nil, note: "Pair"))
+        XCTAssertNil(SensorWait.state(refusal: .noResponseFromPhone, note: "Pair"), "only the sensor's refusal has a page")
+        XCTAssertEqual(SensorWait.state(refusal: .sensorNotReady, note: "Pair"), .notReady(note: "Pair"))
+        XCTAssertEqual(SensorWait.state(refusal: .sensorNotReady, note: nil), .notReady(note: nil), "no note still holds Start")
     }
 
-    /// The page in the place of Start: the code, the wait for the sensor, or its code check.
-    func testTheSensorWaitPage() {
-        XCTAssertNil(SensorWait.state(refusal: nil, checkingCode: false))
-        XCTAssertNil(SensorWait.state(refusal: .noResponseFromPhone, checkingCode: false), "only the sensor's refusals have a page")
-        XCTAssertEqual(SensorWait.state(refusal: .sensorPairingCodeNeeded, checkingCode: false), .pairingCodeNeeded)
-        XCTAssertEqual(SensorWait.state(refusal: .sensorPairingCodeRejected, checkingCode: false), .pairingCodeRejected)
-        XCTAssertEqual(SensorWait.state(refusal: .sensorFirstContactNeeded, checkingCode: false), .waiting)
-        // A link up while the sensor checks the code; a refused code still says so.
-        XCTAssertEqual(SensorWait.state(refusal: .sensorFirstContactNeeded, checkingCode: true), .connecting)
-        XCTAssertEqual(SensorWait.state(refusal: .sensorPairingCodeRejected, checkingCode: true), .pairingCodeRejected)
+    /// The page shows the note's first sentence as a heading and the rest under it.
+    func testTheNotesFirstSentenceIsTheHeading() {
+        let two = SensorWait.headingAndDetail("Sensor ready to pair. Tap Pair when your watch asks.")
+        XCTAssertEqual(two.heading, "Sensor ready to pair")
+        XCTAssertEqual(two.detail, "Tap Pair when your watch asks.")
+        let one = SensorWait.headingAndDetail("Warming up")
+        XCTAssertEqual(one.heading, "Warming up")
+        XCTAssertNil(one.detail)
+        XCTAssertEqual(SensorWait.headingAndDetail("").heading, "")
+        let japanese = SensorWait.headingAndDetail("センサーの準備ができました。ペアリングをタップしてください。")
+        XCTAssertEqual(japanese.heading, "センサーの準備ができました")
+        XCTAssertNotNil(japanese.detail)
     }
 }

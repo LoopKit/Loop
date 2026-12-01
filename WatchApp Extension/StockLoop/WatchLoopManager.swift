@@ -505,8 +505,10 @@ final class WatchLoopManager {
         didSet { updateLoopState { $0.lastLoopCompleted = lastLoopCompleted } }
     }
 
-    /// Adopts the phone's completion time at grant; only ever moves forward.
+    /// Adopts the phone's completion time at grant; only ever moves forward. The next cycle waits for
+    /// the phone's loop as for this watch's own.
     func seedLastLoopCompleted(_ date: Date, source: String) {
+        lastCGMLoopTrigger = max(lastCGMLoopTrigger, date)
         guard (lastLoopCompleted ?? .distantPast) < date else { return }
         lastLoopCompleted = date
         SportLog.event("loop", String(format: "last loop completion taken from %@, %.0f s ago", source, self.now().timeIntervalSince(date)))
@@ -520,9 +522,10 @@ final class WatchLoopManager {
     private var lastCGMLoopTrigger: Date = .distantPast
 
     /// Stock's 4.2-minute gate, checked and claimed in one step: true means this caller runs the cycle.
+    /// Without a pod nothing can loop, so the try does not count.
     func claimCGMLoopTrigger(at now: Date) -> Bool {
         guard now.timeIntervalSince(lastCGMLoopTrigger) > .minutes(4.2) else { return false }
-        lastCGMLoopTrigger = now
+        if pumpManager != nil { lastCGMLoopTrigger = now }
         return true
     }
 
