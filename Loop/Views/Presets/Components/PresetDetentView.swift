@@ -44,11 +44,11 @@ struct PresetDetentView: View {
         let name = activeOverride.createPreset().name
         switch activeOverride.expectedEndTime {
         case .scheduled(let endDate):
-            return Text("\(name) is active until \(endDate, style: .time)")
+            return Text("\(name) is active until \(endDate, style: .time).")
         case .untilCarbsEntered:
-            return Text("\(name) is active until carbs are added")
+            return Text("\(name) is active until carbs are added.")
         case .indefinite:
-            return Text("\(name) is active until turned off")
+            return Text("\(name) is active until turned off.")
         case nil:
             return Text("\(name) is active")
         }
