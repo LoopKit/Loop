@@ -128,7 +128,7 @@ extension WatchLoopManager: AlertIssuer, PersistedAlertStore {
         managerIdentifier.hasPrefix(pluginIdentifier)
     }
 
-    /// The wrist's OK or dismissal, recorded as stock `AlertManager.acknowledgeAlert` records it,
+    /// An acknowledgement on the wrist, recorded as stock `AlertManager.acknowledgeAlert` records it,
     /// whatever the alert's manager made of it.
     func recordAlertAcknowledgement(_ identifier: LoopKit.Alert.Identifier) {
         recordAlert { try? await $0.recordAcknowledgement(of: identifier) }

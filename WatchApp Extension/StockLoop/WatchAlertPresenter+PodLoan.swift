@@ -11,7 +11,7 @@ import LoopCore
 import UserNotifications
 
 extension WatchAlertPresenter {
-    /// A failed pump's alert: the usual OK, plus Deactivate Pod, which opens the app on its confirmation.
+    /// A failed pump's alert: the usual Open, plus Deactivate Pod, which opens the app on its confirmation.
     static let failedDeviceCategory = "sportmode.failedDevice"
     static let deactivateAction = "sportmode.deactivateFailedDevice"
 
