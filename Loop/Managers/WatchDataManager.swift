@@ -357,6 +357,7 @@ final class WatchDataManager: NSObject {
             context.glucoseIsDisplayOnly = sample?.isDisplayOnly
             context.glucoseWasUserEntered = sample?.wasUserEntered
             context.glucoseSyncIdentifier = sample?.syncIdentifier
+            context.glucoseDeviceName = sample?.device?.name
         }
 
         context.iob = loopDataManager.activeInsulin?.value

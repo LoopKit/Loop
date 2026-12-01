@@ -295,6 +295,36 @@ final class WatchLoanContextTests: XCTestCase {
     }
 }
 
+/// After the phone moves to a new sensor, its latest reading is still the old sensor's. The reading carries
+/// its device's name to the watch, which compares it with its own CGM's.
+final class ReadingFromAnotherSensorTests: XCTestCase {
+    func testThePhonesReadingIsComparedByItsDevicesName() throws {
+        var phone = G7CGMManagerState()
+        phone.sensorID = "DXCMnw"
+        let adopted = G7CGMManagerState.adopted(from: phone.sharedState)
+        let manager = G7CGMManager(state: adopted, sensor: G7Sensor(mode: .direct, credentials: adopted.sensorCredentials,
+                                                                    bluetoothManager: TestBluetoothManager()))
+        let context = WatchContext()
+        context.glucoseDeviceName = "DXCMol"
+        let received = try XCTUnwrap(WatchContext(rawValue: context.rawValue))
+        XCTAssertTrue(watchCGMReadingIsFromAnotherSensor(manager, readingDeviceName: received.glucoseDeviceName))
+        XCTAssertFalse(watchCGMReadingIsFromAnotherSensor(manager, readingDeviceName: "DXCMnw"))
+        XCTAssertFalse(watchCGMReadingIsFromAnotherSensor(manager, readingDeviceName: nil), "cannot tell")
+        XCTAssertFalse(watchCGMReadingIsFromAnotherSensor(nil, readingDeviceName: "DXCMol"), "no CGM on the watch")
+    }
+
+    func testTheWatchCanReadItsSensorUnlessItsCGMSaysNot() {
+        XCTAssertTrue(watchCGMCanReadSensor(nil), "no CGM on the watch: nothing to wait for")
+        var phone = G7CGMManagerState()
+        phone.sensorID = "DXCMnw"
+        let adopted = G7CGMManagerState.adopted(from: phone.sharedState)
+        let manager = G7CGMManager(state: adopted, sensor: G7Sensor(mode: .direct, credentials: adopted.sensorCredentials,
+                                                                    bluetoothManager: TestBluetoothManager()))
+        XCTAssertFalse(watchCGMCanReadSensor(manager))
+        XCTAssertNotNil(watchCGMStatusNote(manager), "and its note says what is missing")
+    }
+}
+
 /// Stands in for `WatchCGMHost` and `LoopDataManager.addDirectGlucose`: stores each reading, then
 /// hands it to Sport Mode's loop.
 private nonisolated final class ForwardingCGMDelegate: CGMManagerDelegate {
