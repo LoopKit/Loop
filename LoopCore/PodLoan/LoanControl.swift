@@ -102,17 +102,6 @@ public enum LoanControl {
         case otherControllerSeen
     }
 
-    /// What the watch's own CGM still needs before the watch can read it by itself. The CGM plugin
-    /// reports its state; whether that stops a Start is decided here.
-    public enum WatchSensorNeed: Equatable {
-        /// No pairing code for the sensor the phone is using.
-        case pairingCode
-        /// The sensor did not accept the pairing code the watch has.
-        case pairingCodeRejected
-        /// A code, but the watch has never authenticated with this sensor.
-        case firstContact
-    }
-
     public struct Situation: Equatable {
         public var device: Device
         public var trigger: Trigger
@@ -128,13 +117,13 @@ public enum LoanControl {
         public var watchHasStoredCopy: Bool
         /// The watch reads the CGM itself (the phone's Read on Apple Watch setting).
         public var watchReadsCGM: Bool
-        /// What that CGM still needs before the watch can read it; nil when it has authenticated with
-        /// the sensor, and when the watch does not read the CGM itself.
-        public var watchSensorNeed: WatchSensorNeed?
+        /// That CGM can read its sensor: false until the watch is set up with it. True when the watch does
+        /// not read the CGM itself.
+        public var watchCanReadSensor: Bool
 
         public init(device: Device, trigger: Trigger, phoneRole: PhoneRole = .holdsPod, tookOverOnSilenceAt: Date? = nil,
                     sensorFresh: Bool = true, offlineCopyOut: Bool = false, watchHasStoredCopy: Bool = false,
-                    watchReadsCGM: Bool = true, watchSensorNeed: WatchSensorNeed? = nil) {
+                    watchReadsCGM: Bool = true, watchCanReadSensor: Bool = true) {
             self.device = device
             self.trigger = trigger
             self.phoneRole = phoneRole
@@ -143,7 +132,7 @@ public enum LoanControl {
             self.offlineCopyOut = offlineCopyOut
             self.watchHasStoredCopy = watchHasStoredCopy
             self.watchReadsCGM = watchReadsCGM
-            self.watchSensorNeed = watchSensorNeed
+            self.watchCanReadSensor = watchCanReadSensor
         }
     }
 
@@ -158,8 +147,10 @@ public enum LoanControl {
         /// delivery seen was 15 s and a round trip took 15.5 s. A late answer here moves control wrongly,
         /// so the wait covers twice the slowest delivery.
         case inBackground
-        /// A Start waits for the phone to say it has the request. On the bench that took
-        /// 0.1 to 2.9 s over 11 Starts (2026-11-11); the wait is twice the slowest.
+        /// A Start waits for the phone to say it has the request. With the phone in Bluetooth reach that
+        /// took 0.1 to 2.9 s over 11 Starts (2026-11-11). With the phone reachable only over Wi-Fi it took
+        /// 2.7, 4.9 and 8.0 s over three Starts (2026-11-28), and at 6 s the slowest was read as silence.
+        /// The wait covers the slowest seen. The phone ignores a request older than this (`requestTTL`).
         case startRequest
         /// The phone has said it has the Start request. What remains is the phone's own
         /// work (its pod read, building the grant) and the grant's delivery: 3 to 10 s over 16 Starts
@@ -170,7 +161,7 @@ public enum LoanControl {
             switch self {
             case .onScreen: return 10
             case .inBackground: return 30
-            case .startRequest: return 6
+            case .startRequest: return 10
             case .requestReceived: return 20
             }
         }
@@ -193,13 +184,8 @@ public enum LoanControl {
         /// The pod shows the phone ran it, and the phone does not answer: probably a take-back whose stop
         /// has not arrived.
         case phoneMayHaveTakenPod
-        /// The watch has no pairing code for the sensor: it is entered on the phone.
-        case sensorPairingCodeNeeded
-        /// The sensor did not accept the watch's pairing code: it is corrected on the phone.
-        case sensorPairingCodeRejected
-        /// The watch has the code but has not yet authenticated with the sensor: it needs the app on
-        /// screen across the sensor's next reading.
-        case sensorFirstContactNeeded
+        /// The watch cannot read its sensor yet; its CGM says what is missing.
+        case sensorNotReady
     }
 
     public enum Prompt: Equatable {
@@ -297,12 +283,7 @@ public enum LoanControl {
         // "Has authenticated with this sensor", not "has a recent reading": a known sensor reconnects
         // in the background, and a gap in readings is the 20-minute warning's business.
         case (.watch, .startTapped):
-            switch s.watchSensorNeed {
-            case .pairingCode?: return .refuse(.sensorPairingCodeNeeded)
-            case .pairingCodeRejected?: return .refuse(.sensorPairingCodeRejected)
-            case .firstContact?: return .refuse(.sensorFirstContactNeeded)
-            case nil: break
-            }
+            guard s.watchCanReadSensor else { return .refuse(.sensorNotReady) }
             guard s.watchReadsCGM else { return .query(.startRequest, onSilence: .tell(.noResponseFromPhoneAndNoCGM)) }
             return .query(.startRequest, onSilence: s.watchHasStoredCopy ? .prompt(.startWithoutPhone) : .tell(.noResponseFromPhone))
 
@@ -433,6 +414,24 @@ public enum LoanControl {
         public let endsAt: Date?
         public init(endsAt: Date?) { self.endsAt = endsAt }
     }
+
+    /// An End tapped during an automatic bolus waits this long at most for it to finish, then goes ahead:
+    /// an automatic bolus is small, seconds on the pod, and refusing the tap only made the looper tap again.
+    /// A manual bolus, or a longer one, refuses the End as before.
+    public static let endWaitsForAutomaticBolus: TimeInterval = 15
+
+    /// Whether an End tapped now waits for this bolus instead of being refused. One still being sent has no
+    /// end time yet; the wait's limit bounds it.
+    public static func endWaits(for bolus: BolusUnderWay, automatic: Bool, now: Date) -> Bool {
+        guard automatic else { return false }
+        guard let endsAt = bolus.endsAt else { return true }
+        return endsAt.timeIntervalSince(now) <= endWaitsForAutomaticBolus
+    }
+
+    /// An End refused because the phone did not answer within `Wait.onScreen`, whose answer then arrives
+    /// within this long of the tap, goes ahead on its own: the phone was there, only slow. Twice the
+    /// slowest one-way delivery seen, as `Wait.inBackground`.
+    public static let lateAnswerStartsTheEnd: TimeInterval = Wait.inBackground.seconds
 
     /// What the looper is told when the pod driver keeps the pod at a Start or an End because a command
     /// to it is unconfirmed (it refuses `releaseControl()`).

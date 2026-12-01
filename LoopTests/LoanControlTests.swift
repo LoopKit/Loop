@@ -23,9 +23,9 @@ final class LoanControlTests: XCTestCase {
     }
 
     private func watch(_ trigger: C.Trigger, storedCopy: Bool = false, readsCGM: Bool = true,
-                       sensorNeed: C.WatchSensorNeed? = nil) -> C.Decision {
+                       canReadSensor: Bool = true) -> C.Decision {
         C.decide(C.Situation(device: .watch, trigger: trigger, watchHasStoredCopy: storedCopy, watchReadsCGM: readsCGM,
-                             watchSensorNeed: sensorNeed))
+                             watchCanReadSensor: canReadSensor))
     }
 
     // Rows 1 and 2 · Start tapped on the watch. The request is the query; with no answer, the offline
@@ -40,12 +40,10 @@ final class LoanControlTests: XCTestCase {
     // Rows 1 and 2, before the request · A watch that reads the CGM itself but has never authenticated
     // with the current sensor does not ask the phone: the Start is refused with what the sensor needs.
     func testRows1And2_StartIsRefusedUntilTheWatchHasAuthenticatedWithTheSensor() {
-        XCTAssertEqual(watch(.startTapped, storedCopy: true, sensorNeed: .pairingCode), .refuse(.sensorPairingCodeNeeded))
-        XCTAssertEqual(watch(.startTapped, storedCopy: true, sensorNeed: .pairingCodeRejected), .refuse(.sensorPairingCodeRejected))
-        XCTAssertEqual(watch(.startTapped, storedCopy: true, sensorNeed: .firstContact), .refuse(.sensorFirstContactNeeded))
+        XCTAssertEqual(watch(.startTapped, storedCopy: true, canReadSensor: false), .refuse(.sensorNotReady))
         XCTAssertEqual(watch(.startTapped, storedCopy: false, readsCGM: false), .query(.startRequest, onSilence: .tell(.noResponseFromPhoneAndNoCGM)),
                        "a watch not set to read the CGM has no sensor need: the Start asks the phone as before")
-        XCTAssertEqual(watch(.endTapped, sensorNeed: .firstContact), .query(.onScreen, onSilence: .refuse(.phoneAwayCannotHandBack)),
+        XCTAssertEqual(watch(.endTapped, canReadSensor: false), .query(.onScreen, onSilence: .refuse(.phoneAwayCannotHandBack)),
                        "only a Start is refused: an End is never held for the sensor")
     }
 
@@ -200,7 +198,7 @@ final class LoanControlTests: XCTestCase {
 
     func testTheWaits() {
         XCTAssertEqual(C.Wait.onScreen.seconds, 10)
-        XCTAssertEqual(C.Wait.startRequest.seconds, 6)
+        XCTAssertEqual(C.Wait.startRequest.seconds, 10)
         XCTAssertEqual(C.Wait.requestReceived.seconds, 20)
         XCTAssertEqual(C.Wait.inBackground.seconds, 30)
         XCTAssertEqual(C.watchReportOverdue, 6 * 60)

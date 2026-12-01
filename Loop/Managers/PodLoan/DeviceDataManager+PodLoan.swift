@@ -75,6 +75,12 @@ extension DeviceDataManager {
         podLoanController?.holdsAutomaticDosing ?? ((pumpManager as? ExclusiveDeviceControl)?.isControlReleased ?? false)
     }
 
+    /// The watch's last loop came home with the pod: the phone's next loop waits for it as for its own.
+    /// (A try while the phone may not dose does not count: `cgmManager(_:hasNew:)`.)
+    func podLoanWatchDidLoop(at date: Date) {
+        lastCGMLoopTrigger = max(lastCGMLoopTrigger, date)
+    }
+
     /// Any non-owner state. Never blocks on the loan queue: the tile draws from main.
     var isPodLoanedToWatch: Bool {
         podLoanController?.isPodLoanedOutForUI ?? false

@@ -213,6 +213,14 @@ final class PodLoanWatchController {
     /// End asked for, still dosing, still cancellable.
     var handbackRequested = false
 
+    /// An End waiting for an automatic bolus to finish (`LoanControl.endWaits`): when it was tapped, and
+    /// what started it. Still cancellable; no offer has gone yet.
+    var endWaitingForBolus: (since: Date, trigger: LoanControl.Trigger)?
+
+    /// An End refused because the phone did not answer in time: its loan and tap. An answer within
+    /// `LoanControl.lateAnswerStartsTheEnd` of the tap starts the End again.
+    var endRefusedForSilence: (epoch: Int, tappedAt: Date)?
+
     /// Guards against a duplicate interim ack closing the loan early.
     var finalOfferSent = false
     /// The single armed resend.
@@ -245,7 +253,7 @@ final class PodLoanWatchController {
     /// The standing copy's pump export, read once from disk and replaced with each refresh.
     lazy var standingPumpConfiguration: SharedDeviceConfiguration? = storedDormantGrant()?.grant.sharedPumpConfiguration
     /// Seam: what the watch's own CGM still needs before the watch can read it (called on main).
-    var watchSensorNeed: () -> LoanControl.WatchSensorNeed? = { nil }
+    var watchCanReadSensor: () -> Bool = { true }
     /// Seams: is the app on screen right now, and the tap itself.
     var isWatchAppActive: () -> Bool = { WKExtension.shared().applicationState == .active }
     var playTakeoverNudge: () -> Void = { WKInterfaceDevice.current().play(.notification) }
@@ -319,19 +327,28 @@ final class PodLoanWatchController {
     nonisolated func handleIncoming(userInfo: [String: Any]) {
         DispatchQueue.main.async {
             self.handleIncomingMessage(userInfo: userInfo)
-            self.notePhoneHeard()
+            self.phoneHeard()
         }
     }
 
-    /// Any word from the phone (its loan messages, or its status for the stock pages). With no loan
-    /// running, `LoanControl` row 3: the warning for a silent phone is pushed out.
+    /// Any word from the phone (its loan messages, or its status for the stock pages).
     func notePhoneHeard() {
-        DispatchQueue.main.async {
-            self.lastHeardFromPhoneAt = self.now()
-            guard self.phase == .idle || self.phase == .recoveredDrain else { return }
-            if case .tellIfSilent(.notHearingFromPhone, let after) = LoanControl.decide(LoanControl.Situation(device: .watch, trigger: .phoneHeardWithNoLoan)) {
-                NotHearingFromPhoneAlert.arm(after: after)
-            }
+        DispatchQueue.main.async { self.phoneHeard() }
+    }
+
+    /// On main. The offer to start without the phone answers the phone's silence, so its next word ends
+    /// the offer: the Start page asks the phone again, and shows the refusal if that is what it said
+    /// (control row 2). With no loan running, `LoanControl` row 3: the warning for a silent phone is
+    /// pushed out.
+    private func phoneHeard() {
+        lastHeardFromPhoneAt = now()
+        if seizeOffer != nil {
+            withdrawSeizeOffer(reason: "the phone was heard from")
+            notifyUI()
+        }
+        guard phase == .idle || phase == .recoveredDrain else { return }
+        if case .tellIfSilent(.notHearingFromPhone, let after) = LoanControl.decide(LoanControl.Situation(device: .watch, trigger: .phoneHeardWithNoLoan)) {
+            NotHearingFromPhoneAlert.arm(after: after)
         }
     }
 

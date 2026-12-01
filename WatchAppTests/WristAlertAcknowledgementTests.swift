@@ -62,10 +62,10 @@ final class WristAlertAcknowledgementTests: XCTestCase {
         WatchAlertPresenter.present(alert)
         let request = try XCTUnwrap(pending(for: alert).first)
 
-        XCTAssertEqual(request.content.categoryIdentifier, LoopNotificationCategory.alert.rawValue, "the OK button")
+        XCTAssertEqual(request.content.categoryIdentifier, WatchAlertPresenter.category, "the OK button")
         XCTAssertEqual(WatchAlertPresenter.alertIdentifier(in: request.content.userInfo),
                        LoopKit.Alert.Identifier(managerIdentifier: "Omni", alertIdentifier: "podExpiring"))
-        XCTAssertTrue(WatchAlertPresenter.isWristAlert(request.identifier))
+        XCTAssertTrue(WatchAlertPresenter.isWatchAlert(request.identifier))
     }
 
     func testOKAndDismissAcknowledgeButOpeningDoesNot() {
