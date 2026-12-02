@@ -117,13 +117,13 @@ public enum LoanControl {
         public var watchHasStoredCopy: Bool
         /// The watch reads the CGM itself (the phone's Read on Apple Watch setting).
         public var watchReadsCGM: Bool
-        /// That CGM can read its sensor: false until the watch is set up with it. True when the watch does
-        /// not read the CGM itself.
-        public var watchCanReadSensor: Bool
+        /// That CGM reports a valid sensor session: false until the watch is set up with the sensor. True
+        /// when the watch does not read the CGM itself.
+        public var watchHasSensorSession: Bool
 
         public init(device: Device, trigger: Trigger, phoneRole: PhoneRole = .holdsPod, tookOverOnSilenceAt: Date? = nil,
                     sensorFresh: Bool = true, offlineCopyOut: Bool = false, watchHasStoredCopy: Bool = false,
-                    watchReadsCGM: Bool = true, watchCanReadSensor: Bool = true) {
+                    watchReadsCGM: Bool = true, watchHasSensorSession: Bool = true) {
             self.device = device
             self.trigger = trigger
             self.phoneRole = phoneRole
@@ -132,7 +132,7 @@ public enum LoanControl {
             self.offlineCopyOut = offlineCopyOut
             self.watchHasStoredCopy = watchHasStoredCopy
             self.watchReadsCGM = watchReadsCGM
-            self.watchCanReadSensor = watchCanReadSensor
+            self.watchHasSensorSession = watchHasSensorSession
         }
     }
 
@@ -184,7 +184,7 @@ public enum LoanControl {
         /// The pod shows the phone ran it, and the phone does not answer: probably a take-back whose stop
         /// has not arrived.
         case phoneMayHaveTakenPod
-        /// The watch cannot read its sensor yet; its CGM says what is missing.
+        /// The watch's CGM has no valid sensor session yet; its note says what is missing.
         case sensorNotReady
     }
 
@@ -283,7 +283,7 @@ public enum LoanControl {
         // "Has authenticated with this sensor", not "has a recent reading": a known sensor reconnects
         // in the background, and a gap in readings is the 20-minute warning's business.
         case (.watch, .startTapped):
-            guard s.watchCanReadSensor else { return .refuse(.sensorNotReady) }
+            guard s.watchHasSensorSession else { return .refuse(.sensorNotReady) }
             guard s.watchReadsCGM else { return .query(.startRequest, onSilence: .tell(.noResponseFromPhoneAndNoCGM)) }
             return .query(.startRequest, onSilence: s.watchHasStoredCopy ? .prompt(.startWithoutPhone) : .tell(.noResponseFromPhone))
 

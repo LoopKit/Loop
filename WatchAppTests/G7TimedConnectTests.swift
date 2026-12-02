@@ -313,15 +313,27 @@ final class ReadingFromAnotherSensorTests: XCTestCase {
         XCTAssertFalse(watchCGMReadingIsFromAnotherSensor(nil, readingDeviceName: "DXCMol"), "no CGM on the watch")
     }
 
-    func testTheWatchCanReadItsSensorUnlessItsCGMSaysNot() {
-        XCTAssertTrue(watchCGMCanReadSensor(nil), "no CGM on the watch: nothing to wait for")
+    func testTheWatchHasASensorSessionUnlessItsCGMSaysNot() {
+        XCTAssertTrue(watchCGMHasSensorSession(nil), "no CGM on the watch: nothing to wait for")
         var phone = G7CGMManagerState()
         phone.sensorID = "DXCMnw"
         let adopted = G7CGMManagerState.adopted(from: phone.sharedState)
         let manager = G7CGMManager(state: adopted, sensor: G7Sensor(mode: .direct, credentials: adopted.sensorCredentials,
                                                                     bluetoothManager: TestBluetoothManager()))
-        XCTAssertFalse(watchCGMCanReadSensor(manager))
+        XCTAssertFalse(watchCGMHasSensorSession(manager))
         XCTAssertNotNil(watchCGMStatusNote(manager), "and its note says what is missing")
+    }
+
+    func testAWatchWhoseSensorHasExpiredHasNoSessionAndSaysSo() {
+        var phone = G7CGMManagerState()
+        phone.sensorID = "DXCMnw"
+        var adopted = G7CGMManagerState.adopted(from: phone.sharedState)
+        adopted.sharedKey = Data(repeating: 1, count: 16)
+        adopted.activatedAt = Date(timeIntervalSinceNow: -30 * 24 * 60 * 60)
+        let manager = G7CGMManager(state: adopted, sensor: G7Sensor(mode: .direct, credentials: adopted.sensorCredentials,
+                                                                    bluetoothManager: TestBluetoothManager()))
+        XCTAssertFalse(watchCGMHasSensorSession(manager))
+        XCTAssertEqual(watchCGMStatusNote(manager), AlgorithmState.known(.expired).localizedDescription)
     }
 }
 
