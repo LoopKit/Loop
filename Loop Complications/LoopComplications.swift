@@ -210,9 +210,12 @@ struct LoopComplicationsBundle: WidgetBundle {
     var body: some Widget {
         LoopStatusWidget()
         GlucoseGraphWidget()
+        // The Sport Mode glance complications, only in a Sport Mode build: elsewhere nothing publishes them.
+        #if SPORT_MODE_ENABLED
         LoopGlanceCornerWidget()
         LoopGlanceInlineWidget()
         LoopGlanceCircularWidget()
         LoopGlanceRectangularWidget()
+        #endif
     }
 }

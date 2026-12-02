@@ -24,6 +24,8 @@ enum GlanceComplicationPublisher {
     /// Called on main by the extension delegate, which passes itself (`ExtensionDelegate.shared()`
     /// asserts while a test host is still launching).
     @MainActor static func publish(from delegate: ExtensionDelegate, onOpen: Bool = false) {
+        // Without Sport Mode the glance complications are not offered: no snapshot, no reload spent on one.
+        guard FeatureFlags.sportModeEnabled else { return }
         let context = delegate.loopManager.activeContext
         let unit = context?.displayGlucoseUnit ?? .milligramsPerDeciliter
 
