@@ -484,7 +484,7 @@ final class CarbAbsorptionViewController: LoopChartsTableViewController, Identif
             let carbEntryView = CarbEntryView(viewModel: viewModel)
                 .environmentObject(deviceManager.displayGlucosePreference)
                 .environment(\.dismissAction, carbEditWasCanceled)
-            let hostingController = DismissibleHostingController(rootView: carbEntryView)
+            let hostingController = DismissibleHostingController(rootView: carbEntryView, isModalInPresentation: false)
             hostingController.title = "Edit Carb Entry"
             hostingController.navigationItem.largeTitleDisplayMode = .never
             let leftBarButton = UIBarButtonItem(title: "Back", style: .plain, target: self, action: #selector(carbEditWasCanceled))
