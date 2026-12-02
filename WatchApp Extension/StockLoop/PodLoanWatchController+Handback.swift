@@ -671,10 +671,11 @@ extension PodLoanWatchController {
 
 extension PodLoanWatchController {
 
-    /// The kit's name for ending the pod while it has failed for good; nil otherwise.
+    /// The name for ending the pod while it has failed for good (the pump manager is inoperable); nil
+    /// otherwise.
     var failedPodDeactivationTitle: String? {
-        guard phase == .active, !podDeactivatedHere else { return nil }
-        return pumpControl?.failedDeviceDeactivationTitle
+        guard phase == .active, !podDeactivatedHere, pumpControl?.isInoperable == true else { return nil }
+        return NSLocalizedString("Deactivate Pod", comment: "Watch glance: the action that deactivates a faulted pod from the watch")
     }
 
     var podDeactivatedHere: Bool {
