@@ -181,6 +181,8 @@ extension PodLoanWatchController {
         // Edge-triggered, so re-asserting a phase cannot fire twice.
         if (oldValue == .takingOver) != (phase == .takingOver) {
             setTakeoverSessionListener(phase == .takingOver)
+            // A takeover that ends any way (started, refused, or the phone's take-back) withdraws its ask.
+            if phase != .takingOver { TakeoverScreenAlert.disarm() }
         }
         if oldValue != phase {
             NotificationCenter.default.post(name: .podLoanPhaseDidChange, object: nil)

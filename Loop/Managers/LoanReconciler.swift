@@ -121,6 +121,7 @@ enum LoanReconciler {
                         doseId: event.record.doseId,
                         metadata: event.record.doseMetadata,
                         syncIdentifier: syncIdentifier(for: event),
+                        insulinType: event.record.insulinType,
                         automatic: event.record.automatic))
                 }
             case .tempBasal, .suspend:
@@ -132,7 +133,8 @@ enum LoanReconciler {
                         value: rate, unit: .unitsPerHour,
                         doseId: event.record.doseId,
                         metadata: event.record.doseMetadata,
-                        syncIdentifier: syncIdentifier(for: event)))
+                        syncIdentifier: syncIdentifier(for: event),
+                        insulinType: event.record.insulinType))
                 }
             case .carb:
                 if let grams = event.record.amount {
