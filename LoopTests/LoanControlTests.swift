@@ -91,10 +91,10 @@ final class LoanControlTests: XCTestCase {
     func testRow10_ASilentWatchIsQueriedThenTheLooperIsTold() {
         let decision = phone(.watchSilentLong, role: .lending)
         XCTAssertEqual(decision, .query(.inBackground, onSilence: .tell(.watchMayNotBeLooping),
-                                        onHoldsNothing: .takeOnSilence(.watchNotResponding)))
+                                        onHoldsNothing: .takeOnHoldsNothing(.watchNotResponding)))
         XCTAssertEqual(phone(.watchSilentLong, role: .standingAside), decision, "the same for a loan the watch started")
         XCTAssertEqual(phone(.watchReportOverdue, role: .lending),
-                       .query(.inBackground, onSilence: .nothing, onHoldsNothing: .takeOnSilence(.watchNotResponding)),
+                       .query(.inBackground, onSilence: .nothing, onHoldsNothing: .takeOnHoldsNothing(.watchNotResponding)),
                        "a reading or two missed: asked, nobody told, a watch that holds nothing taken")
         XCTAssertEqual(C.afterQuery(.silence, onSilence: .tell(.watchMayNotBeLooping)), .tell(.watchMayNotBeLooping))
         XCTAssertEqual(C.afterQuery(.answered, onSilence: .tell(.watchMayNotBeLooping)), .nothing, "a live watch answers: nothing moves")
@@ -120,7 +120,7 @@ final class LoanControlTests: XCTestCase {
     // Rows 14 and 20 · A holder that answers but cannot reach the pod is answered like silence.
     func testRows14And20_CannotReachThePodCountsAsSilence() {
         XCTAssertEqual(C.afterQuery(.holdsPodButCannotReach, onSilence: .tell(.watchMayNotBeLooping),
-                                    onHoldsNothing: .takeOnSilence(.watchNotResponding)), .tell(.watchMayNotBeLooping))
+                                    onHoldsNothing: .takeOnHoldsNothing(.watchNotResponding)), .tell(.watchMayNotBeLooping))
         XCTAssertEqual(C.afterQuery(.holdsPodButCannotReach, onSilence: .keepPodOnSilence), .keepPodOnSilence)
         XCTAssertEqual(phone(.watchClaims(.init(loan: .current, podReachable: false)), role: .lending), .nothing,
                        "and its report does not renew its hold")
@@ -130,7 +130,7 @@ final class LoanControlTests: XCTestCase {
     // nothing": nobody loops the pod, so the phone takes it instead of leaving it with nobody.
     func testAWatchThatHoldsNothingHasThePodTaken() {
         XCTAssertEqual(C.afterQuery(.holdsNothing, onSilence: .tell(.watchMayNotBeLooping),
-                                    onHoldsNothing: .takeOnSilence(.watchNotResponding)), .takeOnSilence(.watchNotResponding))
+                                    onHoldsNothing: .takeOnHoldsNothing(.watchNotResponding)), .takeOnHoldsNothing(.watchNotResponding))
         XCTAssertEqual(C.afterQuery(.holdsNothing, onSilence: .keepPodOnSilence), .keepPodOnSilence,
                        "with no separate choice, as on silence")
     }

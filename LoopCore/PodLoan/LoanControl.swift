@@ -153,8 +153,8 @@ public enum LoanControl {
         /// The wait covers the slowest seen. The phone ignores a request older than this (`requestTTL`).
         case startRequest
         /// The phone has said it has the Start request. What remains is the phone's own
-        /// work (its pod read, building the grant) and the grant's delivery: 3 to 10 s over 16 Starts
-        /// (2026-11-11); the wait is twice the slowest.
+        /// work (building the grant) and the grant's delivery: 3 to 10 s over 16 Starts (2026-11-11,
+        /// when the phone also read the pod first; it no longer does); the wait is twice the slowest.
         case requestReceived
 
         public var seconds: TimeInterval {
@@ -203,7 +203,7 @@ public enum LoanControl {
         /// or the watch says it holds nothing (row 28).
         case keepPodOnSilence
         /// Phone: take the pod back from a watch that says it holds nothing; remember the takeover; tell.
-        case takeOnSilence(Tell)
+        case takeOnHoldsNothing(Tell)
         /// Phone: take the pod back because the looper tapped.
         case takeOnTap
         /// Phone: stand aside for the watch's loan.
@@ -235,10 +235,10 @@ public enum LoanControl {
         case answered
     }
 
-    /// The one rule for answers. Silence means the other device is not looping; so does "I hold it but
-    /// cannot reach it" (rows 14, 20) and "I hold nothing" (a watch that let the pod go after a hand-back
-    /// whose final offer went unacknowledged, transfer H: without this the phone would leave the pod
-    /// with nobody).
+    /// The one rule for answers. Silence, and "I hold it but cannot reach it" (rows 14, 20), lead to
+    /// `onSilence`, which never moves the pod (rule 4). "I hold nothing" leads to `onHoldsNothing` where
+    /// given (a watch that let the pod go after a hand-back whose final offer went unacknowledged,
+    /// transfer H: without it the phone would leave the pod with nobody), else to `onSilence`.
     public static func afterQuery(_ answer: Answer, onSilence: Decision, onHoldsNothing: Decision? = nil) -> Decision {
         switch answer {
         case .silence, .holdsPodButCannotReach: return onSilence
@@ -361,7 +361,7 @@ public enum LoanControl {
         case (.phone, .watchReportOverdue), (.phone, .watchSilentLong):
             guard s.sensorFresh, s.phoneRole == .lending || s.phoneRole == .standingAside else { return .nothing }
             return .query(.inBackground, onSilence: s.trigger == .watchSilentLong ? .tell(.watchMayNotBeLooping) : .nothing,
-                          onHoldsNothing: .takeOnSilence(.watchNotResponding))
+                          onHoldsNothing: .takeOnHoldsNothing(.watchNotResponding))
 
         // Rows 12, 13 and 19 · The watch back from off. It cannot know what was decided while it was out,
         // so it asks before touching the pod. A phone that holds the pod answers with the stop, acted on
