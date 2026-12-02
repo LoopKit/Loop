@@ -101,7 +101,7 @@ extension WatchLoopManager: AlertIssuer, PersistedAlertStore {
         SportLog.event("alert", "alert \(alert.identifier.value) issued: \(alert.backgroundContent.title)")
         // The failed pod's own alerts offer to end it, the alarm with it.
         let offersDeactivation = pumpManager.map { Self.isAlert(alert.identifier.managerIdentifier, ofPump: $0.pluginIdentifier) } == true
-            && (pumpManager as? ExclusiveDeviceControl)?.failedDeviceDeactivationTitle != nil
+            && (pumpManager as? ExclusiveDeviceControl)?.isInoperable == true
         WatchAlertPresenter.present(alert, category: offersDeactivation ? WatchAlertPresenter.failedDeviceCategory : nil)
         guard pumpManager != nil else { return }
         recordAlert { await $0.recordIssued(alert: alert) }

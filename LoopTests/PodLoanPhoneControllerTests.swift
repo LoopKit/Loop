@@ -83,7 +83,7 @@ final class LendableMockPumpManager: MockPumpManager, ExclusiveDeviceControl, Pu
         return true
     }
     var bolusUnderWayEndsAt: Date? { Self.testPodBolusEndsAt }
-    var deliveredUnitsAreFinal: Bool { Self.testPodFaulted }
+    override var isInoperable: Bool { get { Self.testPodFaulted } set {} }
     /// A faulted pod refuses reads, so its last sync stays where its fault left it.
     override func ensureCurrentPumpData(completion: ((Date?) -> Void)?) {
         guard Self.testPodFaulted else { return super.ensureCurrentPumpData(completion: completion) }
