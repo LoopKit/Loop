@@ -12,6 +12,7 @@ import XCTest
 import LoopKit
 import LoopCore
 import LoopAlgorithm
+@testable import OmnipodKit
 @testable import WatchApp
 
 final class LoanContextPrecedenceTests: XCTestCase {
@@ -25,7 +26,7 @@ final class LoanContextPrecedenceTests: XCTestCase {
         if let eventual {
             ctx.predictedGlucose = WatchPredictedGlucose(values: [
                 PredictedGlucoseValue(startDate: date, quantity: LoopQuantity(unit: unit, doubleValue: glucose)),
-                PredictedGlucoseValue(startDate: date.addingTimeInterval(.hours(2)),
+                PredictedGlucoseValue(startDate: date.addingTimeInterval(.minutes(120)),
                                       quantity: LoopQuantity(unit: unit, doubleValue: eventual))
             ])
         }
@@ -103,5 +104,41 @@ final class LoanContextPrecedenceTests: XCTestCase {
         XCTAssertEqual(LoopDataManager.scheduleOverride(phone: phone, wrist: .some(watch)), watch)
         XCTAssertNil(LoopDataManager.scheduleOverride(phone: phone, wrist: .some(nil)), "a loan with no override shows none")
         XCTAssertEqual(LoopDataManager.scheduleOverride(phone: phone, wrist: .none), phone, "between loans, the phone's")
+    }
+
+    /// The watch's context says whether a device has an issue, as the phone's does: the screens lay it
+    /// over the phone's, and the loop circle reads a missing answer as an issue.
+    @MainActor
+    func testTheWatchsContextReportsNoDeviceIssueForAHealthyPod() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let cacheStore = PersistenceController(directoryURL: dir.appendingPathComponent("cache"))
+        let doseStore = await DoseStore(healthKitSampleStore: nil, cacheStore: cacheStore,
+                                        longestEffectDuration: ExponentialInsulinModelPreset.rapidActingAdult.effectDuration,
+                                        provenanceIdentifier: "LoanContextPrecedenceTests")
+        let glucoseStore = await GlucoseStore(healthKitSampleStore: nil, cacheStore: cacheStore,
+                                              cacheLength: 4 * 60 * 60, provenanceIdentifier: "LoanContextPrecedenceTests")
+        let carbStore = CarbStore(healthKitSampleStore: nil, cacheStore: cacheStore,
+                                  cacheLength: 24 * 60 * 60, provenanceIdentifier: "LoanContextPrecedenceTests")
+        let manager = WatchLoopManager(doseStore: doseStore, glucoseStore: glucoseStore, carbStore: carbStore,
+                                       defaults: UserDefaults(suiteName: "LoanContextPrecedenceTests-\(UUID().uuidString)")!,
+                                       stateDirectory: dir)
+        XCTAssertNil(manager.hudContext(), "no pod held, no watch context")
+
+        var podState = PodState(address: 0x1f0b3557, firmwareVersion: "2.7.0", iFirmwareVersion: "2.7.0",
+                                lotNo: 1, lotSeq: 1, insulinType: .novolog, podType: dashType)
+        podState.setupProgress = .completed
+        let raw: [String: Any] = ["basalSchedule": ["entries": [["rate": 1.0, "startTime": 0.0]]],
+                                  "controllerId": UInt32(0x1234_5678), "podId": UInt32(0x1234_5679),
+                                  "podState": podState.rawValue]
+        manager.pumpManager = try XCTUnwrap(OmniPumpManager(rawState: raw))
+
+        let watch = try XCTUnwrap(manager.hudContext())
+        XCTAssertEqual(watch.deviceIssue, false)
+
+        let phone = WatchContext()
+        phone.deviceIssue = false
+        XCTAssertEqual(LoopDataManager.displayContext(phone: phone, wrist: watch, directGlucose: nil)?.deviceIssue, false,
+                       "the loop circle shows no issue during a loan with a healthy pod")
     }
 }

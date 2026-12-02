@@ -12,7 +12,8 @@ import LoopKit
 
 /// Wire constants shared by both apps.
 public enum LoanProtocol {
-    /// Bumped only for a change the other side could not survive; additive changes use optional fields.
+    /// Bumped only for a change the other side could not survive. The apps are installed together, so a
+    /// new field is required, not optional.
     public static let version = 1
 
     public static let userInfoKey = "podLoan"

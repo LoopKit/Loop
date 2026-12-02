@@ -188,10 +188,6 @@ extension PodLoanWatchController {
         armRequestTimeout(wait)
     }
 
-    /// An unreachable phone at an End is read again this much later: just after the app comes on
-    /// screen, reachability reads false for a moment with the phone there.
-    static let unreachableRecheck: TimeInterval = 1
-
     /// On `queue`. The timeout ends the request; a stored credential turns it into the offline offer.
     func armRequestTimeout(_ timeout: TimeInterval) {
         requestTimeoutWork?.cancel()

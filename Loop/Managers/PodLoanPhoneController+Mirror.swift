@@ -2,8 +2,9 @@
 //  PodLoanPhoneController+Mirror.swift
 //  Loop
 //
-//  Keeping the phone's view of a loan in step with the watch's. The phone stands aside only
-//  on the watch's word, never on pod evidence, and releases the radio when it does.
+//  Keeping the phone's view of a loan in step with the watch's. The phone stands aside on the
+//  watch's word, or when its pod driver finds another controller has used the pod (row 28), and
+//  releases the radio when it does.
 //
 
 import Foundation
