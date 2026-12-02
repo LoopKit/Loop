@@ -118,7 +118,13 @@ extension WatchLoopManager {
     /// prediction come from the display run (`displayState`). Unlike stock's it carries no recommended
     /// bolus. The screens lay it over the phone's context.
     func publishHUDContext() {
-        guard pumpManager != nil else { return }
+        guard let ctx = hudContext() else { return }
+        ExtensionDelegate.sharedIfAvailable()?.loopManager.wristState = ctx
+    }
+
+    /// The context `publishHUDContext` lays over the phone's, or nil without a pump.
+    func hudContext() -> WatchContext? {
+        guard pumpManager != nil else { return nil }
         let ctx = WatchContext()
 
         // The wrist holding the pod asserts onboarding; the phone may be off.
@@ -151,9 +157,15 @@ extension WatchLoopManager {
 
         ctx.reservoirLevel = pumpManager?.status.reservoirLevel
 
+        // As stock's: the pump, or the watch's own CGM, has failed or lost its signal. Left unset, the
+        // screens would read the watch's context as a device issue for the whole loan.
+        let cgm = WatchCGMHost.shared.cgmManager
+        ctx.deviceIssue = pumpManager?.isInoperable == true || pumpManager?.inSignalLoss == true
+            || cgm?.isInoperable == true || cgm?.inSignalLoss == true
+
         // No recommended bolus here: the bolus screen asks for its own while it is open
         // (`CarbAndBolusFlowViewModel.recommendLoanBolus`), so no model run is spent on a number
         // nobody is looking at.
-        ExtensionDelegate.sharedIfAvailable()?.loopManager.wristState = ctx
+        return ctx
     }
 }

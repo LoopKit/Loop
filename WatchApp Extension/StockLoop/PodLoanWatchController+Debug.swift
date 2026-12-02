@@ -97,12 +97,4 @@ extension PodLoanWatchController {
                 startRefusal: startRefusal())
     }
 
-    /// nil: no pump manager, as opposed to a failed read.
-    func debugReadStatus(completion: @escaping (Bool?) -> Void) {
-        DispatchQueue.main.async {
-            guard let odometer = self.pumpOdometer else { completion(nil); return }
-            Task { completion(await odometer.refreshDeliveredUnits()) }
-        }
-    }
-
 }
