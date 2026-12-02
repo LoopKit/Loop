@@ -164,7 +164,7 @@ final class FirstContactNoteTests: XCTestCase {
         var canRead = false
         var refusalsFelt = 0
         await controller.onMain {
-            controller.watchCanReadSensor = { canRead }
+            controller.watchHasSensorSession = { canRead }
             controller.playRefusal = { refusalsFelt += 1 }
         }
         let notReady = await controller.fencedSnapshot().startRefusal

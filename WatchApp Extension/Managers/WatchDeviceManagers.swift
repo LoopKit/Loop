@@ -39,10 +39,10 @@ func watchCGMIsSearching(_ manager: CGMManager?) -> Bool {
     manager?.isSearchingForSensor == true
 }
 
-/// Whether the watch's CGM can read its sensor; true when the watch has no CGM. The kit reports, and says what
-/// is missing in its status note; `LoanControl` decides what it stops.
-func watchCGMCanReadSensor(_ manager: CGMManager?) -> Bool {
-    manager?.canReadSensor ?? true
+/// Whether the watch's CGM reports a valid sensor session, as every CGM manager does in its status; true when
+/// the watch has no CGM. The kit says what is missing in its status note; `LoanControl` decides what it stops.
+func watchCGMHasSensorSession(_ manager: CGMManager?) -> Bool {
+    manager?.cgmManagerStatus.hasValidSensorSession ?? true
 }
 
 /// Whether the phone's reading is known to come from a sensor other than the one the watch's CGM reads: after
