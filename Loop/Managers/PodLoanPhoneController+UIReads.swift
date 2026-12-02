@@ -104,6 +104,10 @@ extension PodLoanPhoneController {
 
     var isLoanedOutForUI: Bool { return uiState.isLoanedOut }
 
+    /// The loan running is one this phone granted, and its Start grant carried this phone's remote
+    /// services, so the watch uploads for it. Standing aside for a loan this phone did not grant, no.
+    var watchHasTheServices: Bool { state != .owner && persisted.servicesLentForLoan == epoch }
+
     /// The Live Activity: the watch loops once it has taken the pod, or while this phone stands aside for it.
     var watchLoopForLiveActivity: (looping: Bool, since: Date?) {
         let looping = state == .loaned || (state == .owner && yieldingToInferredLoan)

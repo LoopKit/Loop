@@ -465,6 +465,24 @@ final class LoanProtocolTests: XCTestCase {
         XCTAssertEqual(outcome.doses[0].programmedUnits, 1.0)
     }
 
+    /// The watch's doses keep their insulin type in the phone's history: without it the phone's
+    /// default insulin model would time them, not the pod's insulin.
+    func testDosesKeepTheirInsulinType() {
+        let bolus = LoanEvent(id: UUID(), seq: 1, provenance: .confirmed,
+                              record: LoanDoseRecord(kind: .bolus, startDate: loanStart.addingTimeInterval(600),
+                                                     endDate: loanStart.addingTimeInterval(640), amount: 1.0,
+                                                     insulinType: .fiasp),
+                              loggedAt: loanStart.addingTimeInterval(600))
+        let temp = LoanEvent(id: UUID(), seq: 2, provenance: .confirmed,
+                             record: LoanDoseRecord(kind: .tempBasal, startDate: loanStart.addingTimeInterval(900),
+                                                    endDate: loanStart.addingTimeInterval(1500), unitsPerHour: 2.0,
+                                                    insulinType: .fiasp),
+                             loggedAt: loanStart.addingTimeInterval(900))
+        let outcome = reconcile(events: [bolus, temp])
+        XCTAssertEqual(outcome.doses.count, 2)
+        XCTAssertEqual(outcome.doses.map(\.insulinType), [.fiasp, .fiasp])
+    }
+
     // MARK: - Expected-insulin math (journal supersedes schedule, schedule fills gaps)
 
     func testExpectedInsulinJournalOverridesSchedule() {

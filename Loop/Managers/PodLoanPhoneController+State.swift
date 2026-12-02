@@ -41,6 +41,8 @@ struct PodLoanPhoneState: RawRepresentable {
 
     /// When the current loan began; for the loan minutes in the log.
     var loanStartedAt: Date?
+    /// The loan whose Start grant carried this phone's remote services: the watch uploads for that loan.
+    var servicesLentForLoan: Int?
 
     /// A force-reclaim verdict still owed; re-armed at launch.
     struct ForceAudit: Equatable {
@@ -104,6 +106,7 @@ struct PodLoanPhoneState: RawRepresentable {
         watchUsesSportMode = rawValue["watchUsesSportMode"] as? Bool ?? false
         seizeToken = (rawValue["seizeToken"] as? String).flatMap(UUID.init(uuidString:))
         loanStartedAt = rawValue["loanStartedAt"] as? Date
+        servicesLentForLoan = rawValue["servicesLentForLoan"] as? Int
         pendingForceAudit = (rawValue["pendingForceAudit"] as? [String: Any]).flatMap(Self.forceAudit(from:))
         if let l = rawValue["ledger"] as? [String: Any] {
             if let units = l["lastUnits"] as? Double, let at = l["lastAt"] as? Date {
@@ -126,6 +129,7 @@ struct PodLoanPhoneState: RawRepresentable {
         raw["tookOverOnSilenceAt"] = tookOverOnSilenceAt
         raw["podDeactivatedOnWatch"] = podDeactivatedOnWatch
         raw["loanStartedAt"] = loanStartedAt
+        raw["servicesLentForLoan"] = servicesLentForLoan
         raw["pendingForceAudit"] = pendingForceAudit.map {
             ["epoch": $0.epoch, "atStart": $0.deliveredAtStart, "from": $0.from, "expected": $0.expected, "loanMinutes": $0.loanMinutes]
         }

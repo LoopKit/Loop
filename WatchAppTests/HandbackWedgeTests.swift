@@ -266,6 +266,21 @@ final class LoanAlertLevelTests: XCTestCase {
         XCTAssertTrue(gone, "a loan running: the watch's own ladder covers it")
     }
 
+    /// A first-contact takeover asks for the screen at 30 s; the phone taking the pod back ends the
+    /// takeover, and the ask goes with it.
+    func testATakeBackDuringATakeoverWithdrawsTheOpenLoopAsk() async throws {
+        let c = await makeController()
+        await c.onMain {
+            c.epoch = 7
+            c.phase = .takingOver
+            TakeoverScreenAlert.arm()
+        }
+        _ = try await alert(titled: "Open Loop")
+        await c.onMain { c.handleRevoke(Revoke(epoch: 7)) }
+        let gone = await MainActor.run { [scheduler] in scheduler!.pending.allSatisfy { $0.content.title != "Open Loop" } }
+        XCTAssertTrue(gone, "the takeover is over: no Open Loop ask 30 s later")
+    }
+
     /// One-way wedge while the loan is live: the watch is still dosing.
     func testEndNotConfirmedWhileStillDosingIsNormal() async throws {
         let c = await makeController()

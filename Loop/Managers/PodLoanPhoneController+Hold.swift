@@ -85,7 +85,7 @@ extension PodLoanPhoneController {
             updateState { $0.tookOverOnSilenceAt = deps.now() }
             handbackDiag(epoch, "this phone keeps the pod and keeps looping: no answer from the watch, or it cannot reach the pod; \(why)")
             takeControlAgainIfStopped()
-        case .takeOnSilence(let tell):
+        case .takeOnHoldsNothing(let tell):
             guard state == .loaned || (state == .owner && yieldingToInferredLoan) else { return }
             updateState { $0.tookOverOnSilenceAt = deps.now() }
             handbackDiag(epoch, "taking the pod back: no answer from the watch, or it cannot reach the pod; \(why)")

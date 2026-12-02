@@ -2,8 +2,9 @@
 //  LoanMessages.swift
 //  LoopCore
 //
-//  The messages the phone and watch exchange. Fields added after the format froze are
-//  Optional, and nil means "an older build sent this": the apps install separately.
+//  The messages the phone and watch exchange. The two apps are installed together, so a new field
+//  is required: nothing caters for an older build. Some fields from before that rule still decode
+//  as Optional with a fallback.
 //
 
 import Foundation
@@ -430,8 +431,7 @@ public struct ProtocolNack: Codable, Equatable {
     }
 }
 
-/// The phone's first answer to a Start request, sent before the pod read and the grant
-/// that follow. With it the watch knows the phone is there and waits for the grant; without it the
+/// The phone's first answer to a Start request, sent before the grant that follows. With it the watch knows the phone is there and waits for the grant; without it the
 /// watch offers a start without the phone.
 public struct RequestReceived: Codable, Equatable {
     public let requestID: String?
