@@ -244,7 +244,7 @@ extension PodLoanWatchController {
     /// Asked by the Start page, which then offers no Start, and again at the tap. On main.
     func startRefusal() -> LoanControl.Tell? {
         guard phase == .idle || phase == .recoveredDrain else { return nil }
-        let situation = LoanControl.Situation(device: .watch, trigger: .startTapped, watchCanReadSensor: watchCanReadSensor())
+        let situation = LoanControl.Situation(device: .watch, trigger: .startTapped, watchHasSensorSession: watchHasSensorSession())
         guard case .refuse(let tell) = LoanControl.decide(situation) else { return nil }
         return tell
     }
