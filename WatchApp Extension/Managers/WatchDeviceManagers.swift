@@ -9,6 +9,7 @@
 //
 
 import LoopKit
+import LoopCore
 
 /// By the manager's `pluginIdentifier`, which is what its export carries.
 private func watchCGMManagerType(_ identifier: String) -> (CGMManager & DeviceConfigurationSharing).Type? {
@@ -31,6 +32,24 @@ func watchCGMManager(rawValue: [String: Any]) -> CGMManager? {
 /// reach the manager's status observers.
 func watchCGMStatusNote(_ manager: CGMManager?) -> String? {
     manager?.shortStatusNote
+}
+
+/// Whether the watch's CGM is searching for its sensor, which on the watch needs the app kept open.
+func watchCGMIsSearching(_ manager: CGMManager?) -> Bool {
+    manager?.isSearchingForSensor == true
+}
+
+/// Whether the watch's CGM reports a valid sensor session, as every CGM manager does in its status; true when
+/// the watch has no CGM. The kit says what is missing in its status note; `LoanControl` decides what it stops.
+func watchCGMHasSensorSession(_ manager: CGMManager?) -> Bool {
+    manager?.cgmManagerStatus.hasValidSensorSession ?? true
+}
+
+/// Whether the phone's reading is known to come from a sensor other than the one the watch's CGM reads: after
+/// the phone moves to a new sensor, its latest reading is still the old sensor's.
+func watchCGMReadingIsFromAnotherSensor(_ manager: CGMManager?, readingDeviceName: String?) -> Bool {
+    guard let name = watchCGMSensorName(manager), let readingDeviceName else { return false }
+    return name != readingDeviceName
 }
 
 func watchCGMSensorName(_ manager: CGMManager?) -> String? {
