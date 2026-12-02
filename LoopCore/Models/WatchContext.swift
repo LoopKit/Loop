@@ -37,6 +37,8 @@ public final class WatchContext: RawRepresentable {
     public var glucoseIsDisplayOnly: Bool?
     public var glucoseWasUserEntered: Bool?
     public var glucoseSyncIdentifier: String?
+    /// The name of the device the reading came from, such as its sensor.
+    public var glucoseDeviceName: String?
 
     public var predictedGlucose: WatchPredictedGlucose?
     public var eventualGlucose: LoopQuantity? {
@@ -156,6 +158,7 @@ public final class WatchContext: RawRepresentable {
         glucoseIsDisplayOnly = rawValue["gdo"] as? Bool
         glucoseWasUserEntered = rawValue["gue"] as? Bool
         glucoseSyncIdentifier = rawValue["gs"] as? String
+        glucoseDeviceName = rawValue["gdn"] as? String
         iob = rawValue["iob"] as? Double
         if let data = rawValue["rl"] as? Data {
             reservoirLevel = try? JSONDecoder().decode(ReservoirLevel.self, from: data)
@@ -222,6 +225,7 @@ public final class WatchContext: RawRepresentable {
         raw["gdo"] = glucoseIsDisplayOnly
         raw["gue"] = glucoseWasUserEntered
         raw["gs"] = glucoseSyncIdentifier
+        raw["gdn"] = glucoseDeviceName
         raw["iob"] = iob
         raw["ld"] = loopLastRunDate
         raw["rl"] = reservoirLevel.flatMap { try? JSONEncoder().encode($0) }
