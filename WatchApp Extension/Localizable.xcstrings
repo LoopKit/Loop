@@ -2658,6 +2658,9 @@
     "One-time use override has ended." : {
 
     },
+    "Open" : {
+      "comment" : "The title of the notification action that opens the app on a device alert"
+    },
     "Override" : {
       "comment" : "The text for the Watch button for enabling a temporary override",
       "extractionState" : "manual",
