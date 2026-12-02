@@ -233,11 +233,11 @@ Each situation lists:
 - **Control state:** pod held by phone (resting state) · loan: none · took over on silence at: none · looper's latest tap: Start on the watch, now
 - **Where:** phone away, or dead · watch on wrist, alive
 - **What changed:** Start tapped on the watch
-- **Phone sees:** believes it holds the pod (as of when it left), or dead · sensor: none, or dead · pod: out of reach, or dead · heard from the watch: nothing
+- **Phone sees:** believes it holds the pod (as of when it left), or dead · sensor: none, or dead · pod: out of reach, or dead · heard from the watch: nothing, then, with a push key set up, the watch's push once it has started (section 8)
 - **Watch sees:** believes the phone holds the pod · sensor: fresh · pod: not touched · heard from the phone: nothing
-- **Result:** query: the request (queued) → answer: silence after 10 s → action: prompt "Start without it?"; on the tap, the watch starts from its stored copy and checks the pod's total first
+- **Result:** query: the request (queued) → answer: silence after 10 s → action: prompt "Start without it?"; on the tap, the watch starts from its stored copy and checks the pod's total first, then tells the phone by push where it can; a phone that gets the push acts as in row 17
 - **Afterwards:** pod held by watch, started without the phone · time without looping: 10 s plus the tap · looper sees: watch: on screen, the offer
-- **Status:** built · **Code:** watch `+Start`, `+Seize`
+- **Status:** built · **Code:** watch `+Start`, `+Seize`, `LoanPushSender`
 - **Why:** The looper asked for Sport Mode and the phone cannot grant it. Starting from the stored copy is entering a mode, which needs the looper's tap (rule 6), so the system offers it as the alternative to the refused Start (rule 7). The query's silence decides when to offer, not the reachability flag, which says only whether the phone's app can take a live message this second. A watch not reading the sensor
 itself has nothing to dose from, so it offers nothing and says so. The offer answers the phone's silence, so it lasts only as long as the silence: the phone's next word of any kind (a refusal, a grant, a fresh copy, its status) withdraws it, the Start page asks the phone again, and a refusal is shown in the offer's place.
 
@@ -414,9 +414,9 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 - **Control state:** pod held by watch (started without the phone) · loan: n, started at T · took over on silence at: none · looper's latest tap: Start Anyway on the watch, earlier
 - **Where:** phone near again, alive · watch on wrist, alive
 - **What changed:** the phone comes back
-- **Phone sees:** believes it holds the pod (it was never told) · sensor: fresh · pod: reads it: insulin it cannot explain · heard from the watch: "I hold loan n" (on reach), or nothing yet
+- **Phone sees:** believes it holds the pod (it was never told) · sensor: fresh · pod: reads it: insulin it cannot explain · heard from the watch: "I hold loan n" (on reach, or earlier by push), or nothing yet
 - **Watch sees:** believes it holds loan n · sensor: fresh · pod: holding · heard from the phone: anything
-- **Result:** query: phone → watch, on seeing the insulin; or none, if the watch's word came first → answer: "I hold loan n" → action: stand aside, adopt the loan; from here rows 7–16 apply
+- **Result:** query: phone → watch, on seeing the insulin; or none, if the watch's word came first, in person or by push → answer: "I hold loan n" → action: stand aside, adopt the loan; from here rows 7–16 apply
 - **Afterwards:** pod held by watch · time without looping: none · looper sees: phone: banner "Sport Mode Active" (no prompt, no notification)
 - **Status:** built · **Code:** phone `+Mirror`, `+Ledger`
 - **Why:** The latest decision was the looper's Start on the watch, made without the phone; the phone's return is not a decision, so it raises no prompt. Adopting the loan opens its books empty on the phone, as lending one does (the watch numbers each loan's records from 1), and only once the last loan's records are saved.
@@ -534,11 +534,11 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 - **Control state:** pod held by watch (grant, or started alone) · loan: n · took over on silence at: none · looper's latest tap: Deactivate Pod on the watch
 - **Where:** phone away, or dead · watch on wrist, alive
 - **What changed:** as row 26, with the phone away
-- **Phone sees:** believes the watch holds loan n (or that it holds the pod, for a loan started alone), or dead · sensor: none, or dead · pod: out of reach · heard from the watch: nothing, then the watch's report (queued) that the pod is deactivated
+- **Phone sees:** believes the watch holds loan n (or that it holds the pod, for a loan started alone), or dead · sensor: none, or dead · pod: out of reach · heard from the watch: nothing, then the watch's report that the pod is deactivated (queued, and by push where it can)
 - **Watch sees:** believes it holds loan n · sensor: fresh · pod: deactivated and forgotten · heard from the phone: nothing
-- **Result:** query: the offer (queued) → answer: silence after 10 s → action: tell the looper; the watch's report goes to the phone queued. When the phone hears it, it takes the loan back as at a tap (row 9) without reaching for the pod, sends the stop, and forgets the pod. A pod paired on the phone since is not forgotten: only a pod the phone lent is.
+- **Result:** query: the offer (queued) → answer: silence after 10 s → action: tell the looper; the watch's report goes to the phone queued, and by push where it can (section 8). When the phone hears it, it takes the loan back as at a tap (row 9) without reaching for the pod, sends the stop, and forgets the pod. A pod paired on the phone since is not forgotten: only a pod the phone lent is.
 - **Afterwards:** pod held by phone, with no pod · time without looping: until a new pod is paired · looper sees: watch: "Pod deactivated. Your iPhone ends Sport Mode when it's back. Pair a new pod there."; phone, when it hears: "Pod Deactivated on the Watch"
-- **Status:** built · **Code:** watch `+Handback`, phone `+Hold`, `+Mirror`, `+Reclaim`
+- **Status:** built · **Code:** watch `+Handback`, `LoanPushSender`, phone `+Hold`, `+Mirror`, `+Reclaim`
 - **Why:** Unlike row 8 there is no loop to keep, so silence ends nothing worth refusing: the looper is told what happens next. The phone's take-back needs no query because the Deactivate was the looper's latest decision. The watch's report is the only way the phone learns the pod is gone; without it the phone would reach for a dead pod and refuse.
 
 ### 28. The pod shows another controller, phone holding it
@@ -702,8 +702,13 @@ Failures only a test can produce. They are logged when recognised; no warning is
 - **The phone's Loop Failure and a watch left with the looper.** It reaches the watch through a cellular watch's
   relay; a watch without cellular gets nothing from a phone out of reach, and a dead phone fires nothing either way.
   Row 3's watch warning covers both.
-- **Open: telling the phone over the internet.** A watch that starts Sport Mode without the phone could tell it over
-  cellular or the internet, so a phone left at home knows about the loan before it returns (row 17). Not investigated.
+- **Telling the phone over the internet.** In a build with push enabled and the push key set up on the phone, a
+  watch with its own cellular or Wi-Fi sends the phone one silent Apple push: when it starts without the phone
+  (row 2), and when it deactivates a pod while the phone has not answered the End (row 27). The phone treats it as
+  the watch's own report, so a phone left at home stands aside or ends Sport Mode before it returns (rows 17, 27).
+  It usually arrives within seconds, can arrive minutes late, is ignored after 10 minutes, and does not reach a
+  force-quit Loop; it is sent once. A lost push changes nothing: the phone learns when the two are next in touch, as
+  without a key.
 
 ---
 
