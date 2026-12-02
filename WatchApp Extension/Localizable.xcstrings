@@ -1535,7 +1535,7 @@
       "comment" : "Glance confirmation: deactivate the faulted pod"
     },
     "Deactivate Pod" : {
-      "comment" : "Watch notification action on a faulted pod's alarm: opens the app to confirm deactivating it"
+      "comment" : "Watch glance: the action that deactivates a faulted pod from the watch\nWatch notification action on a faulted pod's alarm: opens the app to confirm deactivating it"
     },
     "Deactivating…" : {
       "comment" : "Glance button while the faulted pod is being deactivated"

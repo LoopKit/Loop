@@ -150,9 +150,10 @@ extension PodLoanPhoneController {
     /// Verified means a reading newer than the window's start, or a final one.
     func attemptReclaimVerificationNow(started: Date) {
         guard reclaimStartedAt == started, reclaimVerifiedAt == nil else { return }
-        // A failed pump refuses reads, and its last total, however early, is final.
-        if let odometer = deps.pumpManager() as? PumpDeliveryOdometer, odometer.deliveredUnitsAreFinal,
-           odometer.deliveredUnits != nil {
+        // An inoperable pump delivers nothing more and may refuse reads: its last total, however early,
+        // is final.
+        if let pump = deps.pumpManager(), pump.isInoperable,
+           (pump as? PumpDeliveryOdometer)?.deliveredUnits != nil {
             noteReclaimVerified(started: started, how: "the pump has stopped for good, so its last total is final")
             return
         }
