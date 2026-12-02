@@ -114,6 +114,8 @@ final class PodLoanPhoneControllerTests: XCTestCase {
     /// What the phone's dose store returns.
     var phoneDoseHistory: [DoseEntry] = []
     var glucoseUploadSkips: [Set<String>] = []
+    /// The remote services a Start grant carries.
+    var serviceConfigs: [SharedDeviceConfiguration] = []
     var decisionsUploadedBy: [Set<String>] = []
     var pump: MockPumpManager!
     var settings: LoopSettings!
@@ -288,6 +290,11 @@ final class PodLoanPhoneControllerTests: XCTestCase {
                 self.sentExpectations = []
                 self.lock.unlock()
                 pending.forEach { $0.fulfill() }
+            },
+            serviceConfigurations: { [weak self] in
+                guard let self = self else { return [] }
+                self.lock.lock(); defer { self.lock.unlock() }
+                return self.serviceConfigs
             },
             addPumpEvents: { [weak self] events, completeUpTo, loanEndsNow, completion in
                 guard let self = self else { completion(nil); return }
@@ -1752,6 +1759,62 @@ final class PodLoanPhoneControllerTests: XCTestCase {
                        uploadsConfirmed: ["NightscoutService": ["Glucose", "DosingDecision"], "TidepoolService": ["DosingDecision"]])
         lock.lock(); let skips = glucoseUploadSkips; lock.unlock()
         XCTAssertEqual(skips, [["NightscoutService"]])
+    }
+
+    /// The watch uploads glucose for a loan whose Start grant carried the services; the phone then holds
+    /// its own uploads. A grant with none leaves the watch unable to upload, and the phone keeps uploading.
+    func testThePhoneHoldsGlucoseUploadsWhenTheGrantCarriedTheServices() throws {
+        lock.lock()
+        serviceConfigs = [SharedDeviceConfiguration(managerIdentifier: "NightscoutService", asOf: Date(), state: ["siteURL": "https://fixture-site.example"])]
+        lock.unlock()
+        let fresh = makeController()
+        let grant = establishLoan(fresh)
+        XCTAssertTrue(fresh.watchHasTheServices, "the grant carried the services: the watch uploads")
+
+        // Through a relaunch.
+        let relaunched = makeController()
+        drainMainQueue()
+        XCTAssertEqual(relaunched.epoch, grant.epoch)
+        XCTAssertTrue(relaunched.watchHasTheServices)
+    }
+
+    func testAGrantWithNoServicesLeavesThePhoneUploading() throws {
+        let controller = makeController()
+        _ = establishLoan(controller)
+        XCTAssertFalse(controller.watchHasTheServices, "no services in the grant: the phone keeps uploading")
+    }
+
+    /// A loan the watch started alone carries no services (the standing copy never does): once this phone
+    /// adopts it, the phone keeps uploading glucose.
+    func testAnAdoptedWatchStartedLoanLeavesThePhoneUploading() throws {
+        lock.lock()
+        serviceConfigs = [SharedDeviceConfiguration(managerIdentifier: "NightscoutService", asOf: Date(), state: ["siteURL": "https://fixture-site.example"])]
+        lock.unlock()
+        let token = seizeCredentialOutstanding()
+        let controller = makeController()
+        let grant = establishLoan(controller)
+        XCTAssertTrue(controller.watchHasTheServices)
+        lock.lock(); connectionReady = false; lock.unlock()
+        MockPumpManager.testOdometer = 12.0
+
+        let ackSent = expectSend()
+        let offer = HandbackOffer(epoch: grant.epoch, handedBackAt: Date(), finalStatus: nil,
+                                  odometer: LoanOdometerSnapshot(deliveredAtStart: 10, deliveredLatest: 11),
+                                  events: [], tombstones: [], recovered: false, released: true)
+        controller.handleIncoming(userInfo: try LoanMessage.handbackOffer(offer).transportDictionary())
+        wait(for: [ackSent], timeout: 5)
+        waitForState(controller, .owner)
+
+        let next = grant.epoch + 1
+        controller.handleIncoming(userInfo: try LoanMessage.statusReport(StatusReport(
+            epoch: next, lastDirectGlucoseAge: nil, lastEventSeq: 0, podFault: nil, holdsPod: true, knowsGrant: false)).transportDictionary())
+        waitUntil(timeout: 5, "standing aside") { controller.yieldingToInferredLoan }
+        XCTAssertFalse(controller.watchHasTheServices, "standing aside for a loan this phone did not grant")
+        let cancel = tempEvent(seq: 1, rate: 0, start: Date().addingTimeInterval(-5), durationMinutes: 0)
+        controller.handleIncoming(userInfo: try LoanMessage.doseRecordBatch(DoseRecordBatch(
+            epoch: next, events: [cancel], tombstones: [], sentAt: Date(), seizeToken: token)).transportDictionary())
+        waitUntil(timeout: 5, "the watch's loan is adopted") { controller.state == .loaned && controller.epoch == next }
+        XCTAssertFalse(controller.watchHasTheServices, "the adopted loan's watch has no services")
     }
 
     /// A watch that could not confirm (no network, an older watch): the phone uploads its own copies.

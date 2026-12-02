@@ -188,6 +188,7 @@ extension PodLoanPhoneController {
             // Start grants only; the standing copy never carries them.
             let services = self.deps.serviceConfigurations()
             grant.serviceConfigurations = services.compactMap(\.propertyList)
+            self.updateState { $0.servicesLentForLoan = services.isEmpty ? nil : grantEpoch }
             grant.phoneCGMUploadsGlucose = self.deps.cgmUploadsGlucose()
             PhoneLog.event("loan", "[uploads] grant carries service configuration(s): \(services.isEmpty ? "none" : services.map(\.managerIdentifier).joined(separator: ", "))")
             self.sendMessage(.grant(grant))

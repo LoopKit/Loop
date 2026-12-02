@@ -36,9 +36,11 @@ extension DeviceDataManager {
         await withCheckedContinuation { done in controller.checkOwnPumpTotal { done.resume() } }
     }
 
-    /// While the pod is away the watch uploads glucose to the remote services, and the phone none.
+    /// While the pod is away on a loan whose Start grant carried the remote services, the watch uploads
+    /// glucose to them and the phone none. A loan the watch started alone, or one this phone only infers,
+    /// left the watch without them: the phone keeps uploading.
     var podLoanHoldsGlucoseUploads: Bool {
-        isPodLoanedToWatch
+        isPodLoanedToWatch && podLoanController?.watchHasTheServices == true
     }
 
     /// Moves these remote services' glucose bookmarks past what the store holds now, without
