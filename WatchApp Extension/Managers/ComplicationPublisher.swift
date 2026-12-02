@@ -20,7 +20,8 @@ enum ComplicationPublisher {
 
     /// Called on main at each context update.
     @MainActor static func publish(from loopManager: LoopDataManager) {
-        guard let context = loopManager.activeContext else { return }
+        // As the ClockKit complication: the watch's own reading when it is newer than the phone's.
+        guard let context = loopManager.glucoseDisplayContext else { return }
         Task { @MainActor in
             let now = Date()
             let graph = await loopManager.generateChartData().map { self.graph(from: $0, now: now) }
