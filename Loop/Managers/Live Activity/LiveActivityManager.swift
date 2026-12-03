@@ -95,7 +95,22 @@ class LiveActivityManager : LiveActivityManagerProxy {
         update()
     }
     
+    @MainActor private var pendingUpdate: Task<Void, Never>?
+
+    // A new reading, the loop and doses each ask for an update within seconds; send once.
     private func update() {
+        Task { @MainActor in
+            pendingUpdate?.cancel()
+            pendingUpdate = Task {
+                try? await Task.sleep(for: .seconds(3))
+                if !Task.isCancelled {
+                    send()
+                }
+            }
+        }
+    }
+
+    private func send() {
         Task {
             if self.needsRecreation(), await UIApplication.shared.applicationState == .active {
                 // activity is no longer visible or old. End it and try to push the update again
@@ -213,7 +228,11 @@ class LiveActivityManager : LiveActivityManagerProxy {
                 predicatedInterval: statusContext?.predictedGlucose?.interval,
                 yAxisMarks: chartYAxis
             )
-            
+
+            if self.activity?.content.state == state {
+                return
+            }
+
             await self.activity?.update(ActivityContent(
                 state: state,
                 staleDate: Date.now.addingTimeInterval(.hours(1))
