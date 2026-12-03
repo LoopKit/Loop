@@ -393,7 +393,7 @@ struct GlucoseAlertDetailView: View {
 
     let navigationTitle: String
     let description: String
-    let levelLabel: String
+    let levelLabel: LocalizedStringKey
     let level: Binding<Double>?
     let levelRange: ClosedRange<Double>
     let enabled: Binding<Bool>
@@ -621,7 +621,7 @@ extension GlucoseAlertDetailView {
 // MARK: - Pickers
 
 private struct LevelPickerRow: View {
-    let label: String
+    let label: LocalizedStringKey
     @Binding var value: Double          // canonical mg/dL
     let range: ClosedRange<Double>      // canonical mg/dL bounds
     @EnvironmentObject private var displayGlucosePreference: DisplayGlucosePreference
@@ -642,7 +642,7 @@ private struct LevelPickerRow: View {
 
         ExpandableSetting(
             isEditing: $isEditing,
-            leadingValueContent: { Text(label) },
+            leadingValueContent: { Text(label, comment: "Label for a glucose alert threshold") },
             trailingValueContent: {
                 GuardrailConstrainedQuantityView(
                     value: quantity.wrappedValue,
