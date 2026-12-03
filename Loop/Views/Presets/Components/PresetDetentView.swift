@@ -50,7 +50,7 @@ struct PresetDetentView: View {
         case .indefinite:
             return Text("\(name) is active until turned off.")
         case nil:
-            return Text("\(name) is active")
+            return Text("\(name) is active.")
         }
     }
 
