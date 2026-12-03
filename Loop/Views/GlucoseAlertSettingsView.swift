@@ -625,30 +625,9 @@ private struct LevelPickerRow: View {
     @Binding var value: Double          // canonical mg/dL
     let range: ClosedRange<Double>      // canonical mg/dL bounds
     @EnvironmentObject private var displayGlucosePreference: DisplayGlucosePreference
+    @State private var isEditing = false
 
     var body: some View {
-        NavigationLink {
-            LevelPickerView(label: label, value: $value, range: range)
-        } label: {
-            HStack {
-                Text(label)
-                Spacer()
-                Text(formatGlucose(value, displayGlucosePreference)).foregroundStyle(.secondary).monospacedDigit()
-            }
-        }
-    }
-}
-
-private struct LevelPickerView: View {
-    let label: String
-    @Binding var value: Double          // canonical mg/dL
-    let range: ClosedRange<Double>      // canonical mg/dL bounds
-    @EnvironmentObject private var displayGlucosePreference: DisplayGlucosePreference
-
-    var body: some View {
-        // Store in mg/dL, display/pick in the user's unit. GlucoseValuePicker
-        // (used by therapy settings) handles the mg/dL↔mmol/L stepping and unit
-        // label; the guardrail bounds carry the mg/dL range.
         let unit = displayGlucosePreference.unit
         let guardrail = Guardrail(
             absoluteBounds: range.lowerBound...range.upperBound,
@@ -660,16 +639,29 @@ private struct LevelPickerView: View {
             get: { LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: value) },
             set: { value = $0.doubleValue(for: .milligramsPerDeciliter) }
         )
-        return VStack {
-            GlucoseValuePicker(
-                value: quantity,
-                unit: unit,
-                guardrail: guardrail,
-                selectableValues: guardrail.allValues(forUnit: unit)
-            )
-            Spacer()
-        }
-        .navigationTitle(label).navigationBarTitleDisplayMode(.inline)
+
+        ExpandableSetting(
+            isEditing: $isEditing,
+            leadingValueContent: { Text(label) },
+            trailingValueContent: {
+                GuardrailConstrainedQuantityView(
+                    value: quantity.wrappedValue,
+                    unit: unit,
+                    guardrail: guardrail,
+                    isEditing: isEditing,
+                    forceDisableAnimations: true
+                )
+            },
+            expandedContent: {
+                GlucoseValuePicker(
+                    value: quantity,
+                    unit: unit,
+                    guardrail: guardrail,
+                    selectableValues: guardrail.allValues(forUnit: unit)
+                )
+                .frame(height: 216)
+            }
+        )
     }
 }
 
