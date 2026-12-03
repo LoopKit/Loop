@@ -142,8 +142,11 @@ struct PresetDetentView: View {
                 .accessibilityIdentifier("button_endPreset")
                 
                 if preset.duration != .untilCarbsEntered {
-                    NavigationLink("Adjust Preset Duration") {
+                    NavigationLink {
                         EditPresetDurationView()
+                    } label: {
+                        Text("Adjust Preset Duration")
+                            .foregroundStyle(Color.primary)
                     }
                     .buttonStyle(ActionButtonStyle(.tertiary))
                     .accessibilityIdentifier("button_adjustPresetDuration")
