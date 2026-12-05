@@ -26,19 +26,6 @@ struct LiveActivityBottomRowManagerView: View {
         previousConfiguration = (UserDefaults.standard.liveActivity ?? LiveActivitySettings()).bottomRowConfiguration
     }
     
-    var addItem: ActionSheet {
-        var buttons: [ActionSheet.Button] = BottomRowConfiguration.all.map { item in
-            ActionSheet.Button.default(Text(item.description())) {
-                configuration.append(item)
-                
-                isDirty = configuration != previousConfiguration
-            }
-        }
-        buttons.append(.cancel(Text(NSLocalizedString("Cancel", comment: "Button text to cancel"))))
-        
-        return ActionSheet(title: Text(NSLocalizedString("Add item to Lock Screen / CarPlay display", comment: "Title for Add item")), buttons: buttons)
-    }
-    
     var body: some View {
         List {
             Section(header: Text("Display up to 4 items. Display label is in parentheses.", comment: "Indicates the maximum number of items that can be displayed and how the label for each item is shortened.")) {
@@ -72,15 +59,27 @@ struct LiveActivityBottomRowManagerView: View {
             previousConfiguration = (UserDefaults.standard.liveActivity ?? LiveActivitySettings()).bottomRowConfiguration
         }
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .primaryAction) {
                 Button(
                     action: { showAdd = true },
-                    label: { Image(systemName: "plus") }
+                    label: { Label(NSLocalizedString("Add Item", comment: "Button and dialog title for adding a Lock Screen / CarPlay display item"), systemImage: "plus") }
                 )
+                .labelStyle(.iconOnly)
                 .disabled(configuration.count >= self.maxSize)
+                .confirmationDialog(
+                    NSLocalizedString("Add Item", comment: "Button and dialog title for adding a Lock Screen / CarPlay display item"),
+                    isPresented: $showAdd,
+                    titleVisibility: .visible
+                ) {
+                    ForEach(BottomRowConfiguration.all, id: \.self) { item in
+                        Button(item.description()) {
+                            onAdd(item)
+                        }
+                    }
+                    Button(NSLocalizedString("Cancel", comment: "Button text to cancel"), role: .cancel) { }
+                }
             }
         }
-        .actionSheet(isPresented: $showAdd, content: { addItem })
         .insetGroupedListStyle()
         .navigationBarTitle(Text(NSLocalizedString("Configure Display", comment: "Title for the view to configure the lock screen display")))
     }
@@ -105,6 +104,12 @@ struct LiveActivityBottomRowManagerView: View {
             .font(.title2)
     }
     
+    private func onAdd(_ item: BottomRowConfiguration) {
+        guard configuration.count < maxSize else { return }
+        configuration.append(item)
+        isDirty = configuration != previousConfiguration
+    }
+
     private func onSave() {
         var settings = UserDefaults.standard.liveActivity ?? LiveActivitySettings()
         settings.bottomRowConfiguration = configuration

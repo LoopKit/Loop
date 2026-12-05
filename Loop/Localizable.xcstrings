@@ -5399,6 +5399,18 @@
         }
       }
     },
+    "Add Item" : {
+      "comment" : "Button and dialog title for adding a Lock Screen / CarPlay display item",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Item"
+          }
+        }
+      }
+    },
     "Add item to bottom row" : {
       "comment" : "Title for Add item",
       "extractionState" : "stale",
