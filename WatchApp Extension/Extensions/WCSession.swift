@@ -46,6 +46,9 @@ extension WCSession {
         let reply = try await sendMessage(request.rawValue)
         log.debug("Requesting bolus recommendation with carbEntry: %{public}@", String(describing: carbEntry))
 
+        if reply["carbEntryTimeError"] as? Bool == true {
+            throw CarbEntryTimeError.tooFarInFuture
+        }
         guard let context = WatchContext(rawValue: reply as WatchContext.RawValue) else {
             log.error("fetchBolusRecommendation: could not decode reply: %{public}@", reply)
             throw MessageError.decoding
@@ -57,6 +60,9 @@ extension WCSession {
 
     func sendBolusMessage(_ userInfo: SetBolusUserInfo) async throws -> WatchContext {
         let reply = try await sendMessage(userInfo.rawValue)
+        if reply["carbEntryTimeError"] as? Bool == true {
+            throw CarbEntryTimeError.tooFarInFuture
+        }
         guard let context = WatchContext(rawValue: reply as WatchContext.RawValue) else {
             log.error("sendBolusMessage: could not decode reply: %{public}@", reply)
             throw MessageError.decoding

@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import LoopCore
 
 
 struct CarbAndDateInput: View {
@@ -19,7 +20,7 @@ struct CarbAndDateInput: View {
     private let carbIncrement = 5
     private let validCarbAmountRange = 0...100
     private let dateIncrement = TimeInterval(minutes: 15)
-    private let validDateDeltaRange = TimeInterval(hours: -8)...TimeInterval(hours: 4)
+    private let validDateDeltaRange = TimeInterval(hours: -8)...LoopConstants.maxCarbEntryFutureTime
     private var validDateRange: ClosedRange<Date> {
         initialDate.addingTimeInterval(validDateDeltaRange.lowerBound)...initialDate.addingTimeInterval(validDateDeltaRange.upperBound)
     }

@@ -424,6 +424,8 @@ final class WatchDataManager: NSObject {
             throw WatchDataManagerError.expiredBolusRecommendation
         }
 
+        try CarbEntryTimeError.validate(bolus.carbEntry)
+
         var dosingDecision: BolusDosingDecision
         if let contextDate = bolus.contextDate, let contextDosingDecision = contextDosingDecisions[contextDate] {
             dosingDecision = contextDosingDecision
@@ -460,6 +462,7 @@ final class WatchDataManager: NSObject {
             return userInfo.rawValue
         case GetBolusRecommendationUserInfo.name?:
             if let request = GetBolusRecommendationUserInfo(rawValue: message) {
+                try CarbEntryTimeError.validate(request.carbEntry)
                 let context = await createWatchContext(recommendingBolusFor: request.carbEntry, reason: "fetchBolusRec")
                 return context.rawValue
             } else {
@@ -562,6 +565,8 @@ extension WatchDataManager: WCSessionDelegate {
             self.log.default("Received message: %{public}@", message)
             do {
                 replyHandler(try await handleWatchMessage(message))
+            } catch is CarbEntryTimeError {
+                replyHandler(["error": "Carb entry exceeds the future-time limit", "carbEntryTimeError": true])
             } catch {
                 replyHandler(["error":String(describing: error)])
             }

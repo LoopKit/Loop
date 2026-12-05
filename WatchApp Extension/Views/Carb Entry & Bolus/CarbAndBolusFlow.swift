@@ -8,6 +8,7 @@
 
 import SwiftUI
 import LoopKit
+import LoopCore
 import WatchKit
 
 
@@ -62,7 +63,7 @@ struct CarbAndBolusFlow: View {
             _flowState = State(initialValue: .carbEntry)
             
             if let entry = entry {
-                _carbEntryDate = State(initialValue: entry.startDate)
+                _carbEntryDate = State(initialValue: min(entry.startDate, viewModel.interactionStartDate.addingTimeInterval(LoopConstants.maxCarbEntryFutureTime)))
                 
                 let initialCarbAmount = entry.quantity.doubleValue(for: .gram)
                 _carbAmount = State(initialValue: Int(initialCarbAmount))                
@@ -237,6 +238,8 @@ extension CarbAndBolusFlow {
                     do {
                         try await self.viewModel.addCarbsWithoutBolusing()
                         dismiss()
+                    } catch is CarbEntryTimeError {
+                        viewModel.error = .carbEntryTimeFailure
                     } catch {
                         viewModel.error = .bolusMessageSendFailure
                     }
@@ -275,6 +278,8 @@ extension CarbAndBolusFlow {
                 do {
                     try await self.viewModel.addCarbsAndDeliverBolus(self.bolusAmount)
                     dismiss()
+                } catch is CarbEntryTimeError {
+                    viewModel.error = .carbEntryTimeFailure
                 } catch {
                     viewModel.error = .bolusMessageSendFailure
                 }
@@ -385,6 +390,8 @@ extension CarbAndBolusFlow {
     private func communicationErrorAlert(for error: CarbAndBolusFlowViewModel.Error) -> SwiftUI.Alert {
         let dismissAction: () -> Void
         switch error {
+        case .carbEntryTimeFailure:
+            dismissAction = { self.returnToCarbEntry() }
         case .potentialCarbEntryMessageSendFailure:
             dismissAction = {}
         case .bolusMessageSendFailure:
