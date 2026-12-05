@@ -5400,7 +5400,7 @@
       }
     },
     "Add Item" : {
-      "comment" : "Button and dialog title for adding a Lock Screen / CarPlay display item",
+      "comment" : "Label for the menu to add a Lock Screen / CarPlay display item",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

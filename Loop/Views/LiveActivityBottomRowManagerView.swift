@@ -16,7 +16,6 @@ struct LiveActivityBottomRowManagerView: View {
     // The maximum items in the bottom row
     private let maxSize = 4
     
-    @State var showAdd: Bool = false
     @State var configuration: [BottomRowConfiguration]
     @State private var previousConfiguration: [BottomRowConfiguration]
     @State private var isDirty = false
@@ -60,24 +59,17 @@ struct LiveActivityBottomRowManagerView: View {
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button(
-                    action: { showAdd = true },
-                    label: { Label(NSLocalizedString("Add Item", comment: "Button and dialog title for adding a Lock Screen / CarPlay display item"), systemImage: "plus") }
-                )
-                .labelStyle(.iconOnly)
-                .disabled(configuration.count >= self.maxSize)
-                .confirmationDialog(
-                    NSLocalizedString("Add Item", comment: "Button and dialog title for adding a Lock Screen / CarPlay display item"),
-                    isPresented: $showAdd,
-                    titleVisibility: .visible
-                ) {
+                Menu {
                     ForEach(BottomRowConfiguration.all, id: \.self) { item in
                         Button(item.description()) {
                             onAdd(item)
                         }
                     }
-                    Button(NSLocalizedString("Cancel", comment: "Button text to cancel"), role: .cancel) { }
+                } label: {
+                    Label(NSLocalizedString("Add Item", comment: "Label for the menu to add a Lock Screen / CarPlay display item"), systemImage: "plus")
                 }
+                .labelStyle(.iconOnly)
+                .disabled(configuration.count >= maxSize)
             }
         }
         .insetGroupedListStyle()
