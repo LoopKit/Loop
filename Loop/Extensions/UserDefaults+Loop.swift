@@ -6,8 +6,8 @@
 //
 
 import Foundation
+import LoopCore
 import LoopKit
-
 
 extension UserDefaults {
     private enum Key: String {
@@ -17,9 +17,34 @@ extension UserDefaults {
         case loopNotRunningNotifications = "com.loopkit.Loop.loopNotRunningNotifications"
         case inFlightAutomaticDose = "com.loopkit.Loop.inFlightAutomaticDose"
         case favoriteFoods = "com.loopkit.Loop.favoriteFoods"
+        case missedMealNotificationsEnabled = "com.loopkit.Loop.MissedMealNotificationsEnabled"
+        case carbEntryLimits = "com.loopkit.Loop.carbEntryLimits"
         case automationHistory = "com.loopkit.Loop.automationHistory"
         case showsActivityPresets = "com.loopkit.Loop.showsActivityPresets"
         case sharesExerciseData = "com.loopkit.Loop.sharesExerciseData"
+    }
+
+    var carbEntryLimits: CarbEntryLimits {
+        get {
+            guard let values = dictionary(forKey: Key.carbEntryLimits.rawValue),
+                  let warningGrams = values["warningGrams"] as? Double,
+                  let maximumGrams = values["maximumGrams"] as? Double,
+                  let limits = CarbEntryLimits(warningGrams: warningGrams, maximumGrams: maximumGrams) else {
+                return .defaults
+            }
+            return limits
+        }
+        set {
+            guard newValue != carbEntryLimits else { return }
+            set(["warningGrams": newValue.warningGrams, "maximumGrams": newValue.maximumGrams],
+                forKey: Key.carbEntryLimits.rawValue)
+            NotificationCenter.default.post(name: .carbSettingsDidChange, object: self)
+        }
+    }
+
+    var missedMealNotificationsEnabled: Bool {
+        get { object(forKey: Key.missedMealNotificationsEnabled.rawValue) as? Bool ?? false }
+        set { set(newValue, forKey: Key.missedMealNotificationsEnabled.rawValue) }
     }
 
     var legacyPumpManagerRawValue: PumpManager.RawValue? {
@@ -149,4 +174,8 @@ extension UserDefaults {
             set(newValue, forKey: Key.sharesExerciseData.rawValue)
         }
     }
+}
+
+extension Notification.Name {
+    static let carbSettingsDidChange = Notification.Name("com.loopkit.Loop.carbSettingsDidChange")
 }

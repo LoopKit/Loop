@@ -1,6 +1,78 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Check Carb Amount" : {
+      "comment" : "Watch alert title when carb limits require the meal amount to be reviewed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check Carb Amount"
+          }
+        }
+      }
+    },
+    "Review the amount and continue again. Carb entry limits may have changed on iPhone. No carbs were saved and no bolus was delivered." : {
+      "comment" : "Watch recovery instruction after carb amount validation or settings changes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review the amount and continue again. Carb entry limits may have changed on iPhone. No carbs were saved and no bolus was delivered."
+          }
+        }
+      }
+    },
+    "Large Meal" : {
+      "comment" : "Watch confirmation alert title for a carb amount above the warning threshold",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Large Meal"
+          }
+        }
+      }
+    },
+    "Confirm that this carb amount is correct." : {
+      "comment" : "Watch confirmation alert message for a large meal",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm that this carb amount is correct."
+          }
+        }
+      }
+    },
+    "The carb limit is below 1 g. Change it on iPhone to enter carbs on Apple Watch." : {
+      "comment" : "Watch guidance when the configured maximum permits no positive whole-gram amount",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The carb limit is below 1 g. Change it on iPhone to enter carbs on Apple Watch."
+          }
+        }
+      }
+    },
+    "This amount exceeds the carb limit. Reduce it or change the limit on iPhone." : {
+      "comment" : "Watch guidance when the prefilled carb amount exceeds the configured maximum",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This amount exceeds the carb limit. Reduce it or change the limit on iPhone."
+          }
+        }
+      }
+    },
     "\n" : {
 
     },

@@ -56,15 +56,6 @@ struct AlertManagementView: View {
         )
     }
     
-    private var missedMealNotificationsEnabled: Binding<Bool> {
-        Binding(
-            get: { UserDefaults.standard.missedMealNotificationsEnabled },
-            set: { enabled in
-                UserDefaults.standard.missedMealNotificationsEnabled = enabled
-            }
-        )
-    }
-
     public init(checker: AlertPermissionsChecker,
                 alertMuter: AlertMuter = AlertMuter(),
                 glucoseAlertManager: GlucoseAlertManager? = nil,
@@ -79,11 +70,20 @@ struct AlertManagementView: View {
         List {
             alertPermissionsSection
             muteAlertsSection
-            if let glucoseAlertManager {
-                glucoseAlertsSection(manager: glucoseAlertManager)
-            }
-            if FeatureFlags.missedMealNotifications {
-                missedMealAlertSection
+            if glucoseAlertManager != nil || FeatureFlags.missedMealNotifications {
+                Section {
+                    if let glucoseAlertManager {
+                        NavigationLink(destination: GlucoseAlertSettingsView(manager: glucoseAlertManager, permissionsChecker: checker)) {
+                            Label("Glucose Alerts", systemImage: "drop.fill")
+                                .accessibilityIdentifier("alertManagementGlucoseAlerts")
+                        }
+                    }
+                    if FeatureFlags.missedMealNotifications {
+                        NavigationLink(destination: CarbsSettingsView()) {
+                            Label("Carb Alerts", systemImage: "fork.knife")
+                        }
+                    }
+                }
             }
             if let alertStore {
                 historySection(alertStore: alertStore)
@@ -102,19 +102,6 @@ struct AlertManagementView: View {
                     Text("Alert History", comment: "Alert history navigation link label")
                 }
                 .accessibilityIdentifier("alertManagementAlertHistory")
-            }
-        }
-    }
-
-    private func glucoseAlertsSection(manager: GlucoseAlertManager) -> some View {
-        Section(header: Text("Glucose").textCase(nil)) {
-            NavigationLink(destination: GlucoseAlertSettingsView(manager: manager, permissionsChecker: checker)) {
-                HStack {
-                    Image(systemName: "drop.fill")
-                        .foregroundStyle(.tint)
-                    Text("Glucose Alerts")
-                }
-                .accessibilityIdentifier("alertManagementGlucoseAlerts")
             }
         }
     }
@@ -220,12 +207,6 @@ struct AlertManagementView: View {
         }
     }
     
-    private var missedMealAlertSection: some View {
-        Section(footer: DescriptiveText(label: NSLocalizedString("When enabled, Loop can notify you when it detects a meal that wasn't logged.", comment: "Description of missed meal notifications."))) {
-            Toggle(NSLocalizedString("Missed Meal Notifications", comment: "Title for missed meal notifications toggle"), isOn: missedMealNotificationsEnabled)
-        }
-    }
-    
     @ViewBuilder
     private var supportSection: some View {
         Section(
@@ -237,21 +218,6 @@ struct AlertManagementView: View {
                     Text("Learn more about Alerts", comment: "Link to learn more about alerts")
                 }
 
-        }
-    }
-}
-
-extension UserDefaults {
-    private enum Key: String {
-        case missedMealNotificationsEnabled = "com.loopkit.Loop.MissedMealNotificationsEnabled"
-    }
-    
-    var missedMealNotificationsEnabled: Bool {
-        get {
-            return object(forKey: Key.missedMealNotificationsEnabled.rawValue) as? Bool ?? false
-        }
-        set {
-            set(newValue, forKey: Key.missedMealNotificationsEnabled.rawValue)
         }
     }
 }
