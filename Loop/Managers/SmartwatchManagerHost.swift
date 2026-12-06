@@ -28,7 +28,8 @@ final class SmartwatchManagerHost {
     unowned let settingsManager: SettingsManager
     let glucoseStore: GlucoseStore
     private let healthStore: HKHealthStore
-    let deliverBolus: (Double) async throws -> Void
+    /// Delivers a bolus for a watch request, kept in the dose's metadata.
+    let deliverBolus: (Double, DoseMetadata.RemoteRequest?) async throws -> Void
     let alertMuter: AlertMuter
     /// Adds grams of carbs dated when the user confirmed them on the watch.
     let deliverCarbs: (Double, Date, TimeInterval) async throws -> Void
@@ -59,7 +60,7 @@ final class SmartwatchManagerHost {
         glucoseStore: GlucoseStore,
         healthStore: HKHealthStore,
         alertMuter: AlertMuter,
-        deliverBolus: @escaping (Double) async throws -> Void,
+        deliverBolus: @escaping (Double, DoseMetadata.RemoteRequest?) async throws -> Void,
         deliverCarbs: @escaping (Double, Date, TimeInterval) async throws -> Void,
         startOverride: @escaping (String) async throws -> Void,
         cancelOverride: @escaping () async throws -> Void

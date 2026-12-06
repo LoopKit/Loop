@@ -24,6 +24,17 @@ final class SmartwatchManagerHostTests: XCTestCase {
         return Alert(identifier: identifier, foregroundContent: content, backgroundContent: content, trigger: .immediate, interruptionLevel: level, sound: .vibrate)
     }
 
+    /// A watch request is kept as the plugin's own: Loop sets the service to the
+    /// plugin's identifier and keeps the plugin's id and time, for the dose's metadata.
+    func testAWatchRequestIsThePluginsOwn() {
+        let confirmedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let claimed = DoseMetadata.RemoteRequest(serviceIdentifier: "NightscoutService", requestId: "A1B2C3D4", requester: "Pebble", requestedAt: confirmedAt)
+        let kept = SmartwatchManagerHost.watchRequest(claimed, from: "Watch")
+        XCTAssertEqual(kept, DoseMetadata.RemoteRequest(serviceIdentifier: "Watch", requestId: "A1B2C3D4", requester: "Pebble", requestedAt: confirmedAt))
+        XCTAssertNil(SmartwatchManagerHost.watchRequest(nil, from: "Watch"))
+        XCTAssertTrue(SmartwatchManagerHost.describe(kept).contains("A1B2C3D4"))
+    }
+
     /// A watch plugin can't raise a critical alert: Loop issues it time-sensitive.
     /// Lower levels and everything else about the alert are kept.
     func testAWatchPluginAlertIsAtMostTimeSensitive() {

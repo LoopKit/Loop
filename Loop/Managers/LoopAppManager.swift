@@ -443,11 +443,11 @@ class LoopAppManager: NSObject {
             alertMuter: alertManager.alertMuter,
             // The same path as remote boluses: maximum bolus check, notifications, upload.
             // A pump error is thrown, so the watch isn't told a failed bolus was delivered.
-            deliverBolus: { [weak servicesManager] units in
+            deliverBolus: { [weak servicesManager] units, request in
                 guard let servicesManager else {
                     throw SmartwatchActionError.notAllowed
                 }
-                try await servicesManager.deliverRemoteBolus(amountInUnits: units, decisionId: nil, request: nil, throwingPumpErrors: true)
+                try await servicesManager.deliverRemoteBolus(amountInUnits: units, decisionId: nil, request: request, throwingPumpErrors: true)
             },
             // The same path as remote carbs: validation, notification, upload.
             deliverCarbs: { [weak servicesManager] grams, date, absorptionTime in
