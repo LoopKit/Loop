@@ -188,7 +188,7 @@ extension DeviceDataManagerTests {
     func testRemoteSwitchKeepsWhoAskedUntilTheNextSwitch() async throws {
         setUpTherapySettings()
         try await deviceDataManager.saveTherapyProfile(sportProfile(), originalName: nil)
-        let request = DoseMetadata.RemoteRequest(serviceIdentifier: "NightscoutService", requester: "Mom")
+        let request = RemoteRequest(serviceIdentifier: "NightscoutService", requester: "Mom")
 
         try await deviceDataManager.activateTherapyProfile(named: "Sport", expectedFingerprint: nil, trigger: .remote, request: request)
         XCTAssertEqual(settingsManager.loopSettings.activeProfileSwitchTrigger, .remote)

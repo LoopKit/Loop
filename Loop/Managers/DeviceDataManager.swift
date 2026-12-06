@@ -1512,7 +1512,7 @@ extension DeviceDataManager: TherapyProfileDelegate {
         try await activateTherapyProfile(named: name, expectedFingerprint: expectedFingerprint, trigger: trigger, request: nil)
     }
 
-    func activateTherapyProfile(named name: String, expectedFingerprint: String?, trigger: TherapyProfileSwitchTrigger, request: DoseMetadata.RemoteRequest?) async throws {
+    func activateTherapyProfile(named name: String, expectedFingerprint: String?, trigger: TherapyProfileSwitchTrigger, request: RemoteRequest?) async throws {
         let now = Date()
         try await loggingFailure("Activating therapy profile \(name) (\(trigger.rawValue))") {
             try await self.activateTherapyProfile(named: name, expectedFingerprint: expectedFingerprint, trigger: trigger, request: request, at: now)
@@ -1522,7 +1522,7 @@ extension DeviceDataManager: TherapyProfileDelegate {
 
     /// Validates, writes the basal schedule to the pump, then sets the four schedules, the active name and the trigger
     /// in one change. Scheduled starts up to `date`, the time of the switch, are settled in the same change.
-    private func activateTherapyProfile(named name: String, expectedFingerprint: String?, trigger: TherapyProfileSwitchTrigger, request: DoseMetadata.RemoteRequest? = nil, at date: Date) async throws {
+    private func activateTherapyProfile(named name: String, expectedFingerprint: String?, trigger: TherapyProfileSwitchTrigger, request: RemoteRequest? = nil, at date: Date) async throws {
         try beginTherapyProfileChange()
         defer { therapyProfileChangeInProgress = false }
 

@@ -60,7 +60,7 @@ public struct LoopSettings: Equatable {
     public var activeProfileSwitchTrigger: TherapyProfileSwitchTrigger?
 
     /// The remote command that made the active profile change last; nil unless the trigger is remote.
-    public var activeProfileSwitchRequest: DoseMetadata.RemoteRequest?
+    public var activeProfileSwitchRequest: RemoteRequest?
 
     public var glucoseUnit: LoopUnit? {
         return glucoseTargetRangeSchedule?.unit
@@ -84,7 +84,7 @@ public struct LoopSettings: Equatable {
         scheduledSwitches: [ScheduledProfileSwitch] = [],
         scheduledSwitchesSettledAt: Date? = nil,
         activeProfileSwitchTrigger: TherapyProfileSwitchTrigger? = nil,
-        activeProfileSwitchRequest: DoseMetadata.RemoteRequest? = nil
+        activeProfileSwitchRequest: RemoteRequest? = nil
     ) {
         self.dosingEnabled = dosingEnabled
         self.glucoseTargetRangeSchedule = glucoseTargetRangeSchedule

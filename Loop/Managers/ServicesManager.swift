@@ -245,7 +245,7 @@ class ServicesManager {
 }
 
 public protocol ServicesManagerDosingDelegate: AnyObject {
-    func deliverBolus(amountInUnits: Double, decisionId: UUID?, request: DoseMetadata.RemoteRequest?) async throws
+    func deliverBolus(amountInUnits: Double, decisionId: UUID?, request: RemoteRequest?) async throws
 }
 
 public protocol ServicesManagerDelegate: AnyObject {
@@ -341,7 +341,7 @@ extension ServicesManager: ServiceDelegate {
         try await deliverRemoteBolus(amountInUnits: amountInUnits, decisionId: decisionId, request: nil)
     }
 
-    func deliverRemoteBolus(amountInUnits: Double, decisionId: UUID?, request: DoseMetadata.RemoteRequest?) async throws {
+    func deliverRemoteBolus(amountInUnits: Double, decisionId: UUID?, request: RemoteRequest?) async throws {
         do {
             
             guard amountInUnits > 0 else {
@@ -371,7 +371,7 @@ extension ServicesManager: ServiceDelegate {
         return actions.union(RemoteActionKind.profileActions)
     }
 
-    func switchRemoteTherapyProfile(name: String, expectedFingerprint: String, request: DoseMetadata.RemoteRequest?) async throws {
+    func switchRemoteTherapyProfile(name: String, expectedFingerprint: String, request: RemoteRequest?) async throws {
         do {
             try await availableTherapyProfileDelegate().activateTherapyProfile(named: name, expectedFingerprint: expectedFingerprint, trigger: .remote, request: request)
             NotificationManager.sendRemoteTherapyProfileNotification(message: Self.remoteMessage(String(format: NSLocalizedString("Profile '%1$@' activated", comment: "Remote profile switch notification (1: profile name)"), name), request: request), category: .remoteProfile)
@@ -382,7 +382,7 @@ extension ServicesManager: ServiceDelegate {
         await remoteDataServicesManager.performUpload(for: .settings)
     }
 
-    func saveRemoteTherapyProfile(_ profile: TherapyProfile, originalName: String?, expectedFingerprint: String?, request: DoseMetadata.RemoteRequest?) async throws {
+    func saveRemoteTherapyProfile(_ profile: TherapyProfile, originalName: String?, expectedFingerprint: String?, request: RemoteRequest?) async throws {
         do {
             if originalName != nil, expectedFingerprint == nil {
                 throw TherapyProfileError.fingerprintRequired
@@ -396,7 +396,7 @@ extension ServicesManager: ServiceDelegate {
         await remoteDataServicesManager.performUpload(for: .settings)
     }
 
-    func deleteRemoteTherapyProfile(name: String, expectedFingerprint: String, request: DoseMetadata.RemoteRequest?) async throws {
+    func deleteRemoteTherapyProfile(name: String, expectedFingerprint: String, request: RemoteRequest?) async throws {
         do {
             let delegate = try availableTherapyProfileDelegate()
             let removedSwitches = delegate.scheduledProfileSwitches.filter { $0.profileName == name }.count
@@ -413,7 +413,7 @@ extension ServicesManager: ServiceDelegate {
         await remoteDataServicesManager.performUpload(for: .settings)
     }
 
-    func saveRemoteScheduledProfileSwitches(_ entries: [ScheduledProfileSwitch], expectedFingerprint: String, request: DoseMetadata.RemoteRequest?) async throws {
+    func saveRemoteScheduledProfileSwitches(_ entries: [ScheduledProfileSwitch], expectedFingerprint: String, request: RemoteRequest?) async throws {
         do {
             try await availableTherapyProfileDelegate().saveScheduledProfileSwitches(entries, expectedFingerprint: expectedFingerprint)
             let descriptions = ScheduledProfileSwitches.sortedAsWeek(entries).map { entry in
@@ -433,7 +433,7 @@ extension ServicesManager: ServiceDelegate {
     }
 
     /// `message` with who sent the remote command, when the service says.
-    private static func remoteMessage(_ message: String, request: DoseMetadata.RemoteRequest?) -> String {
+    private static func remoteMessage(_ message: String, request: RemoteRequest?) -> String {
         guard let requester = request?.requester, !requester.isEmpty else {
             return message
         }
