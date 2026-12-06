@@ -43,6 +43,9 @@ protocol UploadEventListener {
 @MainActor
 final class DeviceDataManager {
 
+    /// Pod loan: set by LoopAppManager, weak because the app manager owns it — read by `DeviceDataManager+PodLoan.swift`.
+    weak var watchManager: WatchDataManager?
+
     private let log = DiagnosticLog(category: "DeviceDataManager")
 
     let pluginManager: PluginManager
@@ -72,7 +75,8 @@ final class DeviceDataManager {
 
     @Published var pumpIsAllowingAutomation: Bool
 
-    private var lastCGMLoopTrigger: Date = .distantPast
+    /// Not private: a pod loan counts the watch's loops too (`DeviceDataManager+PodLoan.swift`).
+    var lastCGMLoopTrigger: Date = .distantPast
 
     var closedLoopDisallowedLocalizedDescription: String? {
         if !cgmHasValidSensorSession {
@@ -971,7 +975,7 @@ extension DeviceDataManager: CGMManagerDelegate {
         // poll). Only a reading that was actually stored is a reason to run the loop.
         if storedNewGlucose, now.timeIntervalSince(self.lastCGMLoopTrigger) > .minutes(4.2) {
             self.log.default("Triggering loop from new CGM data at %{public}@", String(describing: now))
-            self.lastCGMLoopTrigger = now
+            if !holdsAutomaticDosingForPodLoan { self.lastCGMLoopTrigger = now }
             // Not awaited: the manager's next call shouldn't wait for a loop cycle.
             Task {
                 await self.checkPumpDataAndLoop()
@@ -1056,6 +1060,7 @@ extension DeviceDataManager: PumpManagerDelegate {
         log.default("PumpManager:%{public}@ did update state", String(describing: type(of: pumpManager)))
 
         rawPumpManager = pumpManager.rawValue
+        podLoanPumpStateChanged()
     }
 
     func pumpManager(_ pumpManager: PumpManager, didRequestBasalRateScheduleChange basalRateSchedule: BasalRateSchedule) async throws {
@@ -1157,6 +1162,7 @@ extension DeviceDataManager: PumpManagerDelegate {
             self.log.error("Failed to addPumpEvents to DoseStore: %{public}@", String(describing: error))
             throw error
         }
+        await podLoanPumpDidReport()
         NotificationCenter.default.post(name: .PumpEventsAdded, object: self, userInfo: nil)
     }
 
@@ -1432,7 +1438,7 @@ extension DeviceDataManager: DeviceSupportDelegate {
             self.pumpManager != nil ? String(reflecting: self.pumpManager!) : "pumpManager: nil",
             "",
             await deviceLog.generateDiagnosticReport()
-            ]
+            ] + podLoanDiagnosticReport
         return report.joined(separator: "\n")
     }
 }
