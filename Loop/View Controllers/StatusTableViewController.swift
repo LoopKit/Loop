@@ -1757,10 +1757,30 @@ final class StatusTableViewController: LoopChartsTableViewController {
             return
         }
 
-        var settings = smartwatchManager.settingsViewController(bluetoothProvider: deviceManager.bluetoothProvider, displayGlucosePreference: deviceManager.displayGlucosePreference, colorPalette: .default, allowDebugFeatures: FeatureFlags.allowDebugFeatures)
-        settings.smartwatchManagerOnboardingDelegate = deviceManager
-        settings.completionDelegate = self
-        show(settings, sender: self)
+        let (navigationController, onDismiss) = smartwatchNavigation()
+        let view = smartwatchManager.settingsView(context: deviceManager.smartwatchUIContext, onDismiss: onDismiss)
+        show(view, in: navigationController)
+    }
+
+    /// A navigation controller of Loop's for a watch plugin's view, in which the
+    /// plugin pushes its own screens, and the closure that closes it.
+    fileprivate func smartwatchNavigation() -> (UINavigationController, () -> Void) {
+        let navigationController = UINavigationController()
+        navigationController.navigationBar.prefersLargeTitles = true
+        let onDismiss = { [weak self, weak navigationController] in
+            guard let self, let navigationController else { return }
+            if self.presentedViewController === navigationController {
+                self.dismiss(animated: true, completion: nil)
+            } else {
+                navigationController.dismiss(animated: true, completion: nil)
+            }
+        }
+        return (navigationController, onDismiss)
+    }
+
+    fileprivate func show(_ view: AnyView, in navigationController: UINavigationController) {
+        navigationController.setViewControllers([UIHostingController(rootView: view)], animated: false)
+        show(navigationController, sender: self)
     }
 
     private func automaticDosingStatusChanged(_ automaticDosingEnabled: Bool) {
@@ -2295,18 +2315,12 @@ extension StatusTableViewController {
 
 extension StatusTableViewController {
     fileprivate func addSmartwatchManager(withIdentifier identifier: String) {
-        switch deviceManager.setupSmartwatchManager(withIdentifier: identifier) {
+        let (navigationController, onDismiss) = smartwatchNavigation()
+        switch deviceManager.smartwatchSetupView(withIdentifier: identifier, onDismiss: onDismiss) {
         case .failure(let error):
             log.error("Failure to setup watch manager with identifier '%{public}@': %{public}@", identifier, String(describing: error))
-        case .success(let success):
-            switch success {
-            case .userInteractionRequired(var setupViewController):
-                setupViewController.smartwatchManagerOnboardingDelegate = deviceManager
-                setupViewController.completionDelegate = self
-                show(setupViewController, sender: self)
-            case .createdAndOnboarded:
-                log.default("Watch manager with identifier '%{public}@' created and onboarded", identifier)
-            }
+        case .success(let view):
+            show(view, in: navigationController)
         }
     }
 }

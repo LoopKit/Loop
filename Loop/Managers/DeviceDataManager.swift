@@ -9,6 +9,7 @@
 import HealthKit
 @preconcurrency import LoopKit
 import LoopKitUI
+import struct SwiftUI.AnyView
 import LoopCore
 import LoopTestingKit
 import UserNotifications
@@ -597,18 +598,21 @@ final class DeviceDataManager {
 
     struct UnknownSmartwatchManagerIdentifierError: Error {}
 
-    func setupSmartwatchManager(withIdentifier identifier: String) -> Swift.Result<SetupUIResult<SmartwatchManagerViewController, SmartwatchManagerUI>, Error> {
+    /// The plugin's setup view for a new watch manager. The manager is kept and
+    /// connected to the host once the plugin creates it.
+    func smartwatchSetupView(withIdentifier identifier: String, onDismiss: @escaping () -> Void) -> Swift.Result<AnyView, Error> {
         guard let smartwatchManagerUIType = pluginManager.getSmartwatchManagerTypeByIdentifier(identifier) else {
             return .failure(UnknownSmartwatchManagerIdentifierError())
         }
+        let view = smartwatchManagerUIType.setupView(context: smartwatchUIContext, didCreate: { [weak self] smartwatchManager in
+            self?.smartwatchManagerCreated(smartwatchManager)
+        }, onDismiss: onDismiss)
+        return .success(view)
+    }
 
-        let result = smartwatchManagerUIType.setupViewController(bluetoothProvider: bluetoothProvider, displayGlucosePreference: displayGlucosePreference, colorPalette: .default, allowDebugFeatures: FeatureFlags.allowDebugFeatures)
-        if case .createdAndOnboarded(let smartwatchManagerUI) = result {
-            smartwatchManagerOnboarding(didCreateSmartwatchManager: smartwatchManagerUI)
-            smartwatchManagerOnboarding(didOnboardSmartwatchManager: smartwatchManagerUI)
-        }
-
-        return .success(result)
+    /// What the watch plugin's views get from Loop.
+    var smartwatchUIContext: SmartwatchManagerUIContext {
+        SmartwatchManagerUIContext(bluetoothProvider: bluetoothProvider, displayGlucosePreference: displayGlucosePreference, colorPalette: .default, allowDebugFeatures: FeatureFlags.allowDebugFeatures)
     }
 
     func smartwatchManagerFromRawValue(_ rawValue: [String: Any]) -> SmartwatchManagerUI? {
@@ -1123,15 +1127,11 @@ extension DeviceDataManager: CGMManagerDelegate {
     }
 }
 
-// MARK: - SmartwatchManagerOnboardingDelegate
-extension DeviceDataManager: SmartwatchManagerOnboardingDelegate {
-    func smartwatchManagerOnboarding(didCreateSmartwatchManager smartwatchManager: SmartwatchManagerUI) {
+// MARK: - Watch manager setup
+extension DeviceDataManager {
+    func smartwatchManagerCreated(_ smartwatchManager: SmartwatchManagerUI) {
         log.default("Watch manager with identifier '%{public}@' created", smartwatchManager.pluginIdentifier)
         self.smartwatchManager = smartwatchManager
-    }
-
-    func smartwatchManagerOnboarding(didOnboardSmartwatchManager smartwatchManager: SmartwatchManagerUI) {
-        log.default("Watch manager with identifier '%{public}@' onboarded", smartwatchManager.pluginIdentifier)
         smartwatchManagerHost?.refresh()
     }
 }
