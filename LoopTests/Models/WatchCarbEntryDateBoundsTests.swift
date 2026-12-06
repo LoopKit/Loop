@@ -14,15 +14,4 @@ final class WatchCarbEntryDateBoundsTests: XCTestCase {
         let bounds = WatchCarbEntryDateBounds(initialDate: initialDate)
         XCTAssertEqual(bounds.minuteOffsets, -480...60)
     }
-
-    func testHandoffBeyondLimitIsClampedToOneHour() {
-        let bounds = WatchCarbEntryDateBounds(initialDate: initialDate)
-        XCTAssertEqual(bounds.clampingFutureDate(initialDate.addingTimeInterval(14400)), initialDate.addingTimeInterval(3600))
-    }
-
-    func testHandoffWithinLimitKeepsOriginalTime() {
-        let bounds = WatchCarbEntryDateBounds(initialDate: initialDate)
-        let mealTime = initialDate.addingTimeInterval(1800)
-        XCTAssertEqual(bounds.clampingFutureDate(mealTime), mealTime)
-    }
 }

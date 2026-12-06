@@ -15,8 +15,4 @@ public struct WatchCarbEntryDateBounds {
     public var minuteOffsets: ClosedRange<Int> {
         -8 * 60...Int(LoopConstants.maxCarbEntryFutureTime / 60)
     }
-
-    public func clampingFutureDate(_ date: Date) -> Date {
-        min(date, dates.upperBound)
-    }
 }
