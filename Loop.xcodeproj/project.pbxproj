@@ -7,6 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A34560BF1D144BD4BA541495 /* CarbEntryTimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0F1B6B8F9A84BD0ADB82C3A /* CarbEntryTimeTests.swift */; };
+		2D6C6BECA0934A02962AACF7 /* WatchCarbEntryDateBoundsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5DE3054A65C4783AEC58F3A /* WatchCarbEntryDateBoundsTests.swift */; };
+		6415B486B22C4623A5840866 /* WatchCarbEntryRequestHandlerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2C4579DBE2140BE95D5A5A9 /* WatchCarbEntryRequestHandlerTests.swift */; };
+		76663AF1083544B588BA0057 /* CarbEntryTimeError.swift in Sources */ = {isa = PBXBuildFile; fileRef = A80882AF54A14423AF5D74FB /* CarbEntryTimeError.swift */; };
+		3E4C1BF6D2D74058938EC874 /* WatchCarbEntryDateBounds.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29C58DDD74194B83A3B7915B /* WatchCarbEntryDateBounds.swift */; };
+		9E0648E94BB446708495F330 /* CarbEntryTimeError.swift in Sources */ = {isa = PBXBuildFile; fileRef = A80882AF54A14423AF5D74FB /* CarbEntryTimeError.swift */; };
+		2DE189E32B35417DAD175D52 /* WatchCarbEntryDateBounds.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29C58DDD74194B83A3B7915B /* WatchCarbEntryDateBounds.swift */; };
+
 		101AA7370B0E499FBD88BB9F /* G7SensorKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F8760AF31E3C43F6AFBA1BE7 /* G7SensorKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		52CB9A826E3B3DFC4E483084 /* AlgorithmBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36421A4B9676EF68CDDC4ECD /* AlgorithmBridge.swift */; };
 		01F99A06F17502CC60E9535C /* AlgorithmBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36421A4B9676EF68CDDC4ECD /* AlgorithmBridge.swift */; };
@@ -198,6 +206,7 @@
 		4328E02F1CFBF81800E199AA /* WKInterfaceImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4328E02E1CFBF81800E199AA /* WKInterfaceImage.swift */; };
 		4328E0331CFC091100E199AA /* WatchContext+LoopKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4328E0311CFC068900E199AA /* WatchContext+LoopKit.swift */; };
 		4328E0351CFC0AE100E199AA /* WatchDataManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4328E0341CFC0AE100E199AA /* WatchDataManager.swift */; };
+		D41FA32651D14E6CB669B88C /* WatchCarbEntryRequestHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875D5DC7E39949878D12520A /* WatchCarbEntryRequestHandler.swift */; };
 		432CF87520D8AC950066B889 /* NSUserDefaults+WatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4328E0231CFBE2C500E199AA /* NSUserDefaults+WatchApp.swift */; };
 		432E73CB1D24B3D6009AD15D /* RemoteDataServicesManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 432E73CA1D24B3D6009AD15D /* RemoteDataServicesManager.swift */; };
 		EE0E5C012F0A000000000102 /* ExerciseDataSharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0E5C012F0A000000000101 /* ExerciseDataSharing.swift */; };
@@ -893,6 +902,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		F0F1B6B8F9A84BD0ADB82C3A /* CarbEntryTimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarbEntryTimeTests.swift; sourceTree = "<group>"; };
+		A5DE3054A65C4783AEC58F3A /* WatchCarbEntryDateBoundsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchCarbEntryDateBoundsTests.swift; sourceTree = "<group>"; };
+		C2C4579DBE2140BE95D5A5A9 /* WatchCarbEntryRequestHandlerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchCarbEntryRequestHandlerTests.swift; sourceTree = "<group>"; };
+		A80882AF54A14423AF5D74FB /* CarbEntryTimeError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarbEntryTimeError.swift; sourceTree = "<group>"; };
+		29C58DDD74194B83A3B7915B /* WatchCarbEntryDateBounds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchCarbEntryDateBounds.swift; sourceTree = "<group>"; };
 		F8760AF31E3C43F6AFBA1BE7 /* G7SensorKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = G7SensorKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		00A28F30399B460CABF4EDD2 /* SettingsProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsProvider.swift; sourceTree = "<group>"; };
 		0FC34B523FE5A50C920506D5 /* Loop/Resources/Sounds/alarm.caf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Loop/Resources/Sounds/alarm.caf; sourceTree = SOURCE_ROOT; };
@@ -992,6 +1006,7 @@
 		4328E02E1CFBF81800E199AA /* WKInterfaceImage.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WKInterfaceImage.swift; sourceTree = "<group>"; };
 		4328E0311CFC068900E199AA /* WatchContext+LoopKit.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "WatchContext+LoopKit.swift"; sourceTree = "<group>"; };
 		4328E0341CFC0AE100E199AA /* WatchDataManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; lineEnding = 0; path = WatchDataManager.swift; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.swift; };
+		875D5DC7E39949878D12520A /* WatchCarbEntryRequestHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; lineEnding = 0; path = WatchCarbEntryRequestHandler.swift; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.swift; };
 		432E73CA1D24B3D6009AD15D /* RemoteDataServicesManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = RemoteDataServicesManager.swift; sourceTree = "<group>"; };
 		EE0E5C012F0A000000000101 /* ExerciseDataSharing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseDataSharing.swift; sourceTree = "<group>"; };
 		4337615E1D52F487004A3647 /* GlucoseHUDView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GlucoseHUDView.swift; sourceTree = "<group>"; };
@@ -2318,6 +2333,7 @@
 				89ADE13A226BFA0F0067222B /* TestingScenariosManager.swift */,
 				1D82E69F25377C6B009131FB /* TrustedTimeChecker.swift */,
 				4328E0341CFC0AE100E199AA /* WatchDataManager.swift */,
+				875D5DC7E39949878D12520A /* WatchCarbEntryRequestHandler.swift */,
 				3ED319902EB65A2D00820BCF /* Live Activity */,
 				FADE0001000000000000DE01 /* DevelopmentBranchAlerter.swift */,
 				C1B80D622AF97D7200AB7705 /* LoopDataManager+CarbAbsorption.swift */,
@@ -2881,6 +2897,9 @@
 				BE36167100E59D7413C50F63 /* SetupComparisonTests.swift */,
 				FEEDF0000000000000000005 /* GlucoseStatisticsTests.swift */,
 				A9DFAFB224F0415E00950D1E /* CarbBackfillRequestUserInfoTests.swift */,
+				F0F1B6B8F9A84BD0ADB82C3A /* CarbEntryTimeTests.swift */,
+				A5DE3054A65C4783AEC58F3A /* WatchCarbEntryDateBoundsTests.swift */,
+				C2C4579DBE2140BE95D5A5A9 /* WatchCarbEntryRequestHandlerTests.swift */,
 				A963B279252CEBAE0062AA12 /* SetBolusUserInfoTests.swift */,
 				C19008FF252271BB00721625 /* SimpleBolusCalculatorTests.swift */,
 				C129D3BE2B8697F100FEA6A9 /* TempBasalRecommendationTests.swift */,
@@ -2966,6 +2985,8 @@
 				C16F51182B891DB600EFD7A1 /* StoredDataAlgorithmInput.swift */,
 				A9B996EF27235191002DC09C /* LoopWarning.swift */,
 				436A0DA41D236A2A00104B24 /* LoopError.swift */,
+				A80882AF54A14423AF5D74FB /* CarbEntryTimeError.swift */,
+				29C58DDD74194B83A3B7915B /* WatchCarbEntryDateBounds.swift */,
 				C1C660D0252E4DD5009B5C32 /* LoopConstants.swift */,
 				8378B7D1F532A5F47CEBB6AE /* CarbEntryChange.swift */,
 				C1DCEDF32E999D5A001A7BB0 /* LastManualBolus.swift */,
@@ -3861,6 +3882,7 @@
 				4F6663941E905FD2009E74FC /* ChartColorPalette+Loop.swift in Sources */,
 				A9F703732489BC8500C98AD8 /* CarbStore+SimulatedCoreData.swift in Sources */,
 				4328E0351CFC0AE100E199AA /* WatchDataManager.swift in Sources */,
+				D41FA32651D14E6CB669B88C /* WatchCarbEntryRequestHandler.swift in Sources */,
 				4345E3FC21F04911009E00E5 /* UIColor+HIG.swift in Sources */,
 				1D4A3E2E2478628500FD601B /* StoredAlert+CoreDataProperties.swift in Sources */,
 				84DF48B72F6A0AD700BEDB40 /* CaptionsView.swift in Sources */,
@@ -4097,6 +4119,8 @@
 				CF8C0C366A2EB7DBF96BA005 /* DosingDecisionStore.swift in Sources */,
 				EAF0BAC73C927B8C75B5CEE7 /* LoopWarning.swift in Sources */,
 				4AA88667600C539BA7556DC6 /* LoopError.swift in Sources */,
+				76663AF1083544B588BA0057 /* CarbEntryTimeError.swift in Sources */,
+				3E4C1BF6D2D74058938EC874 /* WatchCarbEntryDateBounds.swift in Sources */,
 				A11291908633A17B3F06CE29 /* LoopConstants.swift in Sources */,
 				8C6801E4F5D9D5A8F614FB1F /* CarbEntryChange.swift in Sources */,
 				1FFB250EDF89EBC360A7A5C1 /* GlucoseStoreProtocol.swift in Sources */,
@@ -4152,6 +4176,8 @@
 				77E1CC783E13DB6571487416 /* DosingDecisionStore.swift in Sources */,
 				1EF7ABFF44F28418B9081884 /* LoopWarning.swift in Sources */,
 				D5321AAC567B470277F4693C /* LoopError.swift in Sources */,
+				9E0648E94BB446708495F330 /* CarbEntryTimeError.swift in Sources */,
+				2DE189E32B35417DAD175D52 /* WatchCarbEntryDateBounds.swift in Sources */,
 				CA7D019306B2674E4BAF6DE3 /* LoopConstants.swift in Sources */,
 				59A9DDD71F0CB765C3529F9C /* CarbEntryChange.swift in Sources */,
 				08B8082DACB7E55849F34C32 /* GlucoseStoreProtocol.swift in Sources */,
@@ -4210,6 +4236,9 @@
 				2622474F63F391C3E102B5E5 /* SetupComparisonTests.swift in Sources */,
 				FEEDB0000000000000000005 /* GlucoseStatisticsTests.swift in Sources */,
 				A9DFAFB324F0415E00950D1E /* CarbBackfillRequestUserInfoTests.swift in Sources */,
+				A34560BF1D144BD4BA541495 /* CarbEntryTimeTests.swift in Sources */,
+				2D6C6BECA0934A02962AACF7 /* WatchCarbEntryDateBoundsTests.swift in Sources */,
+				6415B486B22C4623A5840866 /* WatchCarbEntryRequestHandlerTests.swift in Sources */,
 				A963B27A252CEBAE0062AA12 /* SetBolusUserInfoTests.swift in Sources */,
 				A9DFAFB524F048A000950D1E /* WatchHistoricalCarbsTests.swift in Sources */,
 				C16575732538AFF6004AE16E /* CGMStalenessMonitorTests.swift in Sources */,
