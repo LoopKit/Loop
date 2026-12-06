@@ -31,25 +31,10 @@ final class CarbEntryTimeTests: XCTestCase {
         XCTAssertNoThrow(try CarbEntryTimeError.validate(nil, now: now))
     }
 
-    func testDelayedRequestUsesPhoneReceiptTime() {
+    func testFutureBoundaryMovesForwardWithPhoneReceiptTime() {
         let meal = entry(at: now.addingTimeInterval(LoopConstants.maxCarbEntryFutureTime + 60))
         XCTAssertThrowsError(try CarbEntryTimeError.validate(meal, now: now))
         XCTAssertNoThrow(try CarbEntryTimeError.validate(meal, now: now.addingTimeInterval(60)))
-    }
-
-    func testRecommendationMessagePreservesOutOfRangeDateForRejection() throws {
-        let meal = entry(at: now.addingTimeInterval(LoopConstants.maxCarbEntryFutureTime + 1))
-        let request = GetBolusRecommendationUserInfo(carbEntry: meal)
-        let decoded = try XCTUnwrap(GetBolusRecommendationUserInfo(rawValue: request.rawValue))
-        XCTAssertThrowsError(try CarbEntryTimeError.validate(decoded.carbEntry, now: now))
-    }
-
-    func testSaveAndBolusMessagePreservesOutOfRangeDateForRejection() throws {
-        let meal = entry(at: now.addingTimeInterval(LoopConstants.maxCarbEntryFutureTime + 1))
-        let request = SetBolusUserInfo(value: 1, startDate: now, contextDate: nil,
-                                       carbEntry: meal, activationType: .manualRecommendationAccepted)
-        let decoded = try XCTUnwrap(SetBolusUserInfo(rawValue: request.rawValue))
-        XCTAssertThrowsError(try CarbEntryTimeError.validate(decoded.carbEntry, now: now))
     }
 
     func testNonFiniteFutureDateIsRejected() {

@@ -63,7 +63,7 @@ struct CarbAndBolusFlow: View {
             _flowState = State(initialValue: .carbEntry)
             
             if let entry = entry {
-                _carbEntryDate = State(initialValue: min(entry.startDate, viewModel.interactionStartDate.addingTimeInterval(LoopConstants.maxCarbEntryFutureTime)))
+                _carbEntryDate = State(initialValue: WatchCarbEntryDateBounds(initialDate: viewModel.interactionStartDate).clampingFutureDate(entry.startDate))
                 
                 let initialCarbAmount = entry.quantity.doubleValue(for: .gram)
                 _carbAmount = State(initialValue: Int(initialCarbAmount))                
