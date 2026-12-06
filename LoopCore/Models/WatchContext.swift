@@ -50,6 +50,10 @@ public final class WatchContext: RawRepresentable {
     public var insulinDeliveryState: InsulinDeliveryWatchState?
     public var lastManualBolus: LastManualBolus?
 
+    public var carbEntryLimits: CarbEntryLimits?
+    /// Older phone contexts omit limits. The cached context then uses the historical defaults.
+    public var effectiveCarbEntryLimits: CarbEntryLimits { carbEntryLimits ?? .defaults }
+
     public var potentialCarbEntry: NewCarbEntry?
 
     public var cob: Double?
@@ -131,6 +135,7 @@ public final class WatchContext: RawRepresentable {
         }
 
         self.creationDate = creationDate
+        carbEntryLimits = (rawValue["carbEntryLimits"] as? [String: Double]).flatMap(CarbEntryLimits.init(rawValue:))
         isClosedLoop = rawValue["cl"] as? Bool
         deviceIssue = rawValue["di"] as? Bool
         isOnboardingCompleted = rawValue["oc"] as? Bool
@@ -195,6 +200,7 @@ public final class WatchContext: RawRepresentable {
             "cd": creationDate
         ]
 
+        raw["carbEntryLimits"] = carbEntryLimits?.rawValue
         raw["ba"] = lastNetTempBasalDose
         raw["bad"] = lastNetTempBasalDate
         raw["bp"] = batteryPercentage
@@ -242,8 +248,12 @@ public final class WatchContext: RawRepresentable {
 
 extension WatchContext {
     public func shouldReplace(_ other: WatchContext) -> Bool {
+        if glucoseDate == other.glucoseDate {
+            // Settings can change between contexts built from the same glucose sample.
+            return creationDate >= other.creationDate
+        }
         if let date = self.glucoseDate, let otherDate = other.glucoseDate {
-            return date >= otherDate
+            return date > otherDate
         } else {
             return true
         }

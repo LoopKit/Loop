@@ -84,6 +84,7 @@ struct SettingsView: View {
                         dosingStrategySection
                     }
                     alertManagementSection
+                    carbsSection
                     statisticsSection
                     if viewModel.pumpManagerSettingsViewModel.isSetUp() {
                         therapySection
@@ -487,6 +488,24 @@ extension SettingsView {
         }
     }
 
+    private var carbsSection: some View {
+        Section {
+            NavigationLink(destination: CarbsSettingsView()) {
+                LargeButton(
+                    action: {},
+                    includeArrow: false,
+                    imageView: Image(systemName: "fork.knife")
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 30, height: 30),
+                    label: NSLocalizedString("Carbs", comment: "Carb settings navigation title"),
+                    descriptiveText: NSLocalizedString("Entry Limits and Meal Notifications", comment: "Carb settings description")
+                )
+                .accessibilityIdentifier("settingsViewCarbs")
+            }
+        }
+    }
+
     private var pluginMenuItems: [PluginMenuItem<some View>] {
         self.viewModel.availableSupports.flatMap { plugin in
             plugin.configurationMenuItems().enumerated().map { index, item in
@@ -869,6 +888,7 @@ public struct SettingsView_Previews: PreviewProvider {
         }
     }
 }
+
 
 enum DisplayPreference {
     static let nowLine = "DisplayNowLine"

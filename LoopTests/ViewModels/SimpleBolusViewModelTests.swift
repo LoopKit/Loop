@@ -245,6 +245,27 @@ class SimpleBolusViewModelTests: XCTestCase {
         viewModel.enteredCarbString = "400"
         XCTAssert(!viewModel.bolusRecommended)
     }
+
+    func testLoweredCarbMaximumRejectsSaveWithAnExistingBolus() async throws {
+        let previousLimits = UserDefaults.standard.carbEntryLimits
+        defer { UserDefaults.standard.carbEntryLimits = previousLimits }
+        UserDefaults.standard.carbEntryLimits = try XCTUnwrap(CarbEntryLimits(warningGrams: 99, maximumGrams: 300.5))
+
+        let viewModel = SimpleBolusViewModel(delegate: self, displayMealEntry: true, displayGlucosePreference: displayGlucosePreference)
+        currentRecommendation = 2.5
+        viewModel.enteredCarbString = "300.5"
+        XCTAssertEqual(viewModel.recommendedBolus, "2.5")
+        XCTAssertTrue(viewModel.bolusRecommended)
+        viewModel.authenticate = { _, complete in complete(.success) }
+        UserDefaults.standard.carbEntryLimits = try XCTUnwrap(CarbEntryLimits(warningGrams: 99, maximumGrams: 300.4))
+
+        let saved = await viewModel.saveAndDeliver()
+
+        XCTAssertFalse(saved)
+        XCTAssertEqual(viewModel.activeNotice, .carbohydrateEntryTooLarge)
+        XCTAssertNil(addedCarbEntry)
+        XCTAssertNil(enactedBolus)
+    }
     
     func testMaxBolusWarnings() {
         let viewModel = SimpleBolusViewModel(delegate: self, displayMealEntry: false, displayGlucosePreference: displayGlucosePreference)

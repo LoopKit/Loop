@@ -58,6 +58,8 @@ final class WatchDataManager: NSObject {
         NotificationCenter.default.addObserver(self, selector: #selector(updateWatch(_:)), name: .LoopDataUpdated, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(pumpManagerChanged), name: .PumpManagerChanged, object: deviceManager)
 
+        NotificationCenter.default.addObserver(self, selector: #selector(carbSettingsChanged), name: .carbSettingsDidChange, object: nil)
+
         watchSession?.delegate = self
         watchSession?.activate()
 
@@ -227,6 +229,8 @@ final class WatchDataManager: NSObject {
         sendWatchContextIfNeeded()
     }
 
+    @objc private func carbSettingsChanged() { sendWatchContextIfNeeded() }
+
     private func sendWatchContextIfNeeded() {
         guard let session = watchSession, session.isPaired, session.isWatchAppInstalled else {
             return
@@ -314,6 +318,7 @@ final class WatchDataManager: NSObject {
         context.isOnboardingCompleted = deviceManager.cgmManager?.isOnboarded == true && deviceManager.pumpManager?.isOnboarded == true
         context.deviceIssue = deviceManager.cgmManager == nil || deviceManager.cgmManager?.isInoperable == true || deviceManager.cgmManager?.inSignalLoss == true || deviceManager.pumpManager == nil || deviceManager.pumpManager?.isInoperable == true || deviceManager.pumpManager?.inSignalLoss == true || deviceManager.hasBluetoothIssue
 
+        context.carbEntryLimits = UserDefaults.standard.carbEntryLimits
         context.potentialCarbEntry = potentialCarbEntry
 
         let recommendedBolus = try? await loopDataManager.recommendManualBolus(
@@ -412,18 +417,7 @@ final class WatchDataManager: NSObject {
         return context
     }
 
-    private func addCarbEntryAndBolusFromWatchMessage(_ message: [String: Any]) async throws {
-        guard let bolus = SetBolusUserInfo(rawValue: message as SetBolusUserInfo.RawValue) else {
-            log.error("Could not enact bolus from from unknown message: %{public}@", String(describing: message))
-            throw WatchDataManagerError.decodingError
-        }
-
-        // Prevent any delayed messages from enacting.
-        guard bolus.startDate.timeIntervalSinceNow > -30 else {
-            log.error("Could not enact expired bolus from watch: %{public}@", String(describing: message))
-            throw WatchDataManagerError.expiredBolusRecommendation
-        }
-
+    private func addCarbEntryAndBolus(_ bolus: SetBolusUserInfo) async throws {
         var dosingDecision: BolusDosingDecision
         if let contextDate = bolus.contextDate, let contextDosingDecision = contextDosingDecisions[contextDate] {
             dosingDecision = contextDosingDecision
@@ -458,19 +452,19 @@ final class WatchDataManager: NSObject {
                 scheduleOverride: temporaryPresetsManager.scheduleOverride,
                 showsActivityPresets: temporaryPresetsManager.showsActivityPresets)
             return userInfo.rawValue
-        case GetBolusRecommendationUserInfo.name?:
-            if let request = GetBolusRecommendationUserInfo(rawValue: message) {
-                let context = await createWatchContext(recommendingBolusFor: request.carbEntry, reason: "fetchBolusRec")
-                return context.rawValue
-            } else {
-                log.error("Could not recommend bolus from from unknown message: %{public}@", String(describing: message))
-            }
-        case SetBolusUserInfo.name?:
-            // Add carbs if applicable; start the bolus and reply when it's successfully requested
-            try await addCarbEntryAndBolusFromWatchMessage(message)
-            let updatedContext = await createWatchContext(reason: "postBolus")
-            lastComplicationContext = updatedContext // Watch will use this to update context
-            return updatedContext.rawValue
+        case GetBolusRecommendationUserInfo.name?, SetBolusUserInfo.name?:
+            let handler = WatchCarbEntryRequestHandler(
+                recommend: { entry in
+                    await self.createWatchContext(recommendingBolusFor: entry, reason: "fetchBolusRec").rawValue
+                },
+                saveAndBolus: { bolus in
+                    try await self.addCarbEntryAndBolus(bolus)
+                    let updatedContext = await self.createWatchContext(reason: "postBolus")
+                    self.lastComplicationContext = updatedContext
+                    return updatedContext.rawValue
+                }
+            )
+            return try await handler.handle(message)
 
         case SetPresetUserInfo.name?:
             log.default("Set Preset from watch: %{public}@", String(describing: message))
@@ -562,6 +556,9 @@ extension WatchDataManager: WCSessionDelegate {
             self.log.default("Received message: %{public}@", message)
             do {
                 replyHandler(try await handleWatchMessage(message))
+            } catch let error as CarbEntryAmountError {
+                replyHandler(["error": error.rawValue, "carbEntryAmountError": error.rawValue,
+                              "carbEntryLimits": UserDefaults.standard.carbEntryLimits.rawValue])
             } catch {
                 replyHandler(["error":String(describing: error)])
             }
@@ -641,6 +638,7 @@ extension WatchDataManager: WCSessionDelegate {
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
         Task { @MainActor in
             sendSettingsIfNeeded()
+            sendWatchContextIfNeeded()
             sendSupportedBolusVolumesIfNeeded()
         }
     }

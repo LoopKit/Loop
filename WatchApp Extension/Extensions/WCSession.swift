@@ -41,11 +41,13 @@ extension WCSession {
         }
     }
 
-    func fetchBolusRecommendation(_ carbEntry: NewCarbEntry?) async throws -> WatchContext {
-        let request = GetBolusRecommendationUserInfo(carbEntry: carbEntry)
+    @MainActor
+    func fetchBolusRecommendation(_ carbEntry: NewCarbEntry?, confirmedCarbWarningGrams: Double? = nil) async throws -> WatchContext {
+        let request = GetBolusRecommendationUserInfo(carbEntry: carbEntry, confirmedCarbWarningGrams: confirmedCarbWarningGrams)
         let reply = try await sendMessage(request.rawValue)
         log.debug("Requesting bolus recommendation with carbEntry: %{public}@", String(describing: carbEntry))
 
+        try handleCarbAmountReply(reply)
         guard let context = WatchContext(rawValue: reply as WatchContext.RawValue) else {
             log.error("fetchBolusRecommendation: could not decode reply: %{public}@", reply)
             throw MessageError.decoding
@@ -55,13 +57,27 @@ extension WCSession {
         return context
     }
 
+    @MainActor
     func sendBolusMessage(_ userInfo: SetBolusUserInfo) async throws -> WatchContext {
         let reply = try await sendMessage(userInfo.rawValue)
+        try handleCarbAmountReply(reply)
         guard let context = WatchContext(rawValue: reply as WatchContext.RawValue) else {
             log.error("sendBolusMessage: could not decode reply: %{public}@", reply)
             throw MessageError.decoding
         }
         return context
+    }
+
+    @MainActor
+    private func handleCarbAmountReply(_ reply: [String: Any]) throws {
+        guard let raw = reply["carbEntryAmountError"] as? String, let error = CarbEntryAmountError(rawValue: raw) else { return }
+        if let rawLimits = reply["carbEntryLimits"] as? [String: Double], let limits = CarbEntryLimits(rawValue: rawLimits) {
+            let manager = LoopDataManager.shared
+            let context = manager.activeContext.flatMap { WatchContext(rawValue: $0.rawValue) } ?? WatchContext()
+            context.carbEntryLimits = limits
+            manager.updateContext(context)
+        }
+        throw error
     }
 
     func sendSetPreset(presetIdentifier: String?, alertIdentifier: String?) async throws {
