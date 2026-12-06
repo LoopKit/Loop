@@ -298,6 +298,11 @@ final class StatusTableViewController: LoopChartsTableViewController {
         }
     }
 
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        updateTopContentInset()
+    }
+
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         refreshContext.update(with: .size(size))
 
@@ -418,6 +423,16 @@ final class StatusTableViewController: LoopChartsTableViewController {
         return max(0, window.edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top - window.safeAreaInsets.top)
     }
 
+    private func updateTopContentInset() {
+        let top = shouldShowBannerWarning ? 0 : cornerClearanceTopInset
+        guard tableView.contentInset.top != top else { return }
+        let wasAtTop = tableView.contentOffset.y <= -tableView.adjustedContentInset.top
+        tableView.contentInset.top = top
+        if wasAtTop {
+            tableView.contentOffset.y = -tableView.adjustedContentInset.top
+        }
+    }
+
     private var shouldShowStatus: Bool {
         return !landscapeMode && statusRowMode.hasRow
     }
@@ -513,7 +528,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
         hudView?.loopCompletionHUD.mostRecentGlucoseDataDate = loopManager.mostRecentGlucoseDataDate
         hudView?.loopCompletionHUD.mostRecentPumpDataDate = loopManager.mostRecentPumpDataDate
 
-        guard !reloading && !deviceManager.authorizationRequired else {
+        guard !reloading else {
             return
         }
 
@@ -855,6 +870,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
         } else {
             tableView.reloadRows(at: [IndexPath(row: 0, section: Section.alertWarning.rawValue)], with: .none)
         }
+        updateTopContentInset()
     }
     
     private func updateStatusBar() {
