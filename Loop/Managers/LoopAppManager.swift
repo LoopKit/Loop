@@ -122,6 +122,8 @@ class LoopAppManager: NSObject {
         self.windowProvider = windowProvider
         self.launchOptions = launchOptions
 
+        UserDefaults.standard.recordLaunchedVersion(BuildDetails.default.versionDescription)
+
         if FeatureFlags.siriEnabled && INPreferences.siriAuthorizationStatus() == .notDetermined {
             INPreferences.requestSiriAuthorization { _ in }
         }
@@ -1136,6 +1138,8 @@ extension LoopAppManager: DiagnosticReportGenerator {
             "* Customizations: \(BuildDetails.default.customizations.isEmpty ? "None" : BuildDetails.default.customizations.joined(separator: ", "))",
             "* Submodule name: branch, SHA",
             "\(submodulesInfo)",
+            "* Version history (first launch, newest first):",
+            UserDefaults.standard.versionHistory.map { "*   \($0)" }.joined(separator: "\n"),
             "",
             "## FeatureFlags",
             "\(FeatureFlags)",
