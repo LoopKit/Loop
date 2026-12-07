@@ -21,7 +21,7 @@ enum LoanReconciler {
         let schedule: BasalRateSchedule?
 
         let loanStart: Date
-        /// The hand-back stamp; a final drain cuts running rate records here.
+        /// The hand-back stamp; a final drain cuts a temp basal still running here.
         let loanEnd: Date
 
         /// False for an interim drain: records still running at the stamp are held back.
@@ -47,7 +47,7 @@ enum LoanReconciler {
         /// The caller drops any record whose end precedes its start.
         var doses: [DoseEntry] = []
 
-        /// On an interim drain, the records not finished yet: a rate record still running and any
+        /// On an interim drain, the records not finished yet: a temp basal still running and any
         /// bolus still being given. Acked but not committed, and absent from `doses`: each is written
         /// once, finished, by a later drain. A final drain leaves none.
         var openEventIDs: Set<UUID> = []
@@ -97,7 +97,8 @@ enum LoanReconciler {
         func isRunning(_ event: LoanEvent) -> Bool {
             switch event.record.kind {
             case .bolus: return (event.record.endDate ?? event.record.startDate) > input.loanEnd
-            case .tempBasal, .suspend: return rateEnd[event.id].map { $0 > input.loanEnd } ?? false
+            case .tempBasal: return rateEnd[event.id].map { $0 > input.loanEnd } ?? false
+            // A suspend is an instant: never still running.
             default: return false
             }
         }
@@ -124,7 +125,7 @@ enum LoanReconciler {
                         insulinType: event.record.insulinType,
                         automatic: event.record.automatic))
                 }
-            case .tempBasal, .suspend:
+            case .tempBasal:
                 if let rate = event.record.unitsPerHour, let end = rateEnd[event.id] {
                     outcome.doses.append(DoseEntry(
                         type: .tempBasal,
@@ -136,6 +137,16 @@ enum LoanReconciler {
                         syncIdentifier: syncIdentifier(for: event),
                         insulinType: event.record.insulinType))
                 }
+            // The pod stopped delivering: saved as the suspend the pod driver books on this phone,
+            // at the time the pod stopped. Stock then counts nothing from there until a resume or the
+            // next temp basal, which may come long after the loan: a new pod's, when this one is gone.
+            case .suspend:
+                outcome.doses.append(DoseEntry(
+                    type: .suspend,
+                    startDate: event.record.startDate,
+                    value: 0, unit: .units,
+                    syncIdentifier: syncIdentifier(for: event),
+                    insulinType: event.record.insulinType))
             case .carb:
                 if let grams = event.record.amount {
                     outcome.carbs.append(NewCarbEntry(
