@@ -112,7 +112,7 @@ final class LoanProtocolTests: XCTestCase {
     /// The grant carries the pump's exported configuration whole; the watch reads only its header.
     func testGrantCarriesThePumpsSharedConfiguration() throws {
         let asOf = Date(timeIntervalSince1970: 1_784_338_000)
-        let configuration = SharedPluginConfiguration(managerIdentifier: "Pump", asOf: asOf, deliveredUnits: 41.25,
+        let configuration = SharedPluginConfiguration(managerIdentifier: "Pump", asOf: asOf,
                                                       state: ["opaque": ["nested": Data([9])]])
         let data = try PropertyListSerialization.data(fromPropertyList: configuration.rawValue, format: .binary, options: 0)
         let grant = LoanGrant(epoch: 4, expiresAt: asOf.addingTimeInterval(300), pumpConfiguration: data, therapySettingsRaw: Data([2]), settingsTimeZoneID: "UTC", doseHistory: [])
@@ -121,7 +121,6 @@ final class LoanProtocolTests: XCTestCase {
         let decoded = try XCTUnwrap(received.sharedPumpConfiguration)
         XCTAssertEqual(decoded.managerIdentifier, "Pump")
         XCTAssertEqual(decoded.asOf, asOf)
-        XCTAssertEqual(decoded.deliveredUnits, 41.25)
         XCTAssertEqual((decoded.state["opaque"] as? [String: Any])?["nested"] as? Data, Data([9]))
     }
 

@@ -472,9 +472,11 @@ extension PodLoanWatchController {
         pumpStateStore.wrappedValue = manager.watchRawValue
         savePumpLocalState(of: manager)
 
-        // The export's header opens the ledger's window at the copy's reading (on a phoneless start it
-        // can be half an hour old); the takeover read, like every pump report, closes it.
-        updateState { $0.ledgerLast = configuration.deliveredUnits.map { (units: $0, at: configuration.asOf) } }
+        // The copy's own reading, as the pump manager built from it reports it, opens the ledger's
+        // window (on a phoneless start it can be half an hour old); the takeover read, like every
+        // pump report, closes it.
+        let copyReading = (manager as? PumpDeliveryOdometer)?.deliveredUnits
+        updateState { $0.ledgerLast = copyReading }
         Task { [weak self] in
             guard let self else { return }
             let seeded = await self.ingestGrantHistory(grant)

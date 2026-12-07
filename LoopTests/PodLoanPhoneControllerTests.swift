@@ -62,7 +62,9 @@ extension MockPumpManager {
 /// Test-only hand-off conformance so the full grant path runs against the test pump.
 final class LendableMockPumpManager: MockPumpManager, ExclusiveDeviceControl, PumpDeliveryOdometer {
     func exportConfiguration() -> SharedPluginConfiguration {
-        SharedPluginConfiguration(managerIdentifier: pluginIdentifier, asOf: Date(), deliveredUnits: Self.testOdometer, state: rawState)
+        var state = rawState
+        state["deliveredUnits"] = Self.testOdometer
+        return SharedPluginConfiguration(managerIdentifier: pluginIdentifier, asOf: Date(), state: state)
     }
     convenience init?(adopting configuration: SharedPluginConfiguration, localState: [String: Any]?) {
         self.init()
@@ -92,7 +94,7 @@ final class LendableMockPumpManager: MockPumpManager, ExclusiveDeviceControl, Pu
     /// A report without a delivered total has no pod: this pump then has none either.
     func syncDeviceState(from configuration: SharedPluginConfiguration) async {
         Self.testSyncCount += 1
-        Self.testOdometer = configuration.deliveredUnits
+        Self.testOdometer = configuration.state["deliveredUnits"] as? Double
     }
 }
 
@@ -3875,7 +3877,7 @@ extension PodLoanPhoneControllerTests {
     /// The watch's report of its pump: with the pod (a delivered total), or after it was deactivated there.
     private func watchPumpState(hasPod: Bool) -> Data? {
         let report = SharedPluginConfiguration(managerIdentifier: "MockPumpManager", asOf: Date(),
-                                               deliveredUnits: hasPod ? 10 : nil, state: [:])
+                                               state: hasPod ? ["deliveredUnits": 10.0] : [:])
         return try? PropertyListSerialization.data(fromPropertyList: report.rawValue, format: .binary, options: 0)
     }
 
