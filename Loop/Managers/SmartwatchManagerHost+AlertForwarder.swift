@@ -51,69 +51,6 @@ extension SmartwatchManagerHost: AlertForwarder {
                 self.retractWatchAlertsNoLongerShown(current)
             }
         }
-        // Queued after the plugin's own "issued" line, which also hops to the main
-        // actor. Uses the unit the watch reads (HealthKit's stored one).
-        let firedAt = Date()
-        Task { @MainActor in
-            let unit = await self.preferredGlucoseUnit()
-            if let note = self.nextAlertNote(for: alert, unit: unit, now: firedAt) {
-                self.logAlert(smartwatchManager, note)
-            }
-        }
-    }
-
-    /// When Loop will alert again for a glucose alert it just fired, and what
-    /// clears it, so the device log explains the next phone alert and watch buzz.
-    /// Reads GlucoseAlertManager's active settings; the alert fired just now, so a
-    /// repeat is due one repeat interval from now, on the first reading from then.
-    private func nextAlertNote(for alert: Alert, unit: LoopUnit, now: Date) -> String? {
-        let config = deviceManager.glucoseAlertManager.activeConfiguration(at: now)
-        let title = (alert.foregroundContent ?? alert.backgroundContent).title
-        let rule: (above: Bool, threshold: Double, repeatInterval: TimeInterval?)
-        switch alert.identifier.alertIdentifier {
-        case GlucoseAlertManager.highAlertIdentifier:
-            rule = (true, config.highThresholdMgDL, config.highSnoozeEnabled ? config.highRepeatInterval : nil)
-        case GlucoseAlertManager.lowAlertIdentifier:
-            rule = (false, config.lowThresholdMgDL, config.lowSnoozeEnabled ? config.lowRepeatInterval : nil)
-        case GlucoseAlertManager.urgentLowAlertIdentifier:
-            rule = (false, config.urgentLowThresholdMgDL, config.urgentLowRepeatInterval)
-        case GlucoseAlertManager.predictedLowAlertIdentifier:
-            return "Next alert: \(title) doesn't repeat; it fires once per predicted low."
-        default:
-            return nil
-        }
-        let margin = config.recoveryMarginMgDL
-        let level = glucoseText(rule.threshold, unit: unit)
-        let clearLevel = glucoseText(rule.above ? rule.threshold - margin : rule.threshold + margin, unit: unit)
-        let side = rule.above ? "above" : "below"
-        let recovers = rule.above ? "falls below" : "rises above"
-        guard let repeatInterval = rule.repeatInterval else {
-            return "Next alert: \(title) doesn't repeat (repeat is off). It fires again only after glucose \(recovers) \(clearLevel) and then goes \(side) \(level) again."
-        }
-        let next = now.addingTimeInterval(repeatInterval)
-        return "Next alert: if glucose is still \(side) \(level), Loop repeats \(title) and forwards it to the watch at the first reading from \(timeText(next)) (every \(intervalText(repeatInterval))). It clears once glucose \(recovers) \(clearLevel)."
-    }
-
-    private func glucoseText(_ milligramsPerDeciliter: Double, unit: LoopUnit) -> String {
-        let quantity = LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: milligramsPerDeciliter)
-        return QuantityFormatter(for: unit).string(from: quantity) ?? "\(Int(milligramsPerDeciliter)) mg/dL"
-    }
-
-    private func timeText(_ date: Date) -> String {
-        let calendar = Calendar.current
-        if calendar.isDateInToday(date) {
-            return DateFormatter.localizedString(from: date, dateStyle: .none, timeStyle: .short)
-        }
-        if calendar.isDateInTomorrow(date) {
-            return DateFormatter.localizedString(from: date, dateStyle: .none, timeStyle: .short) + " tomorrow"
-        }
-        return DateFormatter.localizedString(from: date, dateStyle: .short, timeStyle: .short)
-    }
-
-    private func intervalText(_ interval: TimeInterval) -> String {
-        let minutes = Int((interval / 60).rounded())
-        guard minutes >= 60 else { return "\(minutes) min" }
-        return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min"
     }
 
     /// Retractions of glucose alerts, the only ones forwarded, so an alert the
