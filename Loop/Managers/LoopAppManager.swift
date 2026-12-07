@@ -441,20 +441,25 @@ class LoopAppManager: NSObject {
             glucoseStore: glucoseStore,
             healthStore: healthStore,
             alertMuter: alertManager.alertMuter,
-            // The same path as remote boluses: maximum bolus check, notifications, upload.
-            // A pump error is thrown, so the watch isn't told a failed bolus was delivered.
-            deliverBolus: { [weak servicesManager] units, request in
-                guard let servicesManager else {
+            // The person on their own watch, as for the Apple Watch: recorded as the
+            // user's bolus from a watch, with the watch request in its metadata, and no
+            // remote command notification. The host has checked the maximum bolus. A
+            // pump error is thrown, so the watch isn't told a failed bolus was delivered.
+            deliverBolus: { [weak self] units, request in
+                guard let self else {
                     throw SmartwatchActionError.notAllowed
                 }
-                try await servicesManager.deliverRemoteBolus(amountInUnits: units, decisionId: nil, request: request, throwingPumpErrors: true)
+                try await self.deviceDataManager.enactBolus(units: units, metadata: DoseMetadata(origin: .user, device: .watch, remoteRequest: request), activationType: .manualNoRecommendation, throwingPumpErrors: true)
+                self.analyticsServicesManager.didBolus(source: "Watch")
             },
-            // The same path as remote carbs: validation, notification, upload.
-            deliverCarbs: { [weak servicesManager] grams, date, absorptionTime in
-                guard let servicesManager else {
+            // Loop's carb validation (amount, maximum, absorption time, date), as for the
+            // Apple Watch: no remote command notification.
+            deliverCarbs: { [weak self] grams, date, absorptionTime in
+                guard let self else {
                     throw SmartwatchActionError.notAllowed
                 }
-                try await servicesManager.deliverRemoteCarbs(amountInGrams: grams, absorptionTime: absorptionTime, foodType: nil, startDate: date)
+                try await self.loopDataManager.deliverCarbs(amountInGrams: grams, absorptionTime: absorptionTime, foodType: nil, startDate: date)
+                self.analyticsServicesManager.didAddCarbs(source: "Watch")
             },
             // The same path as remote overrides: the preset's own duration, upload.
             startOverride: { [weak servicesManager] name in
@@ -1149,8 +1154,8 @@ extension LoopAppManager: ResetLoopManagerDelegate {
 // MARK: - ServicesManagerDosingDelegate
 
 extension LoopAppManager: ServicesManagerDosingDelegate {
-    func deliverBolus(amountInUnits: Double, decisionId: UUID?, request: DoseMetadata.RemoteRequest?, throwingPumpErrors: Bool) async throws {
-        try await deviceDataManager.enactBolus(units: amountInUnits, metadata: DoseMetadata(origin: .remote, decisionId: decisionId, remoteRequest: request), activationType: .manualNoRecommendation, throwingPumpErrors: throwingPumpErrors)
+    func deliverBolus(amountInUnits: Double, decisionId: UUID?, request: DoseMetadata.RemoteRequest?) async throws {
+        try await deviceDataManager.enactBolus(units: amountInUnits, metadata: DoseMetadata(origin: .remote, decisionId: decisionId, remoteRequest: request), activationType: .manualNoRecommendation)
     }
 }
 

@@ -59,12 +59,12 @@ extension SmartwatchManagerHost {
 
     // MARK: - Watch bolus
 
-    /// Delivers a bolus the plugin passed on, through the same path as remote
-    /// boluses. Only for the current watch manager, at most Loop's maximum bolus,
-    /// rounded to a volume the pump supports, and one at a time. Returns once the
-    /// pump accepted the bolus (it may still be cancelled while it runs): a pump
-    /// error, uncertain delivery included, is thrown as `.deliveryFailed`. The
-    /// watch request is kept in the dose's metadata, as for a remote command.
+    /// Delivers a bolus the plugin passed on, recorded as the user's bolus from a
+    /// watch, as for the Apple Watch. Only for the current watch manager, at most
+    /// Loop's maximum bolus, rounded to a volume the pump supports, and one at a
+    /// time. Returns once the pump accepted the bolus (it may still be cancelled
+    /// while it runs): a pump error, uncertain delivery included, is thrown as
+    /// `.deliveryFailed`. The watch request is kept in the dose's metadata.
     func smartwatchManager(_ manager: SmartwatchManager, deliverBolus units: Double, request: DoseMetadata.RemoteRequest?) async throws -> Double {
         let request = Self.watchRequest(request, from: manager.pluginIdentifier)
         logWatchRequest(manager, type: .receive, String(format: "Bolus request: %.3f U", units) + Self.describe(request))
@@ -178,9 +178,9 @@ extension SmartwatchManagerHost {
         return end
     }
 
-    /// Adds a carb entry the watch asked for, dated as given, through the same
-    /// path as remote carbs (validation, notification, upload). Loop's carb
-    /// entries have no place for the watch request, so it is logged here.
+    /// Adds a carb entry the watch asked for, dated as given, with Loop's carb
+    /// validation, as for the Apple Watch. Loop's carb entries have no place for
+    /// the watch request, so it is logged here.
     func smartwatchManager(_ manager: SmartwatchManager, addCarbEntry grams: Double, absorptionTime: TimeInterval?, date: Date, request: DoseMetadata.RemoteRequest?) async throws -> Double {
         let absorptionTime = absorptionTime ?? LoopCoreConstants.defaultCarbAbsorptionTimes.medium
         let request = Self.watchRequest(request, from: manager.pluginIdentifier)
