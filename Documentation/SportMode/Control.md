@@ -521,25 +521,25 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 
 - **Control state:** pod held by watch (grant, or started alone and adopted) · loan: n · took over on silence at: none · looper's latest tap: Deactivate Pod on the watch, now
 - **Where:** phone near, alive · watch on wrist, alive
-- **What changed:** the pod faulted and alarms; the looper deactivated it from the watch's glance or the alarm's notification
-- **Phone sees:** believes the watch holds loan n · sensor: fresh · pod: released · heard from the watch: the hand-back offer, saying the pod is deactivated
+- **What changed:** the pod faulted and alarms; the looper tapped Deactivate Pod on the pod's fault alert on the watch
+- **Phone sees:** believes the watch holds loan n · sensor: fresh · pod: released · heard from the watch: the hand-back offer, with the watch's report of its pump: no pod
 - **Watch sees:** believes it holds loan n · sensor: fresh · pod: deactivated and forgotten · heard from the phone: an acknowledgement
-- **Result:** query: the offer is the query (watch → phone) → answer: acknowledged → action: hand back (transfer H); the phone forgets the pod instead of reconnecting to it, checks the insulin on the watch's last reading of the pod, and opens no settle window
+- **Result:** query: the offer is the query (watch → phone) → answer: acknowledged → action: hand back (transfer H); the phone's pump manager takes on the watch's report of its pump, as at every hand-back, finds no pod and forgets its own. The phone does not reach for the pod, checks the insulin on the watch's last reading of it, and opens no settle window
 - **Afterwards:** pod held by phone, with no pod: nobody loops until a new pod is paired · time without looping: until then, as in Loop without Sport Mode · looper sees: watch: "Pod deactivated. Ending Sport Mode…", then the phone's page; phone: "Pod Deactivated on the Watch. Pair a new pod to resume insulin delivery."
-- **Status:** built · **Code:** watch `+Handback`, phone `+Records`, `+Mirror`
-- **Why:** A faulted pod delivers nothing and alarms until it is deactivated, and only the device holding it can do that. Without the phone that device is the watch, so the watch offers the pod driver's own Deactivate Pod while the pod is faulted: on the glance in place of its frozen numbers, and on the alarm's notification, which fires once. A tap confirms it, not a crown turn, because ending a pod that cannot deliver cannot dose. With nothing left to loop, Sport Mode ends by itself. The watch books the pod's last delivery as the pod driver does at a deactivation; the phone books nothing and forgets the pod as after its own deactivation. Pairing stays on the phone.
+- **Status:** built · **Code:** watch `+Delegates`, `+Handback`, phone `+Records`, `+Mirror`
+- **Why:** A faulted pod delivers nothing and alarms until it is deactivated, and only the device holding it can do that. Without the phone that device is the watch. The watch adds no button of its own: it shows the pod driver's fault alert with the alert's own Deactivate Pod action, as a notification that repeats every 15 minutes until the pod is deactivated, and passes the looper's choice back to the pod driver. One tap, not a crown turn, because ending a pod that cannot deliver cannot dose. The watch learns of it as the phone would: its pump manager has no pod any more. With nothing left to loop, Sport Mode ends by itself. The watch books the pod's last delivery as the pod driver does at a deactivation; the phone books nothing. Pairing stays on the phone.
 
 ### 27. Pod faults, deactivated on the watch, phone away
 
 - **Control state:** pod held by watch (grant, or started alone) · loan: n · took over on silence at: none · looper's latest tap: Deactivate Pod on the watch
 - **Where:** phone away, or dead · watch on wrist, alive
 - **What changed:** as row 26, with the phone away
-- **Phone sees:** believes the watch holds loan n (or that it holds the pod, for a loan started alone), or dead · sensor: none, or dead · pod: out of reach · heard from the watch: nothing, then the watch's report (queued) that the pod is deactivated
+- **Phone sees:** believes the watch holds loan n (or that it holds the pod, for a loan started alone), or dead · sensor: none, or dead · pod: out of reach · heard from the watch: nothing, then, back in reach, the hand-back offer with the watch's report of its pump: no pod
 - **Watch sees:** believes it holds loan n · sensor: fresh · pod: deactivated and forgotten · heard from the phone: nothing
-- **Result:** query: the offer (queued) → answer: silence after 10 s → action: tell the looper; the watch's report goes to the phone queued. When the phone hears it, it takes the loan back as at a tap (row 9) without reaching for the pod, sends the stop, and forgets the pod. A pod paired on the phone since is not forgotten: only a pod the phone lent is.
+- **Result:** query: the offer → answer: silence after 10 s → action: tell the looper; the loan stays open with its records, and the watch offers the End again when the phone is back in reach: then as row 26. A report that reaches the phone before that ends nothing by itself: it is kept, and a take-back tapped on the phone then finds no pod to reach for. Only the pod the phone lent is forgotten, and only from this loan's report: a report arriving after the phone has its pod back is ignored.
 - **Afterwards:** pod held by phone, with no pod · time without looping: until a new pod is paired · looper sees: watch: "Pod deactivated. Your iPhone ends Sport Mode when it's back. Pair a new pod there."; phone, when it hears: "Pod Deactivated on the Watch"
-- **Status:** built · **Code:** watch `+Handback`, phone `+Hold`, `+Mirror`, `+Reclaim`
-- **Why:** Unlike row 8 there is no loop to keep, so silence ends nothing worth refusing: the looper is told what happens next. The phone's take-back needs no query because the Deactivate was the looper's latest decision. The watch's report is the only way the phone learns the pod is gone; without it the phone would reach for a dead pod and refuse.
+- **Status:** built · **Code:** watch `+Delegates`, `+Handback`, `+Seize`, phone `+Records`, `+Mirror`, `+Reclaim`
+- **Why:** Unlike row 8 there is no loop to keep, so silence ends nothing worth refusing: the looper is told what happens next. The watch's report of its pump is the only way the phone learns the pod is gone; without it the phone would reach for a dead pod and refuse.
 
 ### 28. The pod shows another controller, phone holding it
 
