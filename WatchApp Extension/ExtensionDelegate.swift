@@ -102,8 +102,7 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
     func applicationDidFinishLaunching() {
         podLoanDidFinishLaunching()
         UNUserNotificationCenter.current().delegate = self
-        UNUserNotificationCenter.current().setNotificationCategories([WatchAlertPresenter.notificationCategory(),
-                                                                      WatchAlertPresenter.failedDeviceNotificationCategory()])
+        WatchAlertPresenter.registerCategories()
         if #available(watchOSApplicationExtension 5.0, *) {
             INRelevantShortcutStore.default.registerShortcuts()
         }

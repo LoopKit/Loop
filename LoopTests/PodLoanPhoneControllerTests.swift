@@ -54,7 +54,7 @@ extension MockPumpManager {
     /// The pod has faulted: its total is final and it answers no read.
     static var testPodFaulted = false
     /// How many times the phone forgot a pod deactivated on the watch.
-    static var testForgotDeactivatedCount = 0
+    static var testSyncCount = 0
     /// The driver found another controller using the pod and stopped; a take lifts it.
     static var testOtherControllerAt: Date?
 }
@@ -89,8 +89,11 @@ final class LendableMockPumpManager: MockPumpManager, ExclusiveDeviceControl, Pu
         guard Self.testPodFaulted else { return super.ensureCurrentPumpData(completion: completion) }
         completion?(Self.testOdometerAt)
     }
-    func deactivateFailedDevice() async throws {}
-    func forgetDeviceDeactivatedElsewhere() async { Self.testForgotDeactivatedCount += 1 }
+    /// A report without a delivered total has no pod: this pump then has none either.
+    func syncDeviceState(from configuration: SharedDeviceConfiguration) async {
+        Self.testSyncCount += 1
+        Self.testOdometer = configuration.deliveredUnits
+    }
 }
 
 @MainActor
@@ -191,7 +194,7 @@ final class PodLoanPhoneControllerTests: XCTestCase {
         MockPumpManager.testHoldsNextRead = false
         MockPumpManager.testHeldRead = nil
         MockPumpManager.testPodBolusEndsAt = nil
-        MockPumpManager.testForgotDeactivatedCount = 0
+        MockPumpManager.testSyncCount = 0
         PodLoanPhoneController.takeBackLinkLimit = 5
         backgroundTaskBegins = 0
         backgroundTaskEnds = 0
@@ -3978,17 +3981,25 @@ extension PodLoanPhoneControllerTests {
     }
 
     private func report(epoch: Int, holdsPod: Bool = true, podReachable: Bool? = nil, loanStartedAt: Date? = nil,
-                        podDeactivated: Bool = false) throws -> [String: Any] {
+                        pumpState: Data? = nil) throws -> [String: Any] {
         try LoanMessage.statusReport(StatusReport(epoch: epoch, lastDirectGlucoseAge: 60, lastEventSeq: 1,
                                                   podFault: nil, holdsPod: holdsPod, knowsGrant: true,
                                                   podReachable: podReachable, loanStartedAt: loanStartedAt,
-                                                  podDeactivated: podDeactivated)).transportDictionary()
+                                                  pumpState: pumpState)).transportDictionary()
     }
 
-    // MARK: - A faulted pod deactivated on the watch (rows 26 and 27)
+    /// The watch's report of its pump: with the pod (a delivered total), or after it was deactivated there.
+    private func watchPumpState(hasPod: Bool) -> Data? {
+        let report = SharedDeviceConfiguration(managerIdentifier: "MockPumpManager", asOf: Date(),
+                                               deliveredUnits: hasPod ? 10 : nil, state: [:])
+        return try? PropertyListSerialization.data(fromPropertyList: report.rawValue, format: .binary, options: 0)
+    }
 
-    /// Row 26: the watch deactivated the pod and handed back. The phone forgets the pod instead of
-    /// reconnecting, opens no settle window, and checks the insulin on the watch's last reading.
+    // MARK: - The watch's report of its pump, taken on at the return to the pod (rows 26 and 27)
+
+    /// Row 26: the watch deactivated the pod and handed back. The phone's pump takes on the watch's
+    /// report, has no pod after it, and the phone does not reconnect, opens no settle window, and checks
+    /// the insulin on the watch's last reading.
     func testAPodDeactivatedOnTheWatchIsForgottenAtTheHandBack() throws {
         let controller = makeController()
         let grant = establishLoan(controller)
@@ -3997,67 +4008,99 @@ extension PodLoanPhoneControllerTests {
         let ackSent = expectSend()
         let offer = HandbackOffer(epoch: grant.epoch, handedBackAt: Date(), finalStatus: nil,
                                   odometer: LoanOdometerSnapshot(deliveredAtStart: 10, deliveredLatest: 10),
-                                  events: [], tombstones: [], recovered: false, released: true, podDeactivated: true)
+                                  events: [], tombstones: [], recovered: false, released: true,
+                                  pumpState: watchPumpState(hasPod: false))
         controller.handleIncoming(userInfo: try LoanMessage.handbackOffer(offer).transportDictionary())
         wait(for: [ackSent], timeout: 5)
         waitForState(controller, .owner)
-        waitUntil(timeout: 5, "forgotten") { MockPumpManager.testForgotDeactivatedCount == 1 }
+        waitUntil(timeout: 5, "told") { self.urgentNotices.contains("Pod Deactivated on the Watch") }
 
+        XCTAssertEqual(MockPumpManager.testSyncCount, 1)
         XCTAssertTrue(MockPumpManager.testConnectionReleased, "the phone does not reach for a pod that is gone")
         XCTAssertNil(controller.reclaimProgress, "no settle window: there is no pod to reach")
         XCTAssertNotNil(diagMatching("hand-back check on the watch's last reading"))
-        XCTAssertTrue(urgentNotices.contains("Pod Deactivated on the Watch"))
-        XCTAssertNil(controller.persisted.podDeactivatedOnWatch, "forgotten once")
+        XCTAssertNil(controller.persisted.watchPumpState, "used once")
     }
 
-    /// Row 27: the phone was away when the watch deactivated the pod. Its report ends the loan as a
-    /// tap would, without waiting to reach the pod.
-    func testAPodDeactivatedOnTheWatchWhileThePhoneWasAwayIsTakenBackWithoutReachingForIt() throws {
+    /// A hand-back of a working pod: the phone's pump takes on the watch's report, then the phone takes
+    /// the pod and reads it as before.
+    func testTheWatchsReportIsTakenOnBeforeThePodIsTakenBack() throws {
+        let controller = makeController()
+        let grant = establishLoan(controller)
+
+        let ackSent = expectSend()
+        let offer = HandbackOffer(epoch: grant.epoch, handedBackAt: Date(), finalStatus: nil,
+                                  odometer: LoanOdometerSnapshot(deliveredAtStart: 10, deliveredLatest: 10),
+                                  events: [], tombstones: [], recovered: false, released: true,
+                                  pumpState: watchPumpState(hasPod: true))
+        controller.handleIncoming(userInfo: try LoanMessage.handbackOffer(offer).transportDictionary())
+        wait(for: [ackSent], timeout: 5)
+        waitForState(controller, .owner)
+        waitUntil(timeout: 5, "taken") { !MockPumpManager.testConnectionReleased }
+
+        XCTAssertEqual(MockPumpManager.testSyncCount, 1)
+        XCTAssertFalse(urgentNotices.contains("Pod Deactivated on the Watch"))
+        XCTAssertNil(controller.persisted.watchPumpState, "used once")
+    }
+
+    /// Row 27: the phone was away when the watch deactivated the pod. The report that reaches it later
+    /// ends nothing by itself: it is kept, and a take-back then finds no pod to reach for.
+    func testAReportWithNoPodIsKeptAndATakeBackDoesNotReachForThePod() throws {
         PodLoanPhoneController.takeBackLinkLimit = 60
         let controller = makeController()
         let grant = establishLoan(controller)
         connectionReady = false
 
-        controller.handleIncoming(userInfo: try report(epoch: grant.epoch, podDeactivated: true))
-        waitForState(controller, .owner)
-        waitUntil(timeout: 5, "forgotten") { MockPumpManager.testForgotDeactivatedCount == 1 }
+        controller.handleIncoming(userInfo: try report(epoch: grant.epoch, pumpState: watchPumpState(hasPod: false)))
+        drainMainQueue()
+        XCTAssertEqual(controller.state, .loaned, "a report moves nothing")
+        XCTAssertEqual(revokeCount(), 0)
+        XCTAssertNotNil(controller.persisted.watchPumpState)
 
+        controller.reclaimNow()
+        waitForState(controller, .owner)
+
+        XCTAssertEqual(MockPumpManager.testSyncCount, 1)
         XCTAssertEqual(revokeCount(), 1, "the watch is told to stop")
         XCTAssertFalse(notices.contains("Couldn't Reach the Pod"))
         XCTAssertTrue(urgentNotices.contains("Pod Deactivated on the Watch"))
     }
 
-    /// The watch's final offer, queued while the phone was away, can land after the phone took the loan back
-    /// on the watch's report. It must not mark the pod for forgetting again: the next pod paired here would
-    /// be forgotten at its own loan's End (rig, 2026-11-02).
-    func testAQueuedOfferAfterTheTakeBackDoesNotMarkTheNextPod() throws {
+    /// The watch's final offer, queued while the phone was away, can land after the phone took the loan
+    /// back. Its report must not be kept: the next pod paired here would be forgotten at its own loan's
+    /// End (rig, 2026-11-02).
+    func testAQueuedOfferAfterTheTakeBackLeavesNoReportForTheNextPod() throws {
+        PodLoanPhoneController.takeBackLinkLimit = 60
         let controller = makeController()
         let grant = establishLoan(controller)
         connectionReady = false
-        controller.handleIncoming(userInfo: try report(epoch: grant.epoch, podDeactivated: true))
+        controller.handleIncoming(userInfo: try report(epoch: grant.epoch, pumpState: watchPumpState(hasPod: false)))
+        controller.reclaimNow()
         waitForState(controller, .owner)
-        waitUntil(timeout: 5, "forgotten") { MockPumpManager.testForgotDeactivatedCount == 1 }
 
         let late = HandbackOffer(epoch: grant.epoch, handedBackAt: Date(), finalStatus: nil, odometer: nil,
-                                 events: [], tombstones: [], recovered: false, released: true, podDeactivated: true)
+                                 events: [], tombstones: [], recovered: false, released: true,
+                                 pumpState: watchPumpState(hasPod: false))
         controller.handleIncoming(userInfo: try LoanMessage.handbackOffer(late).transportDictionary())
         drainMainQueue()
 
-        XCTAssertNil(controller.persisted.podDeactivatedOnWatch, "no mark is left for the next pod")
+        XCTAssertNil(controller.persisted.watchPumpState, "no report is left for the next pod")
     }
 
-    /// A pod paired on this phone since is not the watch's to end: only a released pod is forgotten.
-    func testADeactivationForAPodThisPhoneNoLongerLendsForgetsNothing() throws {
+    /// A pod paired on this phone since is not the watch's to speak for: only a released pump takes a report on.
+    func testAReportForAPodThisPhoneNoLongerLendsIsNotTakenOn() throws {
         let controller = makeController()
         let grant = establishLoan(controller)
         MockPumpManager.testConnectionReleased = false
 
-        controller.handleIncoming(userInfo: try report(epoch: grant.epoch, podDeactivated: true))
+        let offer = HandbackOffer(epoch: grant.epoch, handedBackAt: Date(), finalStatus: nil, odometer: nil,
+                                  events: [], tombstones: [], recovered: false, released: true,
+                                  pumpState: watchPumpState(hasPod: false))
+        controller.handleIncoming(userInfo: try LoanMessage.handbackOffer(offer).transportDictionary())
         waitForState(controller, .owner)
         drainMainQueue()
 
-        XCTAssertEqual(MockPumpManager.testForgotDeactivatedCount, 0)
-        XCTAssertNotNil(diagMatching("no longer holds released"))
+        XCTAssertEqual(MockPumpManager.testSyncCount, 0)
         XCTAssertFalse(urgentNotices.contains("Pod Deactivated on the Watch"))
     }
 

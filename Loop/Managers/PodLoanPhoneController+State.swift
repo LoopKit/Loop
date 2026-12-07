@@ -31,8 +31,9 @@ struct PodLoanPhoneState: RawRepresentable {
     /// When this phone last took control on silence (a query unanswered); a revived watch's claim to a
     /// loan started before it is refused.
     var tookOverOnSilenceAt: Date?
-    /// The loan in which the looper deactivated the pod on the watch: the next return forgets the pod.
-    var podDeactivatedOnWatch: Int?
+    /// The watch's latest report of its pump manager's state, and the loan it came in: the next return
+    /// to the pod brings this phone's pump manager up to date from it.
+    var watchPumpState: (loan: Int, state: Data)?
 
     /// The watch has asked for a loan at least once; no standing copy goes to a watch that never has.
     var watchUsesSportMode = false
@@ -102,7 +103,9 @@ struct PodLoanPhoneState: RawRepresentable {
         holdRenewedAt = rawValue["holdRenewedAt"] as? Date
         recordsCurrentAt = rawValue["recordsCurrentAt"] as? Date
         tookOverOnSilenceAt = rawValue["tookOverOnSilenceAt"] as? Date
-        podDeactivatedOnWatch = rawValue["podDeactivatedOnWatch"] as? Int
+        if let loan = rawValue["watchPumpStateLoan"] as? Int, let state = rawValue["watchPumpState"] as? Data {
+            watchPumpState = (loan: loan, state: state)
+        }
         watchUsesSportMode = rawValue["watchUsesSportMode"] as? Bool ?? false
         seizeToken = (rawValue["seizeToken"] as? String).flatMap(UUID.init(uuidString:))
         loanStartedAt = rawValue["loanStartedAt"] as? Date
@@ -127,7 +130,8 @@ struct PodLoanPhoneState: RawRepresentable {
         raw["holdRenewedAt"] = holdRenewedAt
         raw["recordsCurrentAt"] = recordsCurrentAt
         raw["tookOverOnSilenceAt"] = tookOverOnSilenceAt
-        raw["podDeactivatedOnWatch"] = podDeactivatedOnWatch
+        raw["watchPumpStateLoan"] = watchPumpState?.loan
+        raw["watchPumpState"] = watchPumpState?.state
         raw["loanStartedAt"] = loanStartedAt
         raw["servicesLentForLoan"] = servicesLentForLoan
         raw["pendingForceAudit"] = pendingForceAudit.map {
@@ -187,8 +191,8 @@ extension PodLoanPhoneController {
         // can be asked at once.
         openQuestion = nil
         if oldValue != .owner, state == .owner {
-            // The return has forgotten or taken the pod; a mark never outlives its loan.
-            if persisted.podDeactivatedOnWatch != nil { updateState { $0.podDeactivatedOnWatch = nil } }
+            // The return has used the watch's report of its pump; one never outlives its loan.
+            if persisted.watchPumpState != nil { updateState { $0.watchPumpState = nil } }
             beginReclaimSettleWindow()
             // The watch's standing copy is from before the loan: it lacks the loan's own doses. A fresh
             // one goes now, with the records just saved, not at the next cycle. A watch that starts

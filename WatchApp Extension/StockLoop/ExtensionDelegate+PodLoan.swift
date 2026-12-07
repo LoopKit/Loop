@@ -87,16 +87,27 @@ extension ExtensionDelegate {
     func podLoanHandleAlertResponse(_ response: UNNotificationResponse) async -> Bool {
         let request = response.notification.request
         guard FeatureFlags.sportModeEnabled, WatchAlertPresenter.isWatchAlert(request.identifier) else { return false }
-        // Deactivate Pod opened the app: the glance asks for the confirmation.
-        if response.actionIdentifier == WatchAlertPresenter.deactivateAction {
-            await MainActor.run { NotificationCenter.default.post(name: .podLoanDeactivateRequested, object: nil) }
-            return true
-        }
-        guard WatchAlertPresenter.acknowledges(response.actionIdentifier),
+        // One of the alert's own buttons: passed to the alert's manager, then acknowledged, as the phone's
+        // `AlertManager.userDidSelectAction` does. The watch does not know what the action means.
+        let deviceAction = WatchAlertPresenter.deviceActionIdentifier(for: response.actionIdentifier)
+        guard deviceAction != nil || WatchAlertPresenter.acknowledges(response.actionIdentifier),
               let identifier = WatchAlertPresenter.alertIdentifier(in: request.content.userInfo) else { return true }
-        stockLoopSession?.stack.loopManager.recordAlertAcknowledgement(identifier)
         let pumpResponder = await stockLoopSession?.loanController.pumpAlertResponder(for: identifier.managerIdentifier)
-        guard let responder = pumpResponder ?? WatchCGMHost.shared.alertResponder(for: identifier.managerIdentifier) else {
+        let deviceResponder = pumpResponder ?? WatchCGMHost.shared.alertResponder(for: identifier.managerIdentifier)
+        if let deviceAction, let deviceResponder {
+            // As issued, from the store; one not recorded here goes as the notification shows it.
+            let issued = await stockLoopSession?.stack.loopManager.issuedAlert(identifier)
+            let content = LoopKit.Alert.Content(title: request.content.title, body: request.content.body)
+            let alert = issued ?? LoopKit.Alert(identifier: identifier, foregroundContent: content, backgroundContent: content, trigger: .immediate)
+            SportLog.event("alert", "alert \(identifier.value): \(deviceAction) chosen on the watch, passed to its manager")
+            do {
+                try await deviceResponder.handleAlertAction(actionIdentifier: deviceAction, from: alert)
+            } catch {
+                SportLog.event("alert", "alert \(identifier.value): its manager could not handle \(deviceAction): \(error)")
+            }
+        }
+        stockLoopSession?.stack.loopManager.recordAlertAcknowledgement(identifier)
+        guard let responder = deviceResponder else {
             SportLog.event("alert", "alert \(identifier.value) acknowledged on the watch; not a device's here")
             // A repeating alert from a pod no longer here would otherwise go on sounding.
             if identifier.managerIdentifier != GlucoseAlertManager.managerIdentifier {

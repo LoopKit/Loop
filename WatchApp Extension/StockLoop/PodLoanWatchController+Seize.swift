@@ -66,7 +66,14 @@ extension PodLoanWatchController {
     /// stands aside. Reachability only prompts the message; nothing is decided on it.
     func noteReachabilityChanged(_ reachable: Bool) {
         DispatchQueue.main.async {
-            guard reachable, self.phase == .active, self.persisted.seizeToken != nil, !self.handbackRequested else { return }
+            guard reachable, self.phase == .active, !self.handbackRequested else { return }
+            // The pod was deactivated here and the End found no phone: offered again now that one is in reach.
+            if self.podDeactivatedHere {
+                SportLog.event("loan", "the phone is in reach: offering the End again, the pod is deactivated")
+                self.beginHandback(trigger: .podDeactivated)
+                return
+            }
+            guard self.persisted.seizeToken != nil else { return }
             self.sendHoldsPodStatusReport(reason: "the phone is in reach")
         }
     }
@@ -83,7 +90,7 @@ extension PodLoanWatchController {
             knowsGrant: true,
             podReachable: podReachedLately,
             loanStartedAt: persisted.deliveredAtTakeoverAt,
-            podDeactivated: persisted.podDeactivatedEpoch == current)))
+            pumpState: pumpStateReport())))
         SportLog.event("seize", "told the phone this watch holds the pod\(podReachedLately == false ? " but cannot reach it" : ""): \(reason)")
     }
 

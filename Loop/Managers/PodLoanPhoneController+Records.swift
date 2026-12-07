@@ -40,6 +40,7 @@ extension PodLoanPhoneController {
             return
         }
         noteHoldRenewal(sentAt: batch.sentAt)
+        noteWatchPumpState(batch.pumpState, loan: batch.epoch)
         stage(events: batch.events, tombstones: batch.tombstones)
 
         if let snap = batch.odometer {
@@ -198,8 +199,7 @@ extension PodLoanPhoneController {
             return
         }
 
-        // Only while the pod is out: a queued offer arriving after the take-back must not mark the next pod.
-        if offer.podDeactivated, offer.epoch == epoch, podIsOnLoan { notePodDeactivatedOnWatch(loan: offer.epoch) }
+        noteWatchPumpState(offer.pumpState, loan: offer.epoch)
 
         // One commit at a time; coalesce by epoch, and never let an interim replace a waiting final.
         if commitInFlight {

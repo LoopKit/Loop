@@ -221,6 +221,20 @@ final class LoanCancelRecordTests: XCTestCase {
         XCTAssertTrue(PodLoanWatchController.recordsToJournal([shortened], journaled: journaled([running] + cancel)).isEmpty)
     }
 
+    /// A pod that stops reports the temp it cut short beside its suspend. The suspend ends the temp: a
+    /// cancel at the same instant would say the pod went back to its schedule.
+    func testAPodThatStopsJournalsItsSuspendAndNoCancel() {
+        let running = temp(0.2, from: start, minutes: 30, id: "t1")
+        let shortened = temp(0.2, from: start, minutes: 5, id: "t1")
+        let stoppedAt = start.addingTimeInterval(5 * 60)
+        let suspend = LoanDoseRecord(kind: .suspend, startDate: stoppedAt, endDate: .distantFuture, unitsPerHour: 0,
+                                     syncIdentifier: "s1")
+        let added = PodLoanWatchController.recordsToJournal([shortened, suspend], journaled: journaled([running]))
+        XCTAssertEqual(added.map(\.syncIdentifier), ["s1"])
+        // The same report again, as after a failed save: still no cancel.
+        XCTAssertTrue(PodLoanWatchController.recordsToJournal([shortened, suspend], journaled: journaled([running, suspend])).isEmpty)
+    }
+
     /// A faulted pod reports a suspend, an instant: it travels open, so the phone stops the scheduled
     /// basal there; a resume ends it as a cancel does.
     func testASuspendTravelsOpenAndAResumeEndsIt() {

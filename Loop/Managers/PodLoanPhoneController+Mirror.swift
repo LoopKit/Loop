@@ -110,24 +110,81 @@ extension PodLoanPhoneController {
         sendMessage(.revoke(Revoke(epoch: closed)))
     }
 
-    /// Take the radio back; every route back to ownership must call it. A pod the looper deactivated
-    /// on the watch is forgotten instead (rows 26 and 27).
+    /// Take the radio back; every route back to ownership must call it. The watch's latest report of its
+    /// pump, if this loan brought one, is taken on first: this phone's pump manager is brought up to date
+    /// from it, booking nothing. A report without a pod leaves this phone without one: the looper
+    /// deactivated it on the watch (rows 26 and 27), and there is nothing to take.
     func reclaimPodConnection() {
         guard let control = deps.pumpManager() as? ExclusiveDeviceControl else { return }
-        if let deactivatedIn = persisted.podDeactivatedOnWatch {
-            // Only the pod this phone let go of: one paired here since is not the watch's to end.
-            guard control.isControlReleased else {
-                updateState { $0.podDeactivatedOnWatch = nil }
-                handbackDiag(deactivatedIn, "the watch deactivated a pod this phone no longer holds released; nothing forgotten")
-                return reclaimPodConnection()
-            }
-            forgetPodDeactivatedOnWatch(control, loan: deactivatedIn)
+        // Asked again while the report is being taken on: that return finishes for both.
+        guard !reclaimSyncing else { return }
+        // Asked again after the report left this phone without a pod: still nothing to take.
+        if reclaimForgotPod, pumpHasNoDevice {
+            ruleWithoutPod()
             return
         }
         reclaimForgotPod = false
+        // Only for the pod this phone let go of, and only from the loan being ended.
+        guard control.isControlReleased, let report = persisted.watchPumpState, report.loan == epoch,
+              let raw = (try? PropertyListSerialization.propertyList(from: report.state, options: [], format: nil)) as? SharedDeviceConfiguration.RawValue,
+              let configuration = SharedDeviceConfiguration(rawValue: raw) else {
+            takePod(control)
+            return
+        }
+        updateState { $0.watchPumpState = nil }
+        reclaimSyncing = true
+        let loan = report.loan
+        Task { [weak self] in
+            await control.syncDeviceState(from: configuration)
+            DispatchQueue.main.async { self?.finishReclaimSync(control, loan: loan) }
+        }
+    }
+
+    private func takePod(_ control: ExclusiveDeviceControl) {
         let wasReleased = control.isControlReleased
         control.takeControl()
         if wasReleased { deps.pumpControlChanged(false) }
+    }
+
+    /// The pump manager's own word that it has no device: it has no delivered total to give.
+    var pumpHasNoDevice: Bool {
+        guard let odometer = deps.pumpManager() as? PumpDeliveryOdometer else { return false }
+        return odometer.deliveredUnits == nil
+    }
+
+    private func finishReclaimSync(_ control: ExclusiveDeviceControl, loan: Int) {
+        reclaimSyncing = false
+        if pumpHasNoDevice {
+            reclaimForgotPod = true
+            deps.pumpControlChanged(false)
+            handbackDiag(loan, "the watch's report has no pod: it was deactivated on the watch; forgotten here; pair a new pod")
+            ruleWithoutPod()
+            deps.issueUrgentNotice(
+                NSLocalizedString("Pod Deactivated on the Watch", comment: "Phone notice title: the looper deactivated the faulted pod on the watch"),
+                NSLocalizedString("Pair a new pod to resume insulin delivery.", comment: "Phone notice body: the looper deactivated the faulted pod on the watch"))
+        } else {
+            handbackDiag(loan, "pump state brought up to date from the watch's report")
+            takePod(control)
+        }
+        if settleWaitsForSync {
+            settleWaitsForSync = false
+            beginReclaimSettleWindow()
+        }
+    }
+
+    /// The watch booked the pod's last delivery and there is no pod to read: the insulin check rules on
+    /// the watch's last reading.
+    private func ruleWithoutPod() {
+        if let pending = pendingHandbackAudit {
+            ruleOnWatchReading(pending)
+        }
+    }
+
+    /// Kept until the phone's next return to the pod. Only while the pod is out, so a queued report
+    /// arriving after the return never marks the next pod; a report from an older loan is ignored.
+    func noteWatchPumpState(_ state: Data?, loan: Int) {
+        guard let state, loan == epoch, podIsOnLoan, persisted.watchPumpState?.state != state else { return }
+        updateState { $0.watchPumpState = (loan: loan, state: state) }
     }
 
     /// Does not re-take the radio or resume dosing; callers differ on both.
@@ -195,13 +252,12 @@ extension PodLoanPhoneController {
         lastWatchAnswerCannotReachPod = report.holdsPod && report.podReachable == false
         lastWatchAnswerHoldsNothing = !report.holdsPod
         defer { answerArrived() }
+        noteWatchPumpState(report.pumpState, loan: report.epoch)
         if report.holdsPod {
             let loan: LoanControl.ClaimedLoan = report.epoch > epoch ? .newer
                 : (report.epoch == epoch && state != .owner ? .current : .closed)
-            if report.podDeactivated, loan != .closed { notePodDeactivatedOnWatch(loan: report.epoch) }
             let claim = LoanControl.Claim(loan: loan, startedAt: report.loanStartedAt, podReachable: report.podReachable,
-                                          refusedBefore: refusedRevivedEpochs.contains(report.epoch),
-                                          podDeactivated: report.podDeactivated)
+                                          refusedBefore: refusedRevivedEpochs.contains(report.epoch))
             let decision = decideAndAct(.watchClaims(claim), why: "the watch says it holds the pod on e\(report.epoch)",
                                         claimEpoch: report.epoch)
             if loan == .newer {
@@ -241,29 +297,6 @@ extension PodLoanPhoneController {
             handbackDiag(report.epoch, "the watch reports a pod fault: \(fault)")
             noticePodFault(fault, epoch: report.epoch)
         }
-    }
-
-    /// Kept until the phone's next return to the pod, which forgets it.
-    func notePodDeactivatedOnWatch(loan: Int) {
-        guard persisted.podDeactivatedOnWatch != loan else { return }
-        updateState { $0.podDeactivatedOnWatch = loan }
-        handbackDiag(loan, "the watch deactivated the pod; this phone forgets it when Sport Mode ends")
-    }
-
-    /// The watch booked the pod's last delivery, so nothing is booked here, and there is no pod to read:
-    /// the insulin check rules on the watch's last reading, and no settle window opens.
-    private func forgetPodDeactivatedOnWatch(_ control: ExclusiveDeviceControl, loan: Int) {
-        updateState { $0.podDeactivatedOnWatch = nil }
-        reclaimForgotPod = true
-        if let pending = pendingHandbackAudit {
-            ruleOnWatchReading(pending)
-        }
-        Task { await control.forgetDeviceDeactivatedElsewhere() }
-        deps.pumpControlChanged(false)
-        handbackDiag(loan, "the pod was deactivated on the watch: forgotten here; pair a new pod")
-        deps.issueUrgentNotice(
-            NSLocalizedString("Pod Deactivated on the Watch", comment: "Phone notice title: the looper deactivated the faulted pod on the watch"),
-            NSLocalizedString("Pair a new pod to resume insulin delivery.", comment: "Phone notice body: the looper deactivated the faulted pod on the watch"))
     }
 
     /// The watch alarms too, but the user may be nearer the phone.

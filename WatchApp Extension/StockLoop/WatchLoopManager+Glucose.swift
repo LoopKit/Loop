@@ -99,10 +99,7 @@ extension WatchLoopManager: AlertIssuer, PersistedAlertStore {
     /// The watch is the only device hearing the pump during a loan.
     func issueAlert(_ alert: LoopKit.Alert) {
         SportLog.event("alert", "alert \(alert.identifier.value) issued: \(alert.backgroundContent.title)")
-        // The failed pod's own alerts offer to end it, the alarm with it.
-        let offersDeactivation = pumpManager.map { Self.isAlert(alert.identifier.managerIdentifier, ofPump: $0.pluginIdentifier) } == true
-            && (pumpManager as? ExclusiveDeviceControl)?.isInoperable == true
-        WatchAlertPresenter.present(alert, category: offersDeactivation ? WatchAlertPresenter.failedDeviceCategory : nil)
+        WatchAlertPresenter.present(alert)
         guard pumpManager != nil else { return }
         recordAlert { await $0.recordIssued(alert: alert) }
     }
@@ -132,6 +129,13 @@ extension WatchLoopManager: AlertIssuer, PersistedAlertStore {
     /// whatever the alert's manager made of it.
     func recordAlertAcknowledgement(_ identifier: LoopKit.Alert.Identifier) {
         recordAlert { try? await $0.recordAcknowledgement(of: identifier) }
+    }
+
+    /// The alert as it was issued, from the store; nil when it was not recorded here.
+    func issuedAlert(_ identifier: LoopKit.Alert.Identifier) async -> LoopKit.Alert? {
+        guard let alertStore = await settledAlertStore(),
+              let stored = try? await alertStore.lookupAllMatching(identifier: identifier, limit: 1).first else { return nil }
+        return try? LoopKit.Alert(from: stored, adjustedForStorageTime: false)
     }
 
     func doesIssuedAlertExist(identifier: LoopKit.Alert.Identifier) async throws -> Bool {
