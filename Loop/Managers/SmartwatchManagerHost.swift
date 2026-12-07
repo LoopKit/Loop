@@ -451,7 +451,7 @@ extension SmartwatchManagerHost {
         if alert.identifier != watchAlert.identifier {
             note += " (issued as \(watchAlert.identifier.value), not \(alert.identifier.value))"
         }
-        deviceManager.deviceLog.log(managerIdentifier: manager.pluginIdentifier, deviceIdentifier: nil, type: .error, message: note, completion: nil)
+        deviceManager.deviceLog.log(managerIdentifier: manager.pluginIdentifier, deviceIdentifier: nil, type: .delegate, message: note, completion: nil)
         await deviceManager.alertManager?.issueAlert(watchAlert)
     }
 
