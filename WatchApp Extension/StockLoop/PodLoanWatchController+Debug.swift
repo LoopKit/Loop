@@ -47,10 +47,7 @@ extension PodLoanWatchController {
         /// Resting: the next Start must find a pump this watch has never met.
         let pumpFirstContactExpected: Bool
 
-        /// A failed pod: the kit's name for deactivating it, the attempt, and the result.
-        let failedPodDeactivationTitle: String?
-        let deactivatingPod: Bool
-        let podDeactivationError: String?
+        /// The pod was deactivated on the watch during this loan.
         let podDeactivated: Bool
         /// Resting: what a Start would be refused for (the sensor's code or first contact), or nil.
         let startRefusal: LoanControl.Tell?
@@ -90,9 +87,6 @@ extension PodLoanWatchController {
                     : nil,
                 takeoverPodReached: phase == .takingOver && takeoverPodReached,
                 pumpFirstContactExpected: pumpFirstContactExpected(),
-                failedPodDeactivationTitle: failedPodDeactivationTitle,
-                deactivatingPod: deactivatingPod,
-                podDeactivationError: podDeactivationError,
                 podDeactivated: podDeactivatedHere,
                 startRefusal: startRefusal())
     }

@@ -610,8 +610,8 @@ final class LoanProtocolTests: XCTestCase {
     }
 
     /// A suspend travels open and a cancelled temp as a zero-length record: on an interim drain the
-    /// suspend still running is held back, and the cancel ends the temp before it.
-    func testInterimDrainEndsATempAtItsCancelAndHoldsBackAnOpenSuspend() {
+    /// cancel ends the temp before it, and the suspend is written at once, as the instant the pod stopped.
+    func testInterimDrainEndsATempAtItsCancelAndWritesASuspendAtOnce() {
         let temp = LoanEvent(id: UUID(), seq: 1, provenance: .confirmed,
                              record: LoanDoseRecord(kind: .tempBasal, startDate: loanStart,
                                                     endDate: loanStart.addingTimeInterval(1800), unitsPerHour: 2),
@@ -627,9 +627,12 @@ final class LoanProtocolTests: XCTestCase {
         let outcome = LoanReconciler.reconcile(LoanReconciler.Input(
             events: [temp, cancel, suspend], schedule: flatSchedule,
             loanStart: loanStart, loanEnd: loanStart.addingTimeInterval(600), isFinalHandback: false))
-        XCTAssertEqual(outcome.openEventIDs, [suspend.id])
+        XCTAssertTrue(outcome.openEventIDs.isEmpty)
         XCTAssertEqual(outcome.doses.first?.endDate, cancelAt, "the temp ends at its cancel")
-        XCTAssertFalse(outcome.doses.contains { $0.syncIdentifier == LoanReconciler.syncIdentifier(for: suspend) })
+        let written = outcome.doses.first { $0.syncIdentifier == LoanReconciler.syncIdentifier(for: suspend) }
+        XCTAssertEqual(written?.type, .suspend)
+        XCTAssertEqual(written?.startDate, suspendAt)
+        XCTAssertEqual(written?.endDate, suspendAt)
     }
 
     /// A single completed temp on a final hand-back keeps its (sub-loanEnd) window intact.

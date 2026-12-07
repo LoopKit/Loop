@@ -158,13 +158,10 @@ final class LoanControlTests: XCTestCase {
     }
 
     // Rows 26 and 27 · The looper deactivated the faulted pod on the watch, so Sport Mode ends. The offer is
-    // the query; with no answer the looper is told and the phone ends it when it hears, as at a tap.
+    // the query; with no answer the looper is told, and the watch offers the End again when the phone is
+    // back in reach. The watch saying it holds the pod is judged as for any loan.
     func testRows26And27_ADeactivatedPodEndsSportMode() {
         XCTAssertEqual(watch(.podDeactivated), .query(.onScreen, onSilence: .tell(.podDeactivatedPhoneAway)))
-        XCTAssertEqual(phone(.watchClaims(.init(loan: .current, podDeactivated: true)), role: .lending), .takeOnTap)
-        XCTAssertEqual(phone(.watchClaims(.init(loan: .newer, podDeactivated: true)), role: .standingAside), .takeOnTap)
-        XCTAssertEqual(phone(.watchClaims(.init(loan: .closed, podDeactivated: true))), .sendStop,
-                       "a closed loan's pod is already home")
     }
 
     // Row 28 · The phone holding the pod finds another controller has used it: it asks the watch.

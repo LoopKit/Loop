@@ -281,14 +281,21 @@ public struct DoseRecordBatch: Codable, Equatable {
     /// the phone adopt the loan from its records.
     public let seizeToken: UUID?
 
+    /// The watch's pump manager's state when this was sent (its `SharedDeviceConfiguration`, as a
+    /// binary property list), so the phone's pump manager can be brought up to date when it takes the
+    /// pod back. Nil when the watch has no pump manager to ask.
+    public let pumpState: Data?
+
     public init(epoch: Int, events: [LoanEvent], tombstones: [UUID],
-                odometer: LoanOdometerSnapshot? = nil, sentAt: Date? = nil, seizeToken: UUID? = nil) {
+                odometer: LoanOdometerSnapshot? = nil, sentAt: Date? = nil, seizeToken: UUID? = nil,
+                pumpState: Data? = nil) {
         self.epoch = epoch
         self.events = events
         self.tombstones = tombstones
         self.odometer = odometer
         self.sentAt = sentAt
         self.seizeToken = seizeToken
+        self.pumpState = pumpState
     }
 
     /// The latest the loan could have started: nothing is logged or sent before a loan starts. What the
@@ -323,8 +330,10 @@ public struct HandbackOffer: Codable, Equatable {
     /// the rest itself. Released offers only; nil from an older watch.
     public let uploadsConfirmed: [String: [String]]?
 
-    /// The looper deactivated the pod on the watch: the phone forgets it instead of taking it back.
-    public let podDeactivated: Bool
+    /// The watch's pump manager's state when this was sent (its `SharedDeviceConfiguration`, as a
+    /// binary property list), so the phone's pump manager can be brought up to date when it takes the
+    /// pod back. Nil when the watch has no pump manager to ask.
+    public let pumpState: Data?
 
     public init(epoch: Int, handedBackAt: Date, finalStatus: LoanPodStatus?,
                 odometer: LoanOdometerSnapshot?, events: [LoanEvent], tombstones: [UUID],
@@ -332,7 +341,7 @@ public struct HandbackOffer: Codable, Equatable {
                 seizeToken: UUID? = nil,
                 lastLoopCompleted: Date? = nil,
                 uploadsConfirmed: [String: [String]]? = nil,
-                podDeactivated: Bool = false) {
+                pumpState: Data? = nil) {
         self.epoch = epoch
         self.handedBackAt = handedBackAt
         self.finalStatus = finalStatus
@@ -345,7 +354,7 @@ public struct HandbackOffer: Codable, Equatable {
         self.seizeToken = seizeToken
         self.lastLoopCompleted = lastLoopCompleted
         self.uploadsConfirmed = uploadsConfirmed
-        self.podDeactivated = podDeactivated
+        self.pumpState = pumpState
     }
 
     /// The services whose `type` the watch confirmed it uploaded in full.
@@ -403,12 +412,14 @@ public struct StatusReport: Codable, Equatable {
     /// With `holdsPod`: when the watch's loan started, so a phone that took over on silence can tell a
     /// revived claim from a fresh Start. Absent from older watches.
     public let loanStartedAt: Date?
-    /// The looper deactivated the pod on the watch.
-    public let podDeactivated: Bool
+    /// The watch's pump manager's state when this was sent (its `SharedDeviceConfiguration`, as a
+    /// binary property list), so the phone's pump manager can be brought up to date when it takes the
+    /// pod back. Nil when the watch has no pump manager to ask, and in a report sent by push, which must stay small.
+    public let pumpState: Data?
 
     public init(epoch: Int, lastDirectGlucoseAge: TimeInterval?,
                 lastEventSeq: Int, podFault: String?, holdsPod: Bool, knowsGrant: Bool? = nil,
-                podReachable: Bool? = nil, loanStartedAt: Date? = nil, podDeactivated: Bool = false) {
+                podReachable: Bool? = nil, loanStartedAt: Date? = nil, pumpState: Data? = nil) {
         self.epoch = epoch
         self.lastDirectGlucoseAge = lastDirectGlucoseAge
         self.lastEventSeq = lastEventSeq
@@ -417,7 +428,7 @@ public struct StatusReport: Codable, Equatable {
         self.knowsGrant = knowsGrant
         self.podReachable = podReachable
         self.loanStartedAt = loanStartedAt
-        self.podDeactivated = podDeactivated
+        self.pumpState = pumpState
     }
 }
 

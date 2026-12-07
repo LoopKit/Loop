@@ -311,9 +311,14 @@ final class PodLoanPhoneController {
     var persisted: PodLoanPhoneState
 
     var reclaimStartedAt: Date?
-    /// The last return forgot a pod deactivated on the watch: settle windows have nothing to reach until
-    /// the phone next takes a pod.
+    /// The last return took on the watch's report and this phone's pump was left without a pod (it was
+    /// deactivated on the watch): settle windows have nothing to reach until the phone next takes a pod.
     var reclaimForgotPod = false
+    /// A return is bringing the pump manager up to date from the watch's report; the pod is taken, or
+    /// found gone, when that finishes.
+    var reclaimSyncing = false
+    /// A settle window asked for while `reclaimSyncing`: opened when the report has been taken on.
+    var settleWaitsForSync = false
     var reclaimSettleWork: DispatchWorkItem?
 
     /// Last verified pod round-trip; a new grant waits for it.
