@@ -101,6 +101,11 @@ extension PodLoanPhoneController {
         if yieldingToInferredLoan {
             clearInferredLoanYield(reason: "a new Start request replaces it")
             reclaimPodConnection()
+            // The watch's report of the last loan is being taken on: the pod is lent again after it.
+            if reclaimSyncing {
+                deny("Ending the previous Sport Mode session. Tap Start again in a few seconds.")
+                return
+            }
         }
 
         // Nobody takes the pod while it is giving a bolus (transfer G): the looper tries again after it.

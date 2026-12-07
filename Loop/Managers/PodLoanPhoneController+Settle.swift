@@ -35,6 +35,11 @@ extension PodLoanPhoneController {
 
     /// Called on every route back to `.owner`, before `.owner` is announced.
     func beginReclaimSettleWindow() {
+        // The watch's report is still being taken on: whether there is a pod to reach is known after it.
+        if reclaimSyncing {
+            settleWaitsForSync = true
+            return
+        }
         // No pod to reach: it was deactivated on the watch and forgotten.
         if reclaimForgotPod {
             reclaimDisplayAnchor = nil

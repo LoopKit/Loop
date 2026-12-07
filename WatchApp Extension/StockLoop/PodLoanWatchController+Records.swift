@@ -32,7 +32,8 @@ extension PodLoanWatchController {
         }
         sendMessage(.doseRecordBatch(DoseRecordBatch(epoch: epoch, events: events, tombstones: tombstones,
                                                      odometer: odometer, sentAt: self.now(),
-                                                     seizeToken: persisted.seizeToken)))
+                                                     seizeToken: persisted.seizeToken,
+                                                     pumpState: pumpStateReport())))
     }
 
     /// Once per completed cycle, including cycles that recorded nothing.
@@ -87,13 +88,17 @@ extension PodLoanWatchController {
     /// its own identity; a temp change reports the same shortened temp beside the new one, which ends it anyway.
     /// So a journaled temp back with an earlier end, and no new temp in the report, is journaled as a
     /// zero-length rate record at the new end: the cancel the phone's books and audit already understand.
+    /// A pod that stopped reports its suspend beside the temp it cut short: the suspend ends the temp, and
+    /// nothing went back to the schedule, so no cancel is journaled.
     static func recordsToJournal(_ reported: [LoanDoseRecord], journaled: (String) -> LoanDoseRecord?) -> [LoanDoseRecord] {
-        let setsATemp = reported.contains { $0.kind == .tempBasal && $0.syncIdentifier.flatMap(journaled) == nil }
+        let endsTheTemp = reported.contains {
+            $0.kind == .suspend || ($0.kind == .tempBasal && $0.syncIdentifier.flatMap(journaled) == nil)
+        }
         return reported.compactMap { record in
             guard let identity = record.syncIdentifier else { return nil }
             guard let known = journaled(identity) else { return record }
             let cancelIdentity = identity + "-cancel"
-            guard record.kind == .tempBasal, !setsATemp, let end = record.endDate, let knownEnd = known.endDate,
+            guard record.kind == .tempBasal, !endsTheTemp, let end = record.endDate, let knownEnd = known.endDate,
                   end < knownEnd, journaled(cancelIdentity) == nil else { return nil }
             return LoanDoseRecord(kind: .tempBasal, startDate: end, endDate: end, unitsPerHour: 0,
                                   syncIdentifier: cancelIdentity, insulinType: record.insulinType)
@@ -103,8 +108,9 @@ extension PodLoanWatchController {
     /// Identity is the hex of the pod-native raw. Delivered units and insulin type travel
     /// explicitly: the pod floors to whole pulses, and a rapid analogue must keep its own curve.
     /// The watch never suspends the pod; a pod that stops by itself (a fault) reports a suspend, an
-    /// instant. It travels open, so the phone's books stop the scheduled basal there until the loan's
-    /// end, where the phone cuts it. A resume ends it as a cancel does: a zero-length rate record.
+    /// instant. It travels open, and the phone saves it as a suspend: its books count nothing from
+    /// there until a resume or the next temp basal, the pod's own or a new pod's. A resume travels as
+    /// a cancel does: a zero-length rate record.
     static func loanRecord(for dose: DoseEntry, raw: Data, metadata: DoseMetadata? = nil) -> LoanDoseRecord? {
         let identity = raw.map { String(format: "%02x", $0) }.joined()
         switch dose.type {

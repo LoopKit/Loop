@@ -400,33 +400,225 @@ final class LoanBooksHarnessTests: XCTestCase {
     }
 
 
-    /// A faulted pod's suspend comes home open. The audit and the books stop the scheduled basal at the
-    /// fault; an interim drain keeps it back, and the final hand-back cuts it at the loan's end.
-    func testAnOpenSuspendStopsTheScheduleUntilTheLoansEnd() {
+    // MARK: - A pod that stops during a loan
+
+    private func suspendEvent(at date: Date, seq: Int) -> LoanEvent {
+        LoanEvent(id: UUID(), seq: seq, provenance: .confirmed,
+                  record: LoanDoseRecord(kind: .suspend, startDate: date, endDate: .distantFuture, unitsPerHour: 0,
+                                         syncIdentifier: "loanv2-\(UUID().uuidString)"),
+                  loggedAt: date)
+    }
+
+    private func tempEvent(_ rate: Double, from start: Date, to end: Date, seq: Int) -> LoanEvent {
+        LoanEvent(id: UUID(), seq: seq, provenance: .confirmed,
+                  record: LoanDoseRecord(kind: .tempBasal, startDate: start, endDate: end, unitsPerHour: rate,
+                                         syncIdentifier: "loanv2-\(UUID().uuidString)"),
+                  loggedAt: start)
+    }
+
+    /// A drain saved as the phone saves one: the reconciler's doses through `saveLoanRecords`, history
+    /// complete up to the stamp or only up to the start of a temp basal still running.
+    private func saveDrain(_ events: [LoanEvent], in driver: LoanBooksDriver, loanStart: Date, stamp: Date, isFinal: Bool) {
+        let outcome = LoanReconciler.reconcile(.init(events: events, schedule: driver.schedule, loanStart: loanStart,
+                                                     loanEnd: stamp, isFinalHandback: isFinal))
+        let records = outcome.doses.map {
+            NewPumpEvent(date: $0.startDate, dose: $0,
+                         raw: LoanSeedIdentity.raw(forSyncIdentifier: $0.syncIdentifier ?? ""), title: "Loan record")
+        }
+        let completeUpTo = events
+            .filter { outcome.openEventIDs.contains($0.id) && $0.record.kind != .bolus }
+            .map(\.record.startDate)
+            .reduce(stamp) { Swift.min($0, $1) }
+        let saved = expectation(description: "the watch's records saved")
+        Task {
+            do {
+                _ = try await driver.store.saveLoanRecords(records, completeUpTo: completeUpTo, phoneHasReleasedThePod: true, loanEndsNow: isFinal)
+            } catch {
+                XCTFail("saveLoanRecords threw: \(error)")
+            }
+            saved.fulfill()
+        }
+        wait(for: [saved], timeout: 10)
+    }
+
+    private func podSuspend(at date: Date) -> NewPumpEvent {
+        NewPumpEvent(date: date, dose: DoseEntry(suspendDate: date), raw: podRaw(type: "suspend", value: 0, start: date), title: "Suspend")
+    }
+
+    private func podResume(at date: Date) -> NewPumpEvent {
+        NewPumpEvent(date: date, dose: DoseEntry(resumeDate: date), raw: podRaw(type: "resume", value: 0, start: date), title: "Resume")
+    }
+
+    /// Scheduled basal the books count as delivered over a stretch.
+    private func scheduledBasalCounted(_ driver: LoanBooksDriver, from start: Date, to end: Date) -> Double {
+        driver.normalizedDoses(start: start, end: end)
+            .filter { $0.type == .basal }
+            .reduce(0) { total, dose in
+                let overlap = Swift.min(dose.endDate, end).timeIntervalSince(Swift.max(dose.startDate, start))
+                return total + Swift.max(0, overlap) / 3600 * dose.unitsPerHour
+            }
+    }
+
+    /// A pod that stops reports a suspend, which comes home open. The audit stops the scheduled basal
+    /// there, and the reconciler writes it as a suspend at that instant, on an interim drain as on the
+    /// final one: it is never still running, and nothing cuts it at the loan's end.
+    func testASuspendIsSavedAsTheInstantThePodStopped() {
         let now = Date()
         let loanStart = now.addingTimeInterval(-.minutes(40))
         let faultAt = loanStart.addingTimeInterval(.minutes(10))
-        let suspend = LoanEvent(id: UUID(), seq: 1, provenance: .confirmed,
-                                record: LoanDoseRecord(kind: .suspend, startDate: faultAt, endDate: .distantFuture,
-                                                       unitsPerHour: 0, syncIdentifier: "loanv2-\(UUID().uuidString)"),
-                                loggedAt: faultAt)
+        let suspend = suspendEvent(at: faultAt, seq: 2)
 
         let expected = LoanReconciler.expectedInsulin(events: [suspend], schedule: cancelTestSchedule, pulseUnits: 0.05,
                                                       from: loanStart, to: now)
         XCTAssertEqual(expected, 600.0 / 3600, accuracy: 0.001, "only the ten minutes of schedule before the fault")
 
-        let interim = LoanReconciler.reconcile(.init(events: [suspend], schedule: cancelTestSchedule, loanStart: loanStart,
-                                                     loanEnd: now, isFinalHandback: false))
-        XCTAssertEqual(interim.openEventIDs, [suspend.id], "still running: kept back")
-        XCTAssertTrue(interim.doses.isEmpty)
+        // A temp basal was running when the pod stopped.
+        let temp = tempEvent(2.0, from: loanStart.addingTimeInterval(.minutes(5)), to: loanStart.addingTimeInterval(.minutes(35)), seq: 1)
+        for isFinal in [false, true] {
+            let outcome = LoanReconciler.reconcile(.init(events: [temp, suspend], schedule: cancelTestSchedule, loanStart: loanStart,
+                                                         loanEnd: now, isFinalHandback: isFinal))
+            XCTAssertTrue(outcome.openEventIDs.isEmpty, "nothing is kept back")
+            XCTAssertEqual(outcome.doses.map(\.type), [.tempBasal, .suspend])
+            XCTAssertEqual(outcome.doses.first?.endDate, faultAt, "the temp basal ends where the pod stopped")
+            XCTAssertEqual(outcome.doses.last?.startDate, faultAt)
+            XCTAssertEqual(outcome.doses.last?.endDate, faultAt, "an instant, not cut at the loan's end")
+            XCTAssertEqual(outcome.doses.last?.syncIdentifier, suspend.record.syncIdentifier)
+        }
+    }
 
-        let final = LoanReconciler.reconcile(.init(events: [suspend], schedule: cancelTestSchedule, loanStart: loanStart,
-                                                   loanEnd: now, isFinalHandback: true))
-        XCTAssertEqual(final.doses.count, 1)
-        XCTAssertEqual(final.doses.first?.type, .tempBasal)
-        XCTAssertEqual(final.doses.first?.startDate, faultAt)
-        XCTAssertEqual(final.doses.first?.endDate, now, "cut at the loan's end")
-        XCTAssertEqual(final.doses.first?.unitsPerHour, 0)
+    /// 2026-12-07: a pod that stopped during a loan and was deactivated on the watch. The phone forgets
+    /// it and books nothing, so the watch's suspend is all the phone's books have. They must keep
+    /// delivery stopped until the new pod's resume, as the phone's own books do after a fault outside
+    /// Sport Mode.
+    func testAfterAPodDeactivatedOnTheWatchTheBooksKeepDeliveryStoppedUntilTheNewPod() {
+        let now = Date()
+        let loanStart = now.addingTimeInterval(-.minutes(120))
+        let tempStart = loanStart.addingTimeInterval(.minutes(2))
+        let faultAt = loanStart.addingTimeInterval(.minutes(10))
+        // Back in range: the phone hears, ends the loan and forgets the pod.
+        let loanEnd = faultAt.addingTimeInterval(.minutes(30))
+        // The new pod's first basal, which the pod driver books as a resume.
+        let newPodAt = loanEnd.addingTimeInterval(.minutes(60))
+
+        // Outside Sport Mode: the phone's own pod driver cuts the running temp basal and books a suspend at the fault.
+        let stock = makeDriver()
+        let cutTemp = DoseEntry(type: .tempBasal, startDate: tempStart, endDate: faultAt, value: 2.0, unit: .unitsPerHour)
+        stock.storeEvents([NewPumpEvent(date: tempStart, dose: cutTemp, raw: podRaw(type: "temp", value: 2.0, start: tempStart), title: "Temp Basal"),
+                           podSuspend(at: faultAt)], lastReconciliation: loanEnd)
+        stock.storeEvents([podResume(at: newPodAt)], lastReconciliation: newPodAt)
+
+        // Sport Mode: the watch's records, the temp basal as it was set and the suspend, saved when the loan ends.
+        let loan = makeDriver()
+        saveDrain([tempEvent(2.0, from: tempStart, to: tempStart.addingTimeInterval(.minutes(30)), seq: 1), suspendEvent(at: faultAt, seq: 2)],
+                  in: loan, loanStart: loanStart, stamp: loanEnd, isFinal: true)
+        loan.storeEvents([podResume(at: newPodAt)], lastReconciliation: newPodAt)
+
+        XCTAssertEqual(scheduledBasalCounted(stock, from: faultAt, to: newPodAt), 0, accuracy: 0.001, "outside Sport Mode: nothing delivered from the fault to the new pod")
+        XCTAssertEqual(scheduledBasalCounted(loan, from: faultAt, to: newPodAt), 0, accuracy: 0.001, "Sport Mode: the same")
+        XCTAssertEqual(loan.storeIOB(at: newPodAt), stock.storeIOB(at: newPodAt), accuracy: 0.01,
+                       "and the same insulin on board when the new pod starts")
+        XCTAssertEqual(loan.storeIOB(at: loanEnd), stock.storeIOB(at: loanEnd), accuracy: 0.01, "and when the loan ends")
+    }
+
+    /// The suspend reaches the phone while the loan runs, in a drain of records, and the loan ends
+    /// later with nothing more to save. Delivery stays stopped through the loan's end to the new pod.
+    func testASuspendSavedDuringTheLoanHoldsThroughItsEndToTheNewPod() {
+        let now = Date()
+        let loanStart = now.addingTimeInterval(-.minutes(120))
+        let faultAt = loanStart.addingTimeInterval(.minutes(10))
+        let drainAt = faultAt.addingTimeInterval(.minutes(5))
+        let loanEnd = faultAt.addingTimeInterval(.minutes(30))
+        let newPodAt = loanEnd.addingTimeInterval(.minutes(60))
+
+        let stock = makeDriver()
+        stock.storeEvents([podSuspend(at: faultAt)], lastReconciliation: loanEnd)
+        stock.storeEvents([podResume(at: newPodAt)], lastReconciliation: newPodAt)
+
+        let loan = makeDriver()
+        saveDrain([suspendEvent(at: faultAt, seq: 1)], in: loan, loanStart: loanStart, stamp: drainAt, isFinal: false)
+        XCTAssertEqual(scheduledBasalCounted(loan, from: faultAt, to: drainAt), 0, accuracy: 0.001, "stopped at once")
+        saveDrain([], in: loan, loanStart: loanStart, stamp: loanEnd, isFinal: true)
+        XCTAssertEqual(scheduledBasalCounted(loan, from: faultAt, to: loanEnd), 0, accuracy: 0.001, "and at the loan's end")
+        loan.storeEvents([podResume(at: newPodAt)], lastReconciliation: newPodAt)
+
+        XCTAssertEqual(scheduledBasalCounted(loan, from: faultAt, to: newPodAt), 0, accuracy: 0.001)
+        XCTAssertEqual(loan.storeIOB(at: newPodAt), stock.storeIOB(at: newPodAt), accuracy: 0.01)
+    }
+
+    /// The watch learns of the stop after a drain stamped later than the stop: the phone's history
+    /// already said "complete" past it. The suspend still takes the scheduled basal back from the stop.
+    func testASuspendThatArrivesAfterALaterDrainStillStopsTheScheduleFromTheStop() {
+        let now = Date()
+        let loanStart = now.addingTimeInterval(-.minutes(120))
+        let tempStart = loanStart.addingTimeInterval(.minutes(1))
+        let tempEnd = loanStart.addingTimeInterval(.minutes(6))
+        let faultAt = loanStart.addingTimeInterval(.minutes(10))
+        let drainAt = faultAt.addingTimeInterval(.minutes(4))
+        let loanEnd = faultAt.addingTimeInterval(.minutes(30))
+        let newPodAt = loanEnd.addingTimeInterval(.minutes(60))
+
+        let loan = makeDriver()
+        saveDrain([tempEvent(1.5, from: tempStart, to: tempEnd, seq: 1)], in: loan, loanStart: loanStart, stamp: drainAt, isFinal: false)
+        XCTAssertGreaterThan(scheduledBasalCounted(loan, from: faultAt, to: drainAt), 0, "the schedule, as far as the phone knew")
+        saveDrain([suspendEvent(at: faultAt, seq: 2)], in: loan, loanStart: loanStart, stamp: loanEnd, isFinal: true)
+        loan.storeEvents([podResume(at: newPodAt)], lastReconciliation: newPodAt)
+
+        XCTAssertEqual(scheduledBasalCounted(loan, from: faultAt, to: newPodAt), 0, accuracy: 0.001)
+    }
+
+    /// A faulted pod handed back without being deactivated: the phone's own pod driver reads the fault
+    /// and books its suspend at the same instant, beside the watch's. The books read as one stop, and
+    /// this phone's own records explain a pod that delivers nothing.
+    func testAFaultedPodHandedBackKeepsOneStopInTheBooks() {
+        let now = Date()
+        let loanStart = now.addingTimeInterval(-.minutes(120))
+        let tempStart = loanStart.addingTimeInterval(.minutes(2))
+        let faultAt = loanStart.addingTimeInterval(.minutes(10))
+        let loanEnd = faultAt.addingTimeInterval(.minutes(30))
+        let readAt = loanEnd.addingTimeInterval(.minutes(1))
+        let newPodAt = loanEnd.addingTimeInterval(.minutes(60))
+
+        let stock = makeDriver()
+        let cutTemp = DoseEntry(type: .tempBasal, startDate: tempStart, endDate: faultAt, value: 2.0, unit: .unitsPerHour)
+        stock.storeEvents([NewPumpEvent(date: tempStart, dose: cutTemp, raw: podRaw(type: "temp", value: 2.0, start: tempStart), title: "Temp Basal"),
+                           podSuspend(at: faultAt)], lastReconciliation: loanEnd)
+
+        let loan = makeDriver()
+        saveDrain([tempEvent(2.0, from: tempStart, to: tempStart.addingTimeInterval(.minutes(30)), seq: 1), suspendEvent(at: faultAt, seq: 2)],
+                  in: loan, loanStart: loanStart, stamp: loanEnd, isFinal: true)
+        loan.storeEvents([podSuspend(at: faultAt)], lastReconciliation: readAt)
+
+        // What this phone's ledger reads for its own window after the hand-back.
+        let checkAt = loanEnd.addingTimeInterval(.minutes(30))
+        let own = loan.normalizedDoses(start: loanEnd.addingTimeInterval(-.hours(1)), end: checkAt).compactMap(LoanDoseRecord.init(storeDose:))
+        XCTAssertEqual(LoanReconciler.insulinNotInRecords(totalThen: 10, then: loanEnd, totalNow: 10, now: checkAt, records: own,
+                                                          schedule: loan.schedule, pulseUnits: 0.05),
+                       0, accuracy: 0.001, "the pod delivered nothing and the records expect nothing")
+
+        for driver in [stock, loan] { driver.storeEvents([podResume(at: newPodAt)], lastReconciliation: newPodAt) }
+        XCTAssertEqual(scheduledBasalCounted(loan, from: faultAt, to: newPodAt), 0, accuracy: 0.001)
+        XCTAssertEqual(loan.storeIOB(at: newPodAt), stock.storeIOB(at: newPodAt), accuracy: 0.01)
+    }
+
+    /// A resume travels as a zero-length rate record. Stock reads a temp basal after a suspend as the
+    /// resume, so the schedule counts again from there.
+    func testAResumeInsideTheLoanStartsTheScheduleAgain() {
+        let now = Date()
+        let loanStart = now.addingTimeInterval(-.minutes(120))
+        let stopAt = loanStart.addingTimeInterval(.minutes(10))
+        let resumeAt = stopAt.addingTimeInterval(.minutes(20))
+        let loanEnd = resumeAt.addingTimeInterval(.minutes(30))
+
+        let stock = makeDriver()
+        stock.storeEvents([podSuspend(at: stopAt), podResume(at: resumeAt)], lastReconciliation: loanEnd)
+
+        let loan = makeDriver()
+        saveDrain([suspendEvent(at: stopAt, seq: 1), tempEvent(0, from: resumeAt, to: resumeAt, seq: 2)],
+                  in: loan, loanStart: loanStart, stamp: loanEnd, isFinal: true)
+
+        XCTAssertEqual(scheduledBasalCounted(loan, from: stopAt, to: resumeAt), 0, accuracy: 0.001, "stopped between the two")
+        XCTAssertEqual(scheduledBasalCounted(loan, from: resumeAt, to: loanEnd), fieldBasalRate * 0.5, accuracy: 0.001, "the schedule after the resume")
+        XCTAssertEqual(loan.storeIOB(at: loanEnd), stock.storeIOB(at: loanEnd), accuracy: 0.01)
     }
 
     // MARK: - 1. The inherited running temp — both spans, both books
