@@ -703,12 +703,11 @@ Failures only a test can produce. They are logged when recognised; no warning is
   relay; a watch without cellular gets nothing from a phone out of reach, and a dead phone fires nothing either way.
   Row 3's watch warning covers both.
 - **Telling the phone over the internet.** In a build with push enabled and the push key set up on the phone, a
-  watch with its own cellular or Wi-Fi sends the phone one silent Apple push: when it starts without the phone
-  (row 2), and when it deactivates a pod while the phone has not answered the End (row 27). The phone treats it as
-  the watch's own report, so a phone left at home stands aside or ends Sport Mode before it returns (rows 17, 27).
-  It usually arrives within seconds, can arrive minutes late, is ignored after 10 minutes, and does not reach a
-  force-quit Loop; it is sent once. A lost push changes nothing: the phone learns when the two are next in touch, as
-  without a key.
+  watch with its own cellular or Wi-Fi sends the phone one silent Apple push when it starts without the phone
+  (row 2). The phone treats it as the watch's own report, so a phone left at home stands aside before it returns
+  (row 17). It usually arrives within seconds, can arrive minutes late, is ignored after 10 minutes, and does not
+  reach a force-quit Loop; it is sent once. A lost push changes nothing: the phone learns when the two are next in
+  touch, as without a key.
 
 ---
 
