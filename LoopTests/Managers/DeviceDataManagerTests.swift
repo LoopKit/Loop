@@ -11,6 +11,9 @@ import HealthKit
 import LoopKit
 import LoopKitUI
 import LoopCore
+import struct SwiftUI.AnyView
+import struct SwiftUI.EmptyView
+import UIKit
 @testable import Loop
 
 @MainActor
@@ -299,5 +302,223 @@ extension DeviceDataManagerTests: DisplayGlucoseUnitBroadcaster {
     }
     
     func notifyObserversOfDisplayGlucoseUnitChange(to displayGlucoseUnit: LoopUnit) {
+    }
+}
+
+// MARK: - Watch plugin actions
+
+/// A watch plugin for the host's action checks; it records nothing itself.
+private final class MockSmartwatchManager: SmartwatchManagerUI {
+    static let pluginIdentifier = "MockSmartwatchManager"
+    var pluginIdentifier: String { Self.pluginIdentifier }
+    var smartwatchManagerDelegate: SmartwatchManagerDelegate?
+    let localizedTitle = "Mock watch"
+    var isOnboarded = true
+    var inSignalLoss = false
+    var isInoperable = false
+    var debugDescription = "MockSmartwatchManager"
+    var rawState: RawStateValue { [:] }
+
+    init() {}
+    init?(rawState: RawStateValue) {}
+
+    @MainActor func hostDataDidChange(_ changes: SmartwatchHostDataChange) {}
+    func acknowledgeAlert(alertIdentifier: Alert.AlertIdentifier) async throws {}
+    func getSoundBaseURL() -> URL? { nil }
+    func getSounds() -> [Alert.Sound] { [] }
+
+    static var onboardingImage: UIImage? { nil }
+    var smallImage: UIImage? { nil }
+    @MainActor static func setupView(context: SmartwatchManagerUIContext, didCreate: @escaping (SmartwatchManagerUI) -> Void, onDismiss: @escaping () -> Void) -> AnyView { AnyView(EmptyView()) }
+    @MainActor func settingsView(context: SmartwatchManagerUIContext, onDismiss: @escaping () -> Void) -> AnyView { AnyView(EmptyView()) }
+}
+
+/// Holds a watch bolus in the host's delivery until `open()`.
+private actor DeliveryGate {
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var isOpen = false
+    private(set) var isWaiting = false
+
+    func wait() async {
+        guard !isOpen else { return }
+        isWaiting = true
+        await withCheckedContinuation { continuation = $0 }
+    }
+
+    func open() {
+        isOpen = true
+        continuation?.resume()
+        continuation = nil
+    }
+}
+
+/// The host's own checks on a watch plugin's actions: Loop's limits, applied to any
+/// request of that kind, before anything reaches the pump or the carb store.
+extension DeviceDataManagerTests {
+    private struct WatchActions {
+        let host: SmartwatchManagerHost
+        let watch: MockSmartwatchManager
+        let boluses: Box<[(units: Double, request: DoseMetadata.RemoteRequest?)]>
+        let presetsStarted: Box<[String]>
+    }
+
+    private final class Box<Value> {
+        var value: Value
+        init(_ value: Value) { self.value = value }
+    }
+
+    /// A host for a current watch, with Loop's maximum bolus of 5 U; `deliverBolus`
+    /// stands in for the pump.
+    private func watchActions(
+        maximumBolus: Double? = 5,
+        presets: [TemporaryPreset] = [],
+        deliverBolus: @escaping (Double) async throws -> Void = { _ in }
+    ) -> WatchActions {
+        settingsManager.mutateLoopSettings {
+            $0.maximumBolus = maximumBolus
+            $0.overridePresets = presets
+        }
+        let settings = StoredSettings(maximumBolus: maximumBolus)
+        let loopDataManager = LoopDataManager(
+            lastLoopCompleted: nil,
+            temporaryPresetsManager: TemporaryPresetsManager(settingsProvider: MockSettingsProvider(settings: settings), presetHistory: TemporaryScheduleOverrideHistory()),
+            settingsProvider: MockSettingsProvider(settings: settings),
+            doseStore: MockDoseStore(),
+            glucoseStore: MockGlucoseStore(),
+            carbStore: MockCarbStore(),
+            crashRecoveryManager: CrashRecoveryManager(alertIssuer: MockAlertIssuer()),
+            dosingDecisionStore: MockDosingDecisionStore(),
+            trustedTimeOffset: { 0 },
+            analyticsServicesManager: nil,
+            carbAbsorptionModel: .piecewiseLinear
+        )
+        let boluses = Box<[(units: Double, request: DoseMetadata.RemoteRequest?)]>([])
+        let presetsStarted = Box<[String]>([])
+        let host = SmartwatchManagerHost(
+            deviceManager: deviceDataManager,
+            loopDataManager: loopDataManager,
+            settingsManager: settingsManager,
+            glucoseStore: deviceDataManager.glucoseStore,
+            healthStore: HKHealthStore(),
+            alertMuter: AlertMuter(),
+            deliverBolus: { units, request in
+                boluses.value.append((units, request))
+                try await deliverBolus(units)
+            },
+            deliverCarbs: { _, _, _ in },
+            startOverride: { presetsStarted.value.append($0) },
+            cancelOverride: {}
+        )
+        let watch = MockSmartwatchManager()
+        deviceDataManager.smartwatchManager = watch
+        return WatchActions(host: host, watch: watch, boluses: boluses, presetsStarted: presetsStarted)
+    }
+
+    private func assertRefused(_ expected: SmartwatchActionError, file: StaticString = #filePath, line: UInt = #line, _ action: () async throws -> Void) async {
+        do {
+            try await action()
+            XCTFail("Expected \(expected)", file: file, line: line)
+        } catch let error as SmartwatchActionError {
+            XCTAssertEqual(error, expected, file: file, line: line)
+        } catch {
+            XCTFail("Unexpected \(error)", file: file, line: line)
+        }
+    }
+
+    /// Only the watch in Settings → Devices may act; a removed one may still hold the host.
+    func testOnlyTheCurrentWatchMayBolusOrStartAPreset() async {
+        let actions = watchActions(presets: [TemporaryPreset(symbol: "🏃", name: "Run", settings: TemporaryPresetSettings(targetRange: nil, insulinNeedsScaleFactor: 0.5), duration: .finite(.hours(1)))])
+        let other = MockSmartwatchManager()
+        await assertRefused(.notAllowed) { _ = try await actions.host.smartwatchManager(other, deliverBolus: 1, request: nil) }
+        await assertRefused(.notAllowed) { try await actions.host.smartwatchManager(other, enactOverride: nil) }
+        await assertRefused(.notAllowed) { _ = try await actions.host.smartwatchManager(other, addCarbEntry: 10, absorptionTime: nil, date: Date(), request: nil) }
+        XCTAssertTrue(actions.boluses.value.isEmpty)
+    }
+
+    /// A second request while a watch bolus is being delivered gets `inProgress`, not a second bolus.
+    func testASecondWatchBolusWhileOneIsDeliveredIsInProgress() async throws {
+        let gate = DeliveryGate()
+        let actions = watchActions { _ in await gate.wait() }
+        let first = Task { try await actions.host.smartwatchManager(actions.watch, deliverBolus: 1, request: nil) }
+        while !(await gate.isWaiting) { await Task.yield() }
+        await assertRefused(.inProgress) { _ = try await actions.host.smartwatchManager(actions.watch, deliverBolus: 1, request: nil) }
+        await gate.open()
+        let delivered = try await first.value
+        XCTAssertEqual(delivered, 1)
+        XCTAssertEqual(actions.boluses.value.count, 1)
+    }
+
+    /// Amounts that aren't finite and positive never reach the pump.
+    func testInvalidBolusAmountsAreRefused() async {
+        let actions = watchActions()
+        for units in [0, -1, .nan, .infinity] {
+            await assertRefused(.invalidAmount) { _ = try await actions.host.smartwatchManager(actions.watch, deliverBolus: units, request: nil) }
+        }
+        XCTAssertTrue(actions.boluses.value.isEmpty)
+    }
+
+    /// Without a maximum bolus there is nothing to check against, so nothing is delivered.
+    func testNoWatchBolusWithoutAMaximumBolus() async {
+        let actions = watchActions(maximumBolus: nil)
+        await assertRefused(.refusedByHost("no maximum bolus is set")) { _ = try await actions.host.smartwatchManager(actions.watch, deliverBolus: 1, request: nil) }
+        XCTAssertTrue(actions.boluses.value.isEmpty)
+    }
+
+    /// The maximum bolus applies to the amount asked for, and to the amount after
+    /// rounding to the pump's volumes, whichever way the pump rounds.
+    func testTheMaximumBolusAppliesBeforeAndAfterRounding() async throws {
+        let actions = watchActions(maximumBolus: 2.75)
+        // Asked for more than the maximum; rounding down (to 3 U) would bring it closer.
+        await assertRefused(.exceedsMaximum) { _ = try await actions.host.smartwatchManager(actions.watch, deliverBolus: 3.4, request: nil) }
+        // Asked for less, but a pump that rounds up would deliver 3 U, over the maximum.
+        pumpManager.bolusRounding = { $0.rounded(.up) }
+        await assertRefused(.exceedsMaximum) { _ = try await actions.host.smartwatchManager(actions.watch, deliverBolus: 2.5, request: nil) }
+        XCTAssertTrue(actions.boluses.value.isEmpty)
+        // Within the maximum before and after rounding: delivered as rounded (down to 2 U).
+        pumpManager.bolusRounding = nil
+        let delivered = try await actions.host.smartwatchManager(actions.watch, deliverBolus: 2.75, request: nil)
+        XCTAssertEqual(delivered, 2)
+    }
+
+    /// An amount that rounds to 0 U on this pump is refused rather than sent as nothing.
+    func testABolusThatRoundsToZeroIsRefused() async {
+        let actions = watchActions()
+        await assertRefused(.invalidAmount) { _ = try await actions.host.smartwatchManager(actions.watch, deliverBolus: 0.5, request: nil) }
+        XCTAssertTrue(actions.boluses.value.isEmpty)
+    }
+
+    /// A pump error, uncertain delivery included, reaches the plugin as `.deliveryFailed`.
+    func testAPumpErrorIsDeliveryFailed() async {
+        let actions = watchActions { _ in throw PumpManagerError.communication(nil) }
+        do {
+            _ = try await actions.host.smartwatchManager(actions.watch, deliverBolus: 1, request: nil)
+            XCTFail("Expected deliveryFailed")
+        } catch SmartwatchActionError.deliveryFailed {
+        } catch {
+            XCTFail("Unexpected \(error)")
+        }
+        XCTAssertEqual(actions.boluses.value.count, 1, "the pump was asked")
+    }
+
+    /// The bolus is delivered with the watch request, kept as the plugin's own.
+    func testAWatchBolusIsDeliveredWithItsRequest() async throws {
+        let actions = watchActions()
+        let request = DoseMetadata.RemoteRequest(serviceIdentifier: "Other", requestId: "A1B2C3D4", requester: "Watch", requestedAt: Date())
+        _ = try await actions.host.smartwatchManager(actions.watch, deliverBolus: 2, request: request)
+        XCTAssertEqual(actions.boluses.value.first?.units, 2)
+        XCTAssertEqual(actions.boluses.value.first?.request?.requestId, "A1B2C3D4")
+        XCTAssertEqual(actions.boluses.value.first?.request?.serviceIdentifier, MockSmartwatchManager.pluginIdentifier)
+    }
+
+    /// Loop starts a preset by name, so a preset that shares its name with another is refused.
+    func testAPresetWhoseNameIsSharedIsRefused() async throws {
+        let settings = TemporaryPresetSettings(targetRange: nil, insulinNeedsScaleFactor: 0.5)
+        let first = TemporaryPreset(symbol: "🏃", name: "Run", settings: settings, duration: .finite(.hours(1)))
+        let second = TemporaryPreset(symbol: "🏃‍♀️", name: "Run", settings: settings, duration: .finite(.hours(2)))
+        let unique = TemporaryPreset(symbol: "🚲", name: "Ride", settings: settings, duration: .finite(.hours(1)))
+        let actions = watchActions(presets: [first, second, unique])
+        await assertRefused(.failed("another preset has the same name")) { try await actions.host.smartwatchManager(actions.watch, enactOverride: first.id) }
+        try await actions.host.smartwatchManager(actions.watch, enactOverride: unique.id)
+        XCTAssertEqual(actions.presetsStarted.value, ["Ride"])
     }
 }

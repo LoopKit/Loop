@@ -43,6 +43,14 @@ class MockPumpManager: PumpManager {
 
     var supportedBolusVolumes: [Double] = [1,2,3]
 
+    /// Rounds bolus volumes another way than down to `supportedBolusVolumes`, like a
+    /// pump that rounds up; `nil` for the default.
+    var bolusRounding: ((Double) -> Double)?
+
+    func roundToSupportedBolusVolume(units: Double) -> Double {
+        bolusRounding?(units) ?? (supportedBolusVolumes.filter { $0 <= units }.max() ?? 0)
+    }
+
     var supportedMaximumBolusVolumes: [Double] = [1,2,3]
 
     var maximumBasalScheduleEntryCount: Int = 24
