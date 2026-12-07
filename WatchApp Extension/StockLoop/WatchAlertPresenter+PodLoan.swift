@@ -11,18 +11,6 @@ import LoopCore
 import UserNotifications
 
 extension WatchAlertPresenter {
-    /// A failed pump's alert: the usual Open, plus Deactivate Pod, which opens the app on its confirmation.
-    static let failedDeviceCategory = "sportmode.failedDevice"
-    static let deactivateAction = "sportmode.deactivateFailedDevice"
-
-    static func failedDeviceNotificationCategory() -> UNNotificationCategory {
-        let deactivate = UNNotificationAction(identifier: deactivateAction,
-                                              title: NSLocalizedString("Deactivate Pod", comment: "Watch notification action on a faulted pod's alarm: opens the app to confirm deactivating it"),
-                                              options: [.foreground, .destructive])
-        return UNNotificationCategory(identifier: failedDeviceCategory, actions: notificationCategory().actions + [deactivate],
-                                      intentIdentifiers: [], options: .customDismissAction)
-    }
-
     /// What the wrist may not present with, logged at loan start: during a loan it is the only alarm.
     static func logAuthorization(_ context: String) {
         UNUserNotificationCenter.current().getNotificationSettings { s in

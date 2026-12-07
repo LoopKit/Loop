@@ -32,7 +32,8 @@ extension PodLoanWatchController {
         }
         sendMessage(.doseRecordBatch(DoseRecordBatch(epoch: epoch, events: events, tombstones: tombstones,
                                                      odometer: odometer, sentAt: self.now(),
-                                                     seizeToken: persisted.seizeToken)))
+                                                     seizeToken: persisted.seizeToken,
+                                                     pumpState: pumpStateReport())))
     }
 
     /// Once per completed cycle, including cycles that recorded nothing.
