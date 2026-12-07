@@ -70,10 +70,9 @@ extension PodLoanWatchController {
                 self.handbackTimedOut(unreachable: true)
                 if let epoch = self.epoch { self.endRefusedForSilence = (epoch, tappedAt) }
             case .tell(.podDeactivatedPhoneAway):
+                // The loan stays open with its records; the End is offered again when the phone is
+                // back in reach (`noteReachabilityChanged`, row 27).
                 self.handbackTimedOut(unreachable: true)
-                // Queued, and by push where it can: the phone ends Sport Mode when it hears (row 27).
-                self.sendHoldsPodStatusReport(reason: "the pod is deactivated and the phone did not answer the End")
-                if !self.isPhoneReachable() { self.pushHoldsPodStatusReport() }
             default:
                 break
             }
@@ -227,7 +226,7 @@ extension PodLoanWatchController {
             issueProtocolAlert(title: NSLocalizedString("End Not Confirmed", comment: "Watch alert title: the phone has not confirmed a hand-back"),
                                body: NSLocalizedString("Neither device is looping. Reclaim the pod on the iPhone.", comment: "Watch alert body: released but unconfirmed hand-back"))
         } else {
-            let after = podDeactivatedHere ? "the pod is deactivated; the phone ends Sport Mode when it hears" : "Sport Mode continues on the watch"
+            let after = podDeactivatedHere ? "the pod is deactivated; the End is offered again when the phone is in reach" : "Sport Mode continues on the watch"
             SportLog.event("loan", "hand-back \(why); \(after)\(wedgeNote)")
         }
         // A link stuck one way, while the loan is still live and the watch still doses: a normal
@@ -317,9 +316,9 @@ extension PodLoanWatchController {
         // After a revoke's teardown, use the total captured before it.
         var odometer: LoanOdometerSnapshot?
         if let start = deliveredAtTakeover,
-           let latest = pumpOdometer?.deliveredUnits?.units ?? revokeCapturedDelivered {
+           let latest = pumpOdometer?.deliveredUnits?.units ?? revokeCapturedDelivered ?? persisted.ledgerLast?.units {
             odometer = LoanOdometerSnapshot(deliveredAtStart: start, deliveredLatest: latest,
-                                            asOf: pumpOdometer?.deliveredUnits?.at ?? revokeCapturedDeliveredAt,
+                                            asOf: pumpOdometer?.deliveredUnits?.at ?? revokeCapturedDeliveredAt ?? persisted.ledgerLast?.at,
                                             deliveredAtStartAt: persisted.deliveredAtTakeoverAt)
         }
         let offerEvents = journal.unackedEvents()
@@ -340,7 +339,7 @@ extension PodLoanWatchController {
             seizeToken: persisted.seizeToken,
 
             lastLoopCompleted: loopManager.lastLoopCompleted,
-            podDeactivated: persisted.podDeactivatedEpoch == epoch)
+            pumpState: pumpStateReport())
         if offer.released == true, finalOfferSentAt == nil { finalOfferSentAt = self.now() }
         handbackResendCount += 1
 
@@ -644,7 +643,7 @@ extension PodLoanWatchController {
             knowsGrant: true,
             podReachable: phase == .active ? podReachedLately : nil,
             loanStartedAt: persisted.deliveredAtTakeoverAt,
-            podDeactivated: persisted.podDeactivatedEpoch == current)
+            pumpState: pumpStateReport())
         sendMessage(.statusReport(report))
     }
 
@@ -671,50 +670,15 @@ extension PodLoanWatchController {
 
 extension PodLoanWatchController {
 
-    /// The name for ending the pod while it has failed for good (the pump manager is inoperable); nil
-    /// otherwise.
-    var failedPodDeactivationTitle: String? {
-        guard phase == .active, !podDeactivatedHere, pumpControl?.isInoperable == true else { return nil }
-        return NSLocalizedString("Deactivate Pod", comment: "Watch glance: the action that deactivates a faulted pod from the watch")
-    }
-
     var podDeactivatedHere: Bool {
         epoch != nil && persisted.podDeactivatedEpoch == epoch
     }
 
-    /// The looper's Deactivate: the pod is ended and forgotten, its last delivery booked here as the
-    /// kit books it, and Sport Mode ends.
-    func deactivateFailedPod() {
-        DispatchQueue.main.async {
-            guard !self.deactivatingPod, self.failedPodDeactivationTitle != nil, let control = self.pumpControl else { return }
-            self.deactivatingPod = true
-            self.podDeactivationError = nil
-            self.notifyUI()
-            SportLog.event("loan", "deactivating the faulted pod from the watch: \(self.pumpFaultDescription ?? "no fault text")")
-            // Read before the pod is forgotten: the hand-back's insulin check rules on it.
-            let reading = self.pumpOdometer?.deliveredUnits
-            Task {
-                do {
-                    try await control.deactivateFailedDevice()
-                    await MainActor.run { self.podWasDeactivated(lastReading: reading) }
-                } catch {
-                    await MainActor.run {
-                        self.deactivatingPod = false
-                        self.podDeactivationError = error.localizedDescription
-                        SportLog.event("loan", "deactivating the pod failed, so it stays: \(error)")
-                        self.notifyUI()
-                    }
-                }
-            }
-        }
-    }
-
-    private func podWasDeactivated(lastReading: (units: Double, at: Date)?) {
-        deactivatingPod = false
+    /// The pod is gone from the pump manager (`considerPodGone`): Sport Mode ends. The hand-back's
+    /// delivered total is the last reading this watch tracked, since there is no pod left to read.
+    func podWasDeactivated() {
         guard phase == .active, let current = epoch else { return }
         updateState { $0.podDeactivatedEpoch = current }
-        revokeCapturedDelivered = lastReading?.units
-        revokeCapturedDeliveredAt = lastReading?.at
         // Stopped on purpose: no Loop Failure ladder while the End reaches the phone.
         LoopStallWatchdog.disarm()
         SportLog.event("loan", "the pod is deactivated; Sport Mode ends")

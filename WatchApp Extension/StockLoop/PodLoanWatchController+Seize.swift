@@ -66,7 +66,14 @@ extension PodLoanWatchController {
     /// stands aside. Reachability only prompts the message; nothing is decided on it.
     func noteReachabilityChanged(_ reachable: Bool) {
         DispatchQueue.main.async {
-            guard reachable, self.phase == .active, self.persisted.seizeToken != nil, !self.handbackRequested else { return }
+            guard reachable, self.phase == .active, !self.handbackRequested else { return }
+            // The pod was deactivated here and the End found no phone: offered again now that one is in reach.
+            if self.podDeactivatedHere {
+                SportLog.event("loan", "the phone is in reach: offering the End again, the pod is deactivated")
+                self.beginHandback(trigger: .podDeactivated)
+                return
+            }
+            guard self.persisted.seizeToken != nil else { return }
             self.sendHoldsPodStatusReport(reason: "the phone is in reach")
         }
     }
@@ -85,11 +92,12 @@ extension PodLoanWatchController {
             SportLog.event("push", "the phone was not told by push: it has no push key set up")
             return
         }
-        guard let token = persisted.seizeToken, let report = holdsPodStatusReport() else { return }
+        guard let token = persisted.seizeToken, let report = holdsPodStatusReport(forPush: true) else { return }
         LoanPushSender.send(LoanPush(token: token, sentAt: now(), message: .statusReport(report)), to: reach)
     }
 
-    private func holdsPodStatusReport() -> StatusReport? {
+    /// A push must stay small, so it goes without the pump's state.
+    private func holdsPodStatusReport(forPush: Bool = false) -> StatusReport? {
         guard phase == .active, let current = epoch else { return nil }
         return StatusReport(
             epoch: current,
@@ -100,7 +108,7 @@ extension PodLoanWatchController {
             knowsGrant: true,
             podReachable: podReachedLately,
             loanStartedAt: persisted.deliveredAtTakeoverAt,
-            podDeactivated: persisted.podDeactivatedEpoch == current)
+            pumpState: forPush ? nil : pumpStateReport())
     }
 
     /// Latest-only: a new copy replaces the old.

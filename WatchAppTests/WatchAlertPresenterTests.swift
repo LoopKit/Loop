@@ -16,14 +16,22 @@ import LoopCore
 final class WatchAlertPresenterTests: XCTestCase {
 
     private var scheduler: RecordingWristAlertScheduler!
+    private var registered: Set<UNNotificationCategory> = []
+    private let suite = "WatchAlertPresenterTests"
 
     override func setUp() {
         super.setUp()
         scheduler = RecordingWristAlertScheduler()
         WristAlerts.scheduler = scheduler
+        registered = []
+        WatchAlertPresenter.setCategories = { [unowned self] in self.registered = $0 }
+        WatchAlertPresenter.defaults = UserDefaults(suiteName: suite)!
     }
 
     override func tearDown() {
+        WatchAlertPresenter.setCategories = { UNUserNotificationCenter.current().setNotificationCategories($0) }
+        WatchAlertPresenter.defaults.removePersistentDomain(forName: suite)
+        WatchAlertPresenter.defaults = .standard
         WristAlerts.scheduler = UNUserNotificationCenter.current()
         scheduler = nil
         super.tearDown()
@@ -64,6 +72,68 @@ final class WatchAlertPresenterTests: XCTestCase {
         WatchAlertPresenter.present(alert("reservoirLow", level: .timeSensitive))
         XCTAssertEqual(scheduler.pending.first?.content.interruptionLevel, .timeSensitive,
                        "a low reservoir is urgent, not critical — it must not cry wolf")
+    }
+
+    // MARK: - The alert's own actions
+
+    private func faultAlert(actions: [LoopKit.Alert.UserAlertAction]) -> LoopKit.Alert {
+        let content = LoopKit.Alert.Content(title: "Pod Fault", body: "Insulin delivery stopped.", actions: actions)
+        return LoopKit.Alert(identifier: .init(managerIdentifier: "Omnipod", alertIdentifier: "podFault"),
+                             foregroundContent: content, backgroundContent: content, trigger: .immediate)
+    }
+
+    private let ok = LoopKit.Alert.UserAlertAction(label: "OK", identifier: "acknowledge")
+    private let deactivate = LoopKit.Alert.UserAlertAction(label: "Deactivate Pod", identifier: "deactivatePod", style: .destructive)
+
+    /// An alert that only asks to be acknowledged keeps the watch's plain category: Open.
+    func testAnAlertWithOnlyAnAcknowledgementHasNoButtonsOfItsOwn() {
+        XCTAssertTrue(WatchAlertPresenter.deviceActions(of: faultAlert(actions: [ok]).backgroundContent).isEmpty)
+        XCTAssertTrue(WatchAlertPresenter.deviceActions(of: faultAlert(actions: [.default]).backgroundContent).isEmpty)
+
+        WatchAlertPresenter.present(faultAlert(actions: [ok]))
+        XCTAssertEqual(scheduler.pending.first?.content.categoryIdentifier, WatchAlertPresenter.category)
+        XCTAssertTrue(registered.isEmpty, "nothing new to register")
+    }
+
+    /// The alert's own actions become its notification's buttons, beside Open, under the alert's labels.
+    func testAnAlertsOwnActionsBecomeItsButtons() throws {
+        let category = WatchAlertPresenter.notificationCategory(for: [deactivate])
+
+        XCTAssertEqual(category.actions.map(\.title), ["Open", "Deactivate Pod"])
+        let button = try XCTUnwrap(category.actions.last)
+        XCTAssertTrue(button.options.contains(.destructive))
+        XCTAssertTrue(button.options.contains(.foreground), "the app comes to the front for what the action starts")
+        XCTAssertEqual(WatchAlertPresenter.deviceActionIdentifier(for: button.identifier), "deactivatePod",
+                       "the button gives back the alert's own action identifier")
+    }
+
+    /// Open, a tap and a dismissal are not actions of the alert.
+    func testTheWatchsOwnResponsesAreNotAlertActions() {
+        XCTAssertNil(WatchAlertPresenter.deviceActionIdentifier(for: NotificationManager.Action.acknowledgeAlert.rawValue))
+        XCTAssertNil(WatchAlertPresenter.deviceActionIdentifier(for: UNNotificationDefaultActionIdentifier))
+        XCTAssertNil(WatchAlertPresenter.deviceActionIdentifier(for: UNNotificationDismissActionIdentifier))
+    }
+
+    /// The category is registered before the notification is posted, with the plain one kept.
+    func testAnAlertWithActionsIsPostedUnderItsRegisteredCategory() {
+        WatchAlertPresenter.present(faultAlert(actions: [ok, deactivate]))
+
+        let expected = WatchAlertPresenter.categoryIdentifier(for: [deactivate])
+        XCTAssertEqual(scheduler.pending.first?.content.categoryIdentifier, expected)
+        XCTAssertEqual(Set(registered.map(\.identifier)), [WatchAlertPresenter.category, expected])
+    }
+
+    /// Same identifier, another label (the pod's Try Again): a category of its own, and the first stays
+    /// registered. A relaunch registers both again.
+    func testEachSetOfActionsKeepsItsCategoryAcrossALaunch() {
+        let tryAgain = LoopKit.Alert.UserAlertAction(label: "Try Again", identifier: "deactivatePod", style: .destructive)
+        WatchAlertPresenter.present(faultAlert(actions: [ok, deactivate]))
+        WatchAlertPresenter.present(faultAlert(actions: [ok, tryAgain]))
+        XCTAssertEqual(registered.count, 3)
+
+        registered = []
+        WatchAlertPresenter.registerCategories()
+        XCTAssertEqual(registered.count, 3, "as at launch")
     }
 
     /// Retracting is how a driver says the condition cleared. An alarm left standing after the

@@ -92,12 +92,6 @@ extension PodLoanPhoneController {
             tellLooper(tell)
             reclaimNow(onSilence: true)
         case .takeOnTap:
-            // A loan this phone never lent, whose pod the watch deactivated (row 27): stop it and forget the pod.
-            if !podIsOnLoan, let claimEpoch, persisted.podDeactivatedOnWatch != nil {
-                sendMessage(.revoke(Revoke(epoch: claimEpoch)))
-                reclaimPodConnection()
-                return
-            }
             // Taking back a loan this phone only inferred: its stop may not name the watch's loan (row 28
             // with the watch unheard), so the time is kept, and a claim to a loan started before it is a
             // revived one, refused with the stop (row 19).

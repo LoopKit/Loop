@@ -28,6 +28,29 @@ extension PodLoanWatchController: PumpManagerDelegate {
         pumpStateStore.wrappedValue = pumpManager.watchRawValue
         reportPumpFaultOnce()
         considerOtherController()
+        considerPodGone()
+    }
+
+    /// The pump manager's state as the phone's can take it on (`syncDeviceState`): sent with records,
+    /// status reports and hand-back offers while this watch holds the pod.
+    func pumpStateReport() -> Data? {
+        guard phase == .active, let export = (pumpManager as? DeviceConfigurationSharing)?.exportConfiguration() else { return nil }
+        return try? PropertyListSerialization.data(fromPropertyList: export.rawValue, format: .binary, options: 0)
+    }
+
+    /// This watch took a pod over and its pump manager now has none: no delivered total to give.
+    var pumpHasNoPod: Bool {
+        guard pumpManager != nil, deliveredAtTakeover != nil, let odometer = pumpOdometer else { return false }
+        return odometer.deliveredUnits == nil
+    }
+
+    /// The pump manager lost its pod during the loan: the looper deactivated the faulted pod from its
+    /// alert. Nothing is left to loop, so Sport Mode ends (rows 26 and 27). Once per loan.
+    func considerPodGone() {
+        DispatchQueue.main.async {
+            guard self.phase == .active, !self.podDeactivatedHere, self.pumpHasNoPod else { return }
+            self.podWasDeactivated()
+        }
     }
 
     /// The phone hears of a fault once per loan, without waiting to be asked.

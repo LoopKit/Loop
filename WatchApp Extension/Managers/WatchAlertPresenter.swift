@@ -29,9 +29,11 @@ enum WatchAlertPresenter {
         requestIdentifier.hasPrefix(requestPrefix)
     }
 
-    /// Uses `backgroundContent`; a `.repeating` trigger becomes a repeating notification. `category` is for an
-    /// alert that offers more than Open.
-    static func present(_ alert: LoopKit.Alert, category: String? = nil) {
+    /// Uses `backgroundContent`; a `.repeating` trigger becomes a repeating notification. An alert with
+    /// actions of its own gets them as buttons, beside Open.
+    static func present(_ alert: LoopKit.Alert) {
+        let actions = deviceActions(of: alert.backgroundContent)
+        let category = actions.isEmpty ? nil : registerCategory(for: actions)
         let content = UNMutableNotificationContent()
         content.title = alert.backgroundContent.title
         content.body = alert.backgroundContent.body
@@ -64,6 +66,73 @@ enum WatchAlertPresenter {
     /// Withdraws a pending or delivered alert when the condition clears.
     static func retract(_ identifier: LoopKit.Alert.Identifier) {
         remove([requestIdentifier(for: identifier)])
+    }
+
+    // MARK: - The alert's own actions
+
+    /// The alert's actions other than its acknowledgement: LoopKit's "acknowledge", and the plain OK an
+    /// alert has when it names no actions.
+    static func deviceActions(of content: LoopKit.Alert.Content) -> [LoopKit.Alert.UserAlertAction] {
+        content.actions.filter {
+            $0.identifier != "acknowledge" && $0.identifier != LoopKit.Alert.UserAlertAction.default.identifier
+        }
+    }
+
+    private static let actionPrefix = "watch.alert.action."
+    private static let actionCategoryPrefix = "watch.alert.actions:"
+
+    /// One category per set of actions, named from them, so alerts with the same buttons share it.
+    static func categoryIdentifier(for actions: [LoopKit.Alert.UserAlertAction]) -> String {
+        actionCategoryPrefix + actions.map { "\($0.identifier)/\($0.label)/\($0.style.rawValue)" }.joined(separator: ",")
+    }
+
+    /// Open, then the alert's own buttons. Each opens the app: what it starts (an exchange with the pod)
+    /// runs with the app in front.
+    static func notificationCategory(for actions: [LoopKit.Alert.UserAlertAction]) -> UNNotificationCategory {
+        let buttons = actions.map { action in
+            UNNotificationAction(identifier: actionPrefix + action.identifier, title: action.label,
+                                 options: action.style == .destructive ? [.foreground, .destructive] : .foreground)
+        }
+        return UNNotificationCategory(identifier: categoryIdentifier(for: actions),
+                                      actions: notificationCategory().actions + buttons,
+                                      intentIdentifiers: [], options: .customDismissAction)
+    }
+
+    /// The alert action a notification button stands for; nil for Open, a tap and a dismissal.
+    static func deviceActionIdentifier(for notificationAction: String) -> String? {
+        notificationAction.hasPrefix(actionPrefix) ? String(notificationAction.dropFirst(actionPrefix.count)) : nil
+    }
+
+    /// Registers the system's categories; tests substitute a recorder.
+    static var setCategories: (Set<UNNotificationCategory>) -> Void = {
+        UNUserNotificationCenter.current().setNotificationCategories($0)
+    }
+
+    /// The action sets seen so far, kept across launches: a notification still on the watch after a
+    /// relaunch keeps its buttons only while its category is registered.
+    private static let savedActionSetsKey = "WatchAlertPresenter.actionSets"
+    static var defaults: UserDefaults = .standard
+
+    private static func savedActionSets() -> [[LoopKit.Alert.UserAlertAction]] {
+        guard let data = defaults.data(forKey: savedActionSetsKey) else { return [] }
+        return (try? JSONDecoder().decode([[LoopKit.Alert.UserAlertAction]].self, from: data)) ?? []
+    }
+
+    /// Every category the watch's alerts use: Open alone, and one per action set seen. Called at launch,
+    /// and whenever an alert brings a new set; setting categories replaces them all.
+    static func registerCategories() {
+        setCategories(Set([notificationCategory()] + savedActionSets().map(notificationCategory(for:))))
+    }
+
+    /// The category for these actions, registered before the notification that uses it is posted.
+    private static func registerCategory(for actions: [LoopKit.Alert.UserAlertAction]) -> String {
+        var sets = savedActionSets()
+        if !sets.contains(actions) {
+            sets.append(actions)
+            defaults.set(try? JSONEncoder().encode(sets), forKey: savedActionSetsKey)
+        }
+        registerCategories()
+        return categoryIdentifier(for: actions)
     }
 
     // MARK: - Acknowledgement
