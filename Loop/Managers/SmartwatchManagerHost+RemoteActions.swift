@@ -160,6 +160,8 @@ extension SmartwatchManagerHost {
     /// Mutes Loop's alerts for a request from the watch, like Mute All Alerts in
     /// Settings: the duration is one Loop offers (the shortest that covers the
     /// request), and the mute shows on the phone with its Unmute button.
+    /// Like Mute All Alerts, it silences every alert on the phone, urgent low
+    /// included.
     func smartwatchManager(_ manager: SmartwatchManager, muteAlertsFor duration: TimeInterval) async throws -> Date {
         guard isCurrentWatch(manager) else {
             logWatchRequest(manager, type: .error, "Mute request from the watch refused: the request isn't from the current watch")
