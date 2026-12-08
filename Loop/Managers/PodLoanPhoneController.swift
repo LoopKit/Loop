@@ -215,6 +215,7 @@ final class PodLoanPhoneController {
         loanStartedAt = nil
         reclaimPodConnection()
         state = .owner
+        holdControlWhileHoldingPod("a loan that never started")
         if let alert = alert { deps.issueNotice(alert.title, alert.body) }
     }
 
@@ -273,7 +274,10 @@ final class PodLoanPhoneController {
         }
 
         deps.whenProtectedDataAvailable { [weak self] in
-            DispatchQueue.main.async { self?.settleEstimatesAtLaunch() }
+            DispatchQueue.main.async {
+                self?.settleEstimatesAtLaunch()
+                self?.holdControlWhileHoldingPod("at launch")
+            }
         }
 
         if podIsOnLoan {
