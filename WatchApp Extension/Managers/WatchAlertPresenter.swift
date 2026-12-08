@@ -30,7 +30,7 @@ enum WatchAlertPresenter {
     }
 
     /// Uses `backgroundContent`; a `.repeating` trigger becomes a repeating notification. An alert with
-    /// actions of its own gets them as buttons, beside Open.
+    /// actions of its own gets them as its buttons, in place of Open.
     static func present(_ alert: LoopKit.Alert) {
         let actions = deviceActions(of: alert.backgroundContent)
         let category = actions.isEmpty ? nil : registerCategory(for: actions)
@@ -86,16 +86,23 @@ enum WatchAlertPresenter {
         actionCategoryPrefix + actions.map { "\($0.identifier)/\($0.label)/\($0.style.rawValue)" }.joined(separator: ",")
     }
 
-    /// Open, then the alert's own buttons. Each opens the app: what it starts (an exchange with the pod)
-    /// runs with the app in front.
+    /// The alert's own buttons, first in the list and without Open: a tap on the notification opens the
+    /// app as Open would. Each button opens the app: what it starts (an exchange with the pod) runs with
+    /// the app in front.
     static func notificationCategory(for actions: [LoopKit.Alert.UserAlertAction]) -> UNNotificationCategory {
         let buttons = actions.map { action in
             UNNotificationAction(identifier: actionPrefix + action.identifier, title: action.label,
                                  options: action.style == .destructive ? [.foreground, .destructive] : .foreground)
         }
         return UNNotificationCategory(identifier: categoryIdentifier(for: actions),
-                                      actions: notificationCategory().actions + buttons,
+                                      actions: buttons,
                                       intentIdentifiers: [], options: .customDismissAction)
+    }
+
+    /// An alert posted with buttons of its own is answered only by one of them: a tap or a dismissal
+    /// leaves it, and a reminder of it, in place, so its buttons stay in reach.
+    static func hasOwnButtons(_ content: UNNotificationContent) -> Bool {
+        content.categoryIdentifier.hasPrefix(actionCategoryPrefix)
     }
 
     /// The alert action a notification button stands for; nil for Open, a tap and a dismissal.
@@ -144,7 +151,8 @@ enum WatchAlertPresenter {
         return UNNotificationCategory(identifier: category, actions: [open], intentIdentifiers: [], options: .customDismissAction)
     }
 
-    /// Open, a tap and a dismissal all acknowledge: unlike the phone, the app on screen does not ask again.
+    /// Open, a tap and a dismissal all acknowledge an alert with no buttons of its own: unlike the phone,
+    /// the app on screen does not ask again.
     static func acknowledges(_ actionIdentifier: String) -> Bool {
         actionIdentifier == NotificationManager.Action.acknowledgeAlert.rawValue
             || actionIdentifier == UNNotificationDefaultActionIdentifier

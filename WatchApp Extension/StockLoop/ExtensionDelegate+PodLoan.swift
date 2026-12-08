@@ -94,6 +94,12 @@ extension ExtensionDelegate {
               let identifier = WatchAlertPresenter.alertIdentifier(in: request.content.userInfo) else { return true }
         let pumpResponder = await stockLoopSession?.loanController.pumpAlertResponder(for: identifier.managerIdentifier)
         let deviceResponder = pumpResponder ?? WatchCGMHost.shared.alertResponder(for: identifier.managerIdentifier)
+        // A tap or a dismissal does not answer an alert that has buttons of its own while its manager is
+        // here: the alert and its reminder stay, so the buttons come back.
+        if deviceAction == nil, deviceResponder != nil, WatchAlertPresenter.hasOwnButtons(request.content) {
+            SportLog.event("alert", "alert \(identifier.value) opened or dismissed on the watch; it has buttons of its own, so it stays")
+            return true
+        }
         if let deviceAction, let deviceResponder {
             // As issued, from the store; one not recorded here goes as the notification shows it.
             let issued = await stockLoopSession?.stack.loopManager.issuedAlert(identifier)

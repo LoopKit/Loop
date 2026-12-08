@@ -140,6 +140,16 @@ extension PodLoanPhoneController {
         }
     }
 
+    /// A release belongs to a loan or a stand-aside: while this phone holds the pod, its driver is not
+    /// left let go, or it refuses every command, pairing a new pod included. Checked at launch and when
+    /// a loan ends without a hand-back, the routes that can leave it let go.
+    func holdControlWhileHoldingPod(_ when: String) {
+        guard controlRole == .holdsPod, !reclaimSyncing,
+              let control = deps.pumpManager() as? ExclusiveDeviceControl, control.isControlReleased else { return }
+        PhoneLog.event("mirror", "the pod driver was still let go while this phone holds the pod (\(when)); taking control")
+        takePod(control)
+    }
+
     private func takePod(_ control: ExclusiveDeviceControl) {
         let wasReleased = control.isControlReleased
         control.takeControl()

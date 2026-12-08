@@ -244,7 +244,8 @@ final class PodLoanPhoneControllerTests: XCTestCase {
         pump = LendableMockPumpManager()
         MockPumpManager.testConnectionReleased = false
         MockPumpManager.testKeepsControl = false
-        MockPumpManager.testOdometer = nil
+        // A pod is on: a pump with no delivered total has none, and a Start is refused.
+        MockPumpManager.testOdometer = 50
         MockPumpManager.testOdometerAt = nil
         MockPumpManager.testPodFaulted = false
         MockPumpManager.testOtherControllerAt = nil
@@ -870,6 +871,8 @@ final class PodLoanPhoneControllerTests: XCTestCase {
     func testForceReclaimReturnsToOwner() throws {
         let controller = makeController()
         establishLoan(controller)
+        // No delivered total from here: the take-back has nothing to check against.
+        MockPumpManager.testOdometer = nil
         controller.reclaimNow()
         waitForState(controller, .owner)
         XCTAssertFalse(MockPumpManager.testConnectionReleased, "pod reclaimed on force")
@@ -2297,6 +2300,29 @@ final class PodLoanPhoneControllerTests: XCTestCase {
 
     /// Sport Mode doses from the watch's own CGM reading: with Read on Apple Watch off, Start is refused
     /// with the setting named, and the pod stays.
+    /// No pod (deactivated on the watch, or none paired): nothing to lend, so the Start is refused with a
+    /// reason the watch shows, and the pod driver is not let go.
+    func testStartIsRefusedWithNoPod() throws {
+        MockPumpManager.testOdometer = nil
+        let controller = makeController()
+        let sent = expectSend()
+        controller.handleIncoming(userInfo: try LoanMessage.request(LoanRequest(watchBuild: "t")).transportDictionary())
+        wait(for: [sent], timeout: 5)
+        guard case .denied(let refusal)? = lastSent() else { return XCTFail("expected a refusal") }
+        XCTAssertTrue(refusal.reason.contains("Pair a new pod"), "the watch shows this reason as-is, so it must say what to do")
+        XCTAssertEqual(controller.state, .owner)
+        XCTAssertFalse(MockPumpManager.testConnectionReleased, "nothing was lent, so nothing was let go")
+    }
+
+    /// A phone that holds the pod but finds its driver let go at launch (a loan that ended without taking
+    /// control back) takes control: a driver left let go refuses every command, pairing included.
+    func testAPhoneHoldingThePodTakesControlBackAtLaunch() throws {
+        MockPumpManager.testConnectionReleased = true
+        let controller = makeController()
+        waitUntil(timeout: 5, "control taken back") { !MockPumpManager.testConnectionReleased }
+        XCTAssertEqual(controller.state, .owner)
+    }
+
     func testStartIsRefusedWhileTheWatchDoesNotReadTheCGM() throws {
         let controller = makeController(watchReadsCGM: { false })
         let sent = expectSend()
