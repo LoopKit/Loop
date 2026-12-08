@@ -95,16 +95,27 @@ final class WatchAlertPresenterTests: XCTestCase {
         XCTAssertTrue(registered.isEmpty, "nothing new to register")
     }
 
-    /// The alert's own actions become its notification's buttons, beside Open, under the alert's labels.
+    /// The alert's own actions become its notification's buttons, under the alert's labels, with no Open
+    /// above them.
     func testAnAlertsOwnActionsBecomeItsButtons() throws {
         let category = WatchAlertPresenter.notificationCategory(for: [deactivate])
 
-        XCTAssertEqual(category.actions.map(\.title), ["Open", "Deactivate Pod"])
+        XCTAssertEqual(category.actions.map(\.title), ["Deactivate Pod"])
         let button = try XCTUnwrap(category.actions.last)
         XCTAssertTrue(button.options.contains(.destructive))
         XCTAssertTrue(button.options.contains(.foreground), "the app comes to the front for what the action starts")
         XCTAssertEqual(WatchAlertPresenter.deviceActionIdentifier(for: button.identifier), "deactivatePod",
                        "the button gives back the alert's own action identifier")
+    }
+
+    /// Only an alert posted with buttons of its own is left in place by a tap or a dismissal.
+    func testOnlyAnAlertWithButtonsOfItsOwnOutlastsATapOrADismissal() throws {
+        WatchAlertPresenter.present(faultAlert(actions: [ok, deactivate]))
+        XCTAssertTrue(WatchAlertPresenter.hasOwnButtons(try XCTUnwrap(scheduler.pending.first).content))
+
+        // Issued again under the same identifier, it replaces the first.
+        WatchAlertPresenter.present(faultAlert(actions: [ok]))
+        XCTAssertFalse(WatchAlertPresenter.hasOwnButtons(try XCTUnwrap(scheduler.pending.first).content))
     }
 
     /// Open, a tap and a dismissal are not actions of the alert.

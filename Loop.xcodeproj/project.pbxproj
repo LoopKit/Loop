@@ -592,6 +592,7 @@
 		BB7CE081302D82A800A03F53 /* InsulinBookTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB7CE080302D82A800A03F53 /* InsulinBookTests.swift */; };
 		5C7A1E01302D82A800A03F53 /* StockRunsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C7A1E00302D82A800A03F53 /* StockRunsTests.swift */; };
 		294A72DAEC84F7BD17DBBBF5 /* LoanHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 305A9DB231BAB48D79C199D7 /* LoanHistoryTests.swift */; };
+		C0F1A7E12F06000200AC0001 /* NoPodStartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0F1A7E12F06000200AC0002 /* NoPodStartTests.swift */; };
 		BC5C47547CCB49F9BA618108 /* StockLoopSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D15E99F644E4E50A306CA01 /* StockLoopSession.swift */; };
 		BDE04F37312A4F6C86EC7872 /* G7TimedConnectTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E489814AB551420DA40399A4 /* G7TimedConnectTests.swift */; };
 		5E12EA730000000000000049 /* PodReturnsWithUnknownDeliveryStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E12EA740000000000000049 /* PodReturnsWithUnknownDeliveryStateTests.swift */; };
@@ -1557,6 +1558,7 @@
 		BB7CE080302D82A800A03F53 /* InsulinBookTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsulinBookTests.swift; sourceTree = "<group>"; };
 		5C7A1E00302D82A800A03F53 /* StockRunsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockRunsTests.swift; sourceTree = "<group>"; };
 		305A9DB231BAB48D79C199D7 /* LoanHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LoanHistoryTests.swift"; sourceTree = "<group>"; };
+		C0F1A7E12F06000200AC0002 /* NoPodStartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoPodStartTests.swift; sourceTree = "<group>"; };
 		BE577A60A96B49F3A608001B /* PodLoanPhoneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PodLoanPhoneController.swift; path = Loop/Managers/PodLoanPhoneController.swift; sourceTree = SOURCE_ROOT; };
 		E90AACBD349B6B4DF8C52236 /* PodLoanPhoneController+Wiring.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PodLoanPhoneController+Wiring.swift"; path = "Loop/Managers/PodLoanPhoneController+Wiring.swift"; sourceTree = SOURCE_ROOT; };
 		5601535EB4FC12903ED69946 /* PodLoanPhoneController+Ledger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PodLoanPhoneController+Ledger.swift"; path = "Loop/Managers/PodLoanPhoneController+Ledger.swift"; sourceTree = SOURCE_ROOT; };
@@ -3197,6 +3199,7 @@
 				BB7CE080302D82A800A03F53 /* InsulinBookTests.swift */,
 				5C7A1E00302D82A800A03F53 /* StockRunsTests.swift */,
 				305A9DB231BAB48D79C199D7 /* LoanHistoryTests.swift */,
+				C0F1A7E12F06000200AC0002 /* NoPodStartTests.swift */,
 				9A7CE01B302D82A800A03F53 /* WatchdogArmingTests.swift */,
 				29791F50B72A7F84FE807E1C /* WatchAlertPresenterTests.swift */,
 				7955741DD3188107326A4B55 /* FirstContactNoteTests.swift */,
@@ -4810,6 +4813,7 @@
 				BB7CE081302D82A800A03F53 /* InsulinBookTests.swift in Sources */,
 				5C7A1E01302D82A800A03F53 /* StockRunsTests.swift in Sources */,
 				294A72DAEC84F7BD17DBBBF5 /* LoanHistoryTests.swift in Sources */,
+				C0F1A7E12F06000200AC0001 /* NoPodStartTests.swift in Sources */,
 				9A7CE02F302D82A800A03F53 /* WatchdogArmingTests.swift in Sources */,
 				18606676A16D24BF383CCCF8 /* WatchAlertPresenterTests.swift in Sources */,
 				DB66EB0397D54C94B49ADEF8 /* FirstContactNoteTests.swift in Sources */,

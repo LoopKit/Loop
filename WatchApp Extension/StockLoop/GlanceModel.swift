@@ -67,6 +67,8 @@ struct GlanceUIState {
     /// A sentence under the centre block, shown when something needs saying in words rather than
     /// numbers. Used on the idle page and while a hand-back waits for the phone.
     var idleNote: String? = nil
+    /// The phone has no pod to lend: Start is drawn unavailable.
+    var startUnavailable = false
 
     var phoneUnreachable: Bool = false
 
@@ -111,6 +113,11 @@ struct GlanceUIState {
 @MainActor
 final class GlanceViewModel: ObservableObject {
     @Published var state = GlanceUIState()
+
+    /// The failed pump's own controls (LoopKit's `PumpManagerWatchUI`), shown on this screen without a
+    /// tap while it has failed. Built once per pump manager, so the controls keep their own state.
+    @Published private(set) var pumpControls: AnyView?
+    private var pumpControlsManager: ObjectIdentifier?
 
     /// Hides the idle frame until the first controller snapshot is read.
     @Published var hasControllerState = false
@@ -365,6 +372,18 @@ final class GlanceViewModel: ObservableObject {
 
     /// The controller's phase picks the page; the loop's glance snapshot fills the numbers. Breadcrumbs
     /// name the step if main wedges here.
+    private func showPumpControls(failed: Bool, pump: PumpManager?) {
+        guard failed, let pump = pump as? PumpManagerWatchUI else {
+            if pumpControls != nil { pumpControls = nil; pumpControlsManager = nil }
+            return
+        }
+        let id = ObjectIdentifier(pump)
+        guard pumpControlsManager != id else { return }
+        pumpControlsManager = id
+        pumpControls = MainActor.assumeIsolated { pump.watchControlsView() }
+        SportLog.event("alert", "the failed pump's own controls are on the main screen")
+    }
+
     private func refresh(rebuildGlanceData: Bool = true) {
         guard !isPreview else { return }
         guard let session = ExtensionDelegate.sharedIfAvailable()?.stockLoopSession else { return }
@@ -385,7 +404,8 @@ final class GlanceViewModel: ObservableObject {
             // A sensor wait says what the sensor needs in the place of Start, so the sensor's note is not repeated.
             let wait = sensorWait(refusal: snap.startRefusal, now: Date())
             var idle = Self.idleState(context: ExtensionDelegate.sharedIfAvailable()?.loopManager.activeContext,
-                                      note: snap.lastIdleNote ?? (wait == nil ? sensorNote : nil), phoneHeardAt: snap.lastHeardFromPhoneAt)
+                                      note: snap.lastIdleNote ?? Self.noPodNote(ExtensionDelegate.sharedIfAvailable()?.loopManager.activeContext) ?? (wait == nil ? sensorNote : nil),
+                                      phoneHeardAt: snap.lastHeardFromPhoneAt)
             idle.sensorWait = wait
             idle.bgFromOldSensor = phoneReadingFromAnotherSensor
 
@@ -426,6 +446,7 @@ final class GlanceViewModel: ObservableObject {
             let wait = sensorWait(refusal: snap.startRefusal, now: Date())
             var restIdle = Self.idleState(context: ExtensionDelegate.sharedIfAvailable()?.loopManager.activeContext,
                                           note: snap.lastIdleNote
+                                            ?? Self.noPodNote(ExtensionDelegate.sharedIfAvailable()?.loopManager.activeContext)
                                             ?? (wait == nil ? sensorNote : nil)
                                             ?? NSLocalizedString("Records from the last session are waiting for your iPhone. You can still start.",
                                                                  comment: "Glance note while resting on a parked drain"))
@@ -506,6 +527,7 @@ final class GlanceViewModel: ObservableObject {
 
             // A failed pod's fault text; a deactivated one says what happens next.
             s.podFaultText = snap.podFault
+            showPumpControls(failed: snap.podFault != nil && !snap.podDeactivated, pump: session.loanController.pumpManager)
             if snap.podDeactivated {
                 s.podDeactivated = true
                 s.transientText = nil
@@ -532,6 +554,13 @@ final class GlanceViewModel: ObservableObject {
         NumberFormatter.glucoseFormatter(for: unit).string(from: quantity.doubleValue(for: unit)) ?? "—"
     }
 
+    /// The phone's own refusal, said before the tap while its pump has no device.
+    static func noPodNote(_ context: WatchContext?) -> String? {
+        context?.pumpHasDevice == false
+            ? NSLocalizedString("No pod on the iPhone. Pair a new pod there first.", comment: "Glance note under a greyed Start while the phone has no pod")
+            : nil
+    }
+
     /// No loan: the phone's last reading, labelled and dimmed.
     static func idleState(context: WatchContext?, note: String? = nil, phoneHeardAt: Date? = nil, now: Date = Date()) -> GlanceUIState {
         var s = GlanceUIState()
@@ -553,6 +582,8 @@ final class GlanceViewModel: ObservableObject {
         }
         s.loopStatusText = NSLocalizedString("phone loop active", comment: "Glance status when the phone runs the loop")
         s.idleNote = note
+        // Greyed while the phone has no pod; a tap still asks the phone, in case this is stale.
+        s.startUnavailable = context?.pumpHasDevice == false
         return s
     }
 
