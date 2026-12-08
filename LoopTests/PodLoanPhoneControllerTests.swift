@@ -91,10 +91,14 @@ final class LendableMockPumpManager: MockPumpManager, ExclusiveDeviceControl, Pu
         guard Self.testPodFaulted else { return super.ensureCurrentPumpData(completion: completion) }
         completion?(Self.testOdometerAt)
     }
+    func exportStateReport() -> DeviceStateReport {
+        DeviceStateReport(managerIdentifier: pluginIdentifier, asOf: Date(),
+                          state: Self.testOdometer.map { ["deliveredUnits": $0] } ?? [:])
+    }
     /// A report without a delivered total has no pod: this pump then has none either.
-    func syncDeviceState(from configuration: SharedPluginConfiguration) async {
+    func syncDeviceState(from report: DeviceStateReport) async {
         Self.testSyncCount += 1
-        Self.testOdometer = configuration.state["deliveredUnits"] as? Double
+        Self.testOdometer = report.state["deliveredUnits"] as? Double
     }
 }
 
@@ -3876,8 +3880,8 @@ extension PodLoanPhoneControllerTests {
 
     /// The watch's report of its pump: with the pod (a delivered total), or after it was deactivated there.
     private func watchPumpState(hasPod: Bool) -> Data? {
-        let report = SharedPluginConfiguration(managerIdentifier: "MockPumpManager", asOf: Date(),
-                                               state: hasPod ? ["deliveredUnits": 10.0] : [:])
+        let report = DeviceStateReport(managerIdentifier: "MockPumpManager", asOf: Date(),
+                                       state: hasPod ? ["deliveredUnits": 10.0] : [:])
         return try? PropertyListSerialization.data(fromPropertyList: report.rawValue, format: .binary, options: 0)
     }
 
