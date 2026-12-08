@@ -58,7 +58,7 @@ final class PodLoanPhoneController {
 
         /// The active remote services' shared configurations for the Start grant; none leaves the
         /// wrist without uploads.
-        var serviceConfigurations: () -> [SharedDeviceConfiguration] = { [] }
+        var serviceConfigurations: () -> [SharedPluginConfiguration] = { [] }
 
         /// The phone's CGM's answer to "upload glucose?".
         var cgmUploadsGlucose: () -> Bool? = { nil }

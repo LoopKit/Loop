@@ -31,10 +31,10 @@ final class LoanRemoteUploads {
     private let lock = UnfairLock()
 
     /// The services the wrist can adopt from the phone's shared configurations.
-    private static let adoptable: [DeviceConfigurationSharing.Type] = [NightscoutService.self]
+    private static let adoptable: [PluginConfigurationSharing.Type] = [NightscoutService.self]
 
     /// From accepted grants, by plugin identifier; consumed when each service starts. Cleared only by `end`.
-    private var staged: [String: SharedDeviceConfiguration] = [:]
+    private var staged: [String: SharedPluginConfiguration] = [:]
 
     /// The phone's CGM's answer to "upload glucose?", from the grant. Cleared by `end`.
     private var phoneUploadsGlucose: Bool?
@@ -87,7 +87,7 @@ final class LoanRemoteUploads {
     /// Called on grant acceptance with the phone's shared service configurations. A grant without
     /// them never clears what is already staged (only `end` does); one arriving while the loan is
     /// ACTIVE starts at once.
-    func stage(services: [SharedDeviceConfiguration], phoneCGMUploadsGlucose: Bool?) {
+    func stage(services: [SharedPluginConfiguration], phoneCGMUploadsGlucose: Bool?) {
         let active = lock.withLock { () -> WatchLoopManager? in
             if !services.isEmpty {
                 services.forEach { staged[$0.managerIdentifier] = $0 }
@@ -106,7 +106,7 @@ final class LoanRemoteUploads {
     }
 
     private func startStaged(loopManager: WatchLoopManager) {
-        let (configurations, anyRunning, beganIn) = lock.withLock { () -> ([SharedDeviceConfiguration], Bool, Int) in
+        let (configurations, anyRunning, beganIn) = lock.withLock { () -> ([SharedPluginConfiguration], Bool, Int) in
             let started = Set(running.map(\.pluginIdentifier))
             let pending = staged.values.filter { !started.contains($0.managerIdentifier) }
             staged = [:]
@@ -174,7 +174,7 @@ final class LoanRemoteUploads {
     }
 
     @MainActor
-    private func start(_ configuration: SharedDeviceConfiguration, manager: RemoteDataServicesManager, beganIn: Int) {
+    private func start(_ configuration: SharedPluginConfiguration, manager: RemoteDataServicesManager, beganIn: Int) {
         let adopted = Self.adoptable.lazy.compactMap { $0.init(adopting: configuration, localState: nil) as? RemoteDataService }.first
         guard let service = adopted else {
             SportLog.event("uploads", "the phone's \(configuration.managerIdentifier) configuration could not be adopted — its uploads OFF for this loan")

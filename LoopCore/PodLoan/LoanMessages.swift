@@ -13,13 +13,13 @@ import LoopKit
 
 extension LoanGrant {
     /// The pump's configuration, or nil if it does not decode.
-    public var sharedPumpConfiguration: SharedDeviceConfiguration? {
-        SharedDeviceConfiguration(propertyList: pumpConfiguration)
+    public var sharedPumpConfiguration: SharedPluginConfiguration? {
+        SharedPluginConfiguration(propertyList: pumpConfiguration)
     }
 
     /// The services' configurations that decode.
-    public var sharedServiceConfigurations: [SharedDeviceConfiguration] {
-        (serviceConfigurations ?? []).compactMap(SharedDeviceConfiguration.init(propertyList:))
+    public var sharedServiceConfigurations: [SharedPluginConfiguration] {
+        (serviceConfigurations ?? []).compactMap(SharedPluginConfiguration.init(propertyList:))
     }
 
     public func seedDoseEntries() -> [DoseEntry] {
@@ -152,7 +152,7 @@ public struct LoanGrant: Codable, Equatable {
 
     public var expiresAt: Date
 
-    /// The pump's `SharedDeviceConfiguration`, as a binary property list.
+    /// The pump's `SharedPluginConfiguration`, as a binary property list.
     public let pumpConfiguration: Data
 
     public let therapySettingsRaw: Data
@@ -198,7 +198,7 @@ public struct LoanGrant: Codable, Equatable {
     public let settingsHistory: LoanSettingsHistory?
 
     /// The phone's remote services that share their configuration (Nightscout), each a binary
-    /// property list of its `SharedDeviceConfiguration`, so the wrist uploads during the loan. They
+    /// property list of its `SharedPluginConfiguration`, so the wrist uploads during the loan. They
     /// hold secrets: Start grants only, never the standing copy, never logged.
     public var serviceConfigurations: [Data]? = nil
 
@@ -281,7 +281,7 @@ public struct DoseRecordBatch: Codable, Equatable {
     /// the phone adopt the loan from its records.
     public let seizeToken: UUID?
 
-    /// The watch's pump manager's state when this was sent (its `SharedDeviceConfiguration`, as a
+    /// The watch's pump manager's state when this was sent (its `SharedPluginConfiguration`, as a
     /// binary property list), so the phone's pump manager can be brought up to date when it takes the
     /// pod back. Nil when the watch has no pump manager to ask.
     public let pumpState: Data?
@@ -330,7 +330,7 @@ public struct HandbackOffer: Codable, Equatable {
     /// the rest itself. Released offers only; nil from an older watch.
     public let uploadsConfirmed: [String: [String]]?
 
-    /// The watch's pump manager's state when this was sent (its `SharedDeviceConfiguration`, as a
+    /// The watch's pump manager's state when this was sent (its `SharedPluginConfiguration`, as a
     /// binary property list), so the phone's pump manager can be brought up to date when it takes the
     /// pod back. Nil when the watch has no pump manager to ask.
     public let pumpState: Data?
@@ -412,7 +412,7 @@ public struct StatusReport: Codable, Equatable {
     /// With `holdsPod`: when the watch's loan started, so a phone that took over on silence can tell a
     /// revived claim from a fresh Start. Absent from older watches.
     public let loanStartedAt: Date?
-    /// The watch's pump manager's state when this was sent (its `SharedDeviceConfiguration`, as a
+    /// The watch's pump manager's state when this was sent (its `SharedPluginConfiguration`, as a
     /// binary property list), so the phone's pump manager can be brought up to date when it takes the
     /// pod back. Nil when the watch has no pump manager to ask, and in a report sent by push, which must stay small.
     public let pumpState: Data?
@@ -465,7 +465,7 @@ extension PumpManagerStatus.BolusState {
     }
 }
 
-extension SharedDeviceConfiguration {
+extension SharedPluginConfiguration {
     /// As a grant carries it: a binary property list.
     public var propertyList: Data? {
         try? PropertyListSerialization.data(fromPropertyList: rawValue, format: .binary, options: 0)

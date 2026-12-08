@@ -16,7 +16,7 @@ import NightscoutServiceKit
 @MainActor
 final class LoanRemoteUploadsTests: XCTestCase {
 
-    private let nightscout = SharedDeviceConfiguration(managerIdentifier: "NightscoutService", asOf: Date(),
+    private let nightscout = SharedPluginConfiguration(managerIdentifier: "NightscoutService", asOf: Date(),
                                                        state: ["siteURL": "https://fixture-site.example", "apiSecret": "fixture-secret"])
 
     override func tearDown() async throws {

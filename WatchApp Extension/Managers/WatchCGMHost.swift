@@ -69,7 +69,7 @@ final class WatchCGMHost {
     /// The phone's context arrived. Builds a manager when its export names a different sensor or code,
     /// and lets go of the sensor when the phone stopped sharing.
     func update(from context: WatchContext) {
-        guard let raw = context.cgmConfiguration, let configuration = SharedDeviceConfiguration(rawValue: raw) else {
+        guard let raw = context.cgmConfiguration, let configuration = SharedPluginConfiguration(rawValue: raw) else {
             if cgmManager != nil {
                 log.default("The phone stopped sharing its CGM; letting go of the sensor")
                 remove()
