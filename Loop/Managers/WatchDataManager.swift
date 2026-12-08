@@ -316,6 +316,7 @@ final class WatchDataManager: NSObject {
         if let sharing = self.deviceManager.cgmManager as? PluginConfigurationSharing, sharing.isConfigurationSharingEnabled {
             context.cgmConfiguration = sharing.exportConfiguration().rawValue
         }
+        context.pumpHasDevice = podLoanPumpHasDevice
 
         let settings = self.settingsManager.loopSettings
 

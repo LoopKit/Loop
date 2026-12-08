@@ -28,6 +28,12 @@ extension WatchDataManager {
         }
     }
 
+    /// For the watch's Start button: whether there is a pod to lend. nil with Sport Mode off.
+    var podLoanPumpHasDevice: Bool? {
+        guard FeatureFlags.sportModeEnabled, deviceManager.pumpManager is ExclusiveDeviceControl else { return nil }
+        return !podLoanController.pumpHasNoDevice
+    }
+
     /// Brought up with WatchDataManager, after the session is activated.
     func podLoanStartup() {
         // With the flag off nothing of the loan starts.
