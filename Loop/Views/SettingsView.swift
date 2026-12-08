@@ -437,13 +437,29 @@ extension SettingsView {
     }
 
     private var therapySettingsView: some View {
-        TherapySettingsView(
+        let settings = viewModel.therapySettings()
+        return TherapySettingsView(
             mode: .settings,
             viewModel: TherapySettingsViewModel(
-                therapySettings: viewModel.therapySettings(),
+                therapySettings: settings,
                 delegate: viewModel.therapySettingsViewModelDelegate
             )
         )
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(
+                    item: TherapySettingsTextFormatter(glucoseUnit: displayGlucosePreference.unit).string(from: settings),
+                    subject: Text(TherapySettingsTextFormatter.title)
+                ) {
+                    Label {
+                        Text("Share Therapy Settings", comment: "Accessibility label for the therapy settings share button")
+                    } icon: {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .labelStyle(.iconOnly)
+                }
+            }
+        }
         .environmentObject(displayGlucosePreference)
         .environment(\.dismissAction, self.dismiss)
         .environment(\.appName, self.appName)
