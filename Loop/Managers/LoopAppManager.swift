@@ -123,6 +123,8 @@ class LoopAppManager: NSObject {
         self.windowProvider = windowProvider
         self.launchOptions = launchOptions
 
+        UserDefaults.standard.recordLaunchedVersion(BuildDetails.default.versionDescription)
+
         if FeatureFlags.siriEnabled && INPreferences.siriAuthorizationStatus() == .notDetermined {
             INPreferences.requestSiriAuthorization { _ in }
         }
@@ -1154,7 +1156,7 @@ extension LoopAppManager: ResetLoopManagerDelegate {
 // MARK: - ServicesManagerDosingDelegate
 
 extension LoopAppManager: ServicesManagerDosingDelegate {
-    func deliverBolus(amountInUnits: Double, decisionId: UUID?, request: DoseMetadata.RemoteRequest?) async throws {
+    func deliverBolus(amountInUnits: Double, decisionId: UUID?, request: RemoteRequest?) async throws {
         try await deviceDataManager.enactBolus(units: amountInUnits, metadata: DoseMetadata(origin: .remote, decisionId: decisionId, remoteRequest: request), activationType: .manualNoRecommendation)
     }
 }
@@ -1191,6 +1193,8 @@ extension LoopAppManager: DiagnosticReportGenerator {
             "* Customizations: \(BuildDetails.default.customizations.isEmpty ? "None" : BuildDetails.default.customizations.joined(separator: ", "))",
             "* Submodule name: branch, SHA",
             "\(submodulesInfo)",
+            "* Version history (first launch, newest first):",
+            UserDefaults.standard.versionHistory.map { "*   \($0)" }.joined(separator: "\n"),
             "",
             "## FeatureFlags",
             "\(FeatureFlags)",

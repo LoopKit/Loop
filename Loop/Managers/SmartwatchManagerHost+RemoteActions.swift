@@ -65,7 +65,7 @@ extension SmartwatchManagerHost {
     /// time. Returns once the pump accepted the bolus (it may still be cancelled
     /// while it runs): a pump error, uncertain delivery included, is thrown as
     /// `.deliveryFailed`. The watch request is kept in the dose's metadata.
-    func smartwatchManager(_ manager: SmartwatchManager, deliverBolus units: Double, request: DoseMetadata.RemoteRequest?) async throws -> Double {
+    func smartwatchManager(_ manager: SmartwatchManager, deliverBolus units: Double, request: RemoteRequest?) async throws -> Double {
         let request = Self.watchRequest(request, from: manager.pluginIdentifier)
         logWatchRequest(manager, type: .receive, String(format: "Bolus request: %.3f U", units) + Self.describe(request))
         let maximumBolus = settingsManager.loopSettings.maximumBolus
@@ -183,7 +183,7 @@ extension SmartwatchManagerHost {
     /// Adds a carb entry the watch asked for, dated as given, with Loop's carb
     /// validation, as for the Apple Watch. Loop's carb entries have no place for
     /// the watch request, so it is logged here.
-    func smartwatchManager(_ manager: SmartwatchManager, addCarbEntry grams: Double, absorptionTime: TimeInterval?, date: Date, request: DoseMetadata.RemoteRequest?) async throws -> Double {
+    func smartwatchManager(_ manager: SmartwatchManager, addCarbEntry grams: Double, absorptionTime: TimeInterval?, date: Date, request: RemoteRequest?) async throws -> Double {
         let absorptionTime = absorptionTime ?? LoopCoreConstants.defaultCarbAbsorptionTimes.medium
         let request = Self.watchRequest(request, from: manager.pluginIdentifier)
         logWatchRequest(manager, type: .receive, String(format: "Carb entry request: %.0f g, %.0f min absorption, dated %@", grams, absorptionTime / 60, String(describing: date)) + Self.describe(request))
@@ -213,7 +213,7 @@ extension SmartwatchManagerHost {
 
     /// The plugin's request with its own identifier as the service, so a plugin
     /// can't record a request as another service's.
-    static func watchRequest(_ request: DoseMetadata.RemoteRequest?, from pluginIdentifier: String) -> DoseMetadata.RemoteRequest? {
+    static func watchRequest(_ request: RemoteRequest?, from pluginIdentifier: String) -> RemoteRequest? {
         guard var request else { return nil }
         request.serviceIdentifier = pluginIdentifier
         return request
@@ -221,7 +221,7 @@ extension SmartwatchManagerHost {
 
     /// The request's id and time for the device log, so a dose can be matched
     /// with the plugin's own log.
-    static func describe(_ request: DoseMetadata.RemoteRequest?) -> String {
+    static func describe(_ request: RemoteRequest?) -> String {
         guard let request else { return " (no watch request id)" }
         return " (watch request \(request.requestId ?? "without id")" + (request.requestedAt.map { ", confirmed \($0)" } ?? "") + ")"
     }

@@ -28,9 +28,9 @@ final class SmartwatchManagerHostTests: XCTestCase {
     /// plugin's identifier and keeps the plugin's id and time, for the dose's metadata.
     func testAWatchRequestIsThePluginsOwn() {
         let confirmedAt = Date(timeIntervalSince1970: 1_800_000_000)
-        let claimed = DoseMetadata.RemoteRequest(serviceIdentifier: "NightscoutService", requestId: "A1B2C3D4", requester: "Pebble", requestedAt: confirmedAt)
+        let claimed = RemoteRequest(serviceIdentifier: "NightscoutService", requestId: "A1B2C3D4", requester: "Pebble", requestedAt: confirmedAt)
         let kept = SmartwatchManagerHost.watchRequest(claimed, from: "Watch")
-        XCTAssertEqual(kept, DoseMetadata.RemoteRequest(serviceIdentifier: "Watch", requestId: "A1B2C3D4", requester: "Pebble", requestedAt: confirmedAt))
+        XCTAssertEqual(kept, RemoteRequest(serviceIdentifier: "Watch", requestId: "A1B2C3D4", requester: "Pebble", requestedAt: confirmedAt))
         XCTAssertNil(SmartwatchManagerHost.watchRequest(nil, from: "Watch"))
         XCTAssertTrue(SmartwatchManagerHost.describe(kept).contains("A1B2C3D4"))
     }

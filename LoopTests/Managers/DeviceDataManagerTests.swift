@@ -358,7 +358,7 @@ extension DeviceDataManagerTests {
     private struct WatchActions {
         let host: SmartwatchManagerHost
         let watch: MockSmartwatchManager
-        let boluses: Box<[(units: Double, request: DoseMetadata.RemoteRequest?)]>
+        let boluses: Box<[(units: Double, request: RemoteRequest?)]>
         let presetsStarted: Box<[String]>
     }
 
@@ -392,7 +392,7 @@ extension DeviceDataManagerTests {
             analyticsServicesManager: nil,
             carbAbsorptionModel: .piecewiseLinear
         )
-        let boluses = Box<[(units: Double, request: DoseMetadata.RemoteRequest?)]>([])
+        let boluses = Box<[(units: Double, request: RemoteRequest?)]>([])
         let presetsStarted = Box<[String]>([])
         let host = SmartwatchManagerHost(
             deviceManager: deviceDataManager,
@@ -503,7 +503,7 @@ extension DeviceDataManagerTests {
     /// The bolus is delivered with the watch request, kept as the plugin's own.
     func testAWatchBolusIsDeliveredWithItsRequest() async throws {
         let actions = watchActions()
-        let request = DoseMetadata.RemoteRequest(serviceIdentifier: "Other", requestId: "A1B2C3D4", requester: "Watch", requestedAt: Date())
+        let request = RemoteRequest(serviceIdentifier: "Other", requestId: "A1B2C3D4", requester: "Watch", requestedAt: Date())
         _ = try await actions.host.smartwatchManager(actions.watch, deliverBolus: 2, request: request)
         XCTAssertEqual(actions.boluses.value.first?.units, 2)
         XCTAssertEqual(actions.boluses.value.first?.request?.requestId, "A1B2C3D4")
