@@ -397,6 +397,11 @@ struct GlanceView: View {
         switch model.state.phase {
         case .active where model.state.podDeactivated:
             podDeactivatedBlock
+        case .active where model.pumpControls != nil && !model.state.handbackPending:
+            // The failed pump's own controls in place of the rail: for a pod, Deactivate Pod.
+            model.pumpControls
+                .padding(.horizontal, 8)
+                .padding(.bottom, 2)
         case .active:
             VStack(spacing: 4) {
                 HStack {

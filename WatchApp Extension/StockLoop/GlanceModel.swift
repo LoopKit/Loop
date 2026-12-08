@@ -112,6 +112,11 @@ struct GlanceUIState {
 final class GlanceViewModel: ObservableObject {
     @Published var state = GlanceUIState()
 
+    /// The failed pump's own controls (LoopKit's `PumpManagerWatchUI`), shown on this screen without a
+    /// tap while it has failed. Built once per pump manager, so the controls keep their own state.
+    @Published private(set) var pumpControls: AnyView?
+    private var pumpControlsManager: ObjectIdentifier?
+
     /// Hides the idle frame until the first controller snapshot is read.
     @Published var hasControllerState = false
 
@@ -365,6 +370,18 @@ final class GlanceViewModel: ObservableObject {
 
     /// The controller's phase picks the page; the loop's glance snapshot fills the numbers. Breadcrumbs
     /// name the step if main wedges here.
+    private func showPumpControls(failed: Bool, pump: PumpManager?) {
+        guard failed, let pump = pump as? PumpManagerWatchUI else {
+            if pumpControls != nil { pumpControls = nil; pumpControlsManager = nil }
+            return
+        }
+        let id = ObjectIdentifier(pump)
+        guard pumpControlsManager != id else { return }
+        pumpControlsManager = id
+        pumpControls = MainActor.assumeIsolated { pump.watchControlsView() }
+        SportLog.event("alert", "the failed pump's own controls are on the main screen")
+    }
+
     private func refresh(rebuildGlanceData: Bool = true) {
         guard !isPreview else { return }
         guard let session = ExtensionDelegate.sharedIfAvailable()?.stockLoopSession else { return }
@@ -506,6 +523,7 @@ final class GlanceViewModel: ObservableObject {
 
             // A failed pod's fault text; a deactivated one says what happens next.
             s.podFaultText = snap.podFault
+            showPumpControls(failed: snap.podFault != nil && !snap.podDeactivated, pump: session.loanController.pumpManager)
             if snap.podDeactivated {
                 s.podDeactivated = true
                 s.transientText = nil
