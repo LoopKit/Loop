@@ -31,11 +31,12 @@ extension PodLoanWatchController: PumpManagerDelegate {
         considerPodGone()
     }
 
-    /// The pump manager's state as the phone's can take it on (`syncDeviceState`): sent with records,
-    /// status reports and hand-back offers while this watch holds the pod.
+    /// The pump manager's report of the pod for the phone's to take on (`syncDeviceState`): sent with
+    /// records, status reports and hand-back offers while this watch holds the pod. Facts only: the
+    /// kit leaves the pod's keys out.
     func pumpStateReport() -> Data? {
-        guard phase == .active, let export = (pumpManager as? DeviceConfigurationSharing)?.exportConfiguration() else { return nil }
-        return try? PropertyListSerialization.data(fromPropertyList: export.rawValue, format: .binary, options: 0)
+        guard phase == .active, let report = (pumpManager as? ExclusiveDeviceControl)?.exportStateReport() else { return nil }
+        return try? PropertyListSerialization.data(fromPropertyList: report.rawValue, format: .binary, options: 0)
     }
 
     /// This watch took a pod over and its pump manager now has none: no delivered total to give.
