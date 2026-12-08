@@ -67,6 +67,8 @@ struct GlanceUIState {
     /// A sentence under the centre block, shown when something needs saying in words rather than
     /// numbers. Used on the idle page and while a hand-back waits for the phone.
     var idleNote: String? = nil
+    /// The phone has no pod to lend: Start is drawn unavailable.
+    var startUnavailable = false
 
     var phoneUnreachable: Bool = false
 
@@ -402,7 +404,8 @@ final class GlanceViewModel: ObservableObject {
             // A sensor wait says what the sensor needs in the place of Start, so the sensor's note is not repeated.
             let wait = sensorWait(refusal: snap.startRefusal, now: Date())
             var idle = Self.idleState(context: ExtensionDelegate.sharedIfAvailable()?.loopManager.activeContext,
-                                      note: snap.lastIdleNote ?? (wait == nil ? sensorNote : nil), phoneHeardAt: snap.lastHeardFromPhoneAt)
+                                      note: snap.lastIdleNote ?? Self.noPodNote(ExtensionDelegate.sharedIfAvailable()?.loopManager.activeContext) ?? (wait == nil ? sensorNote : nil),
+                                      phoneHeardAt: snap.lastHeardFromPhoneAt)
             idle.sensorWait = wait
             idle.bgFromOldSensor = phoneReadingFromAnotherSensor
 
@@ -443,6 +446,7 @@ final class GlanceViewModel: ObservableObject {
             let wait = sensorWait(refusal: snap.startRefusal, now: Date())
             var restIdle = Self.idleState(context: ExtensionDelegate.sharedIfAvailable()?.loopManager.activeContext,
                                           note: snap.lastIdleNote
+                                            ?? Self.noPodNote(ExtensionDelegate.sharedIfAvailable()?.loopManager.activeContext)
                                             ?? (wait == nil ? sensorNote : nil)
                                             ?? NSLocalizedString("Records from the last session are waiting for your iPhone. You can still start.",
                                                                  comment: "Glance note while resting on a parked drain"))
@@ -550,6 +554,13 @@ final class GlanceViewModel: ObservableObject {
         NumberFormatter.glucoseFormatter(for: unit).string(from: quantity.doubleValue(for: unit)) ?? "—"
     }
 
+    /// The phone's own refusal, said before the tap while its pump has no device.
+    static func noPodNote(_ context: WatchContext?) -> String? {
+        context?.pumpHasDevice == false
+            ? NSLocalizedString("No pod on the iPhone. Pair a new pod there first.", comment: "Glance note under a greyed Start while the phone has no pod")
+            : nil
+    }
+
     /// No loan: the phone's last reading, labelled and dimmed.
     static func idleState(context: WatchContext?, note: String? = nil, phoneHeardAt: Date? = nil, now: Date = Date()) -> GlanceUIState {
         var s = GlanceUIState()
@@ -571,6 +582,8 @@ final class GlanceViewModel: ObservableObject {
         }
         s.loopStatusText = NSLocalizedString("phone loop active", comment: "Glance status when the phone runs the loop")
         s.idleNote = note
+        // Greyed while the phone has no pod; a tap still asks the phone, in case this is stale.
+        s.startUnavailable = context?.pumpHasDevice == false
         return s
     }
 

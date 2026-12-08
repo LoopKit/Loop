@@ -267,11 +267,13 @@ struct GlanceView: View {
             Button { model.startSportMode() } label: {
                 Text("Start Sport Mode")
                     .font(.system(size: 17, weight: .semibold))
+                    .foregroundColor(model.state.startUnavailable ? .glanceDim : nil)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
             }
             .buttonStyle(.borderedProminent)
-            .tint(model.state.firstContactNote == nil ? .glanceAccent : .glanceAttention)
+            .tint(model.state.startUnavailable ? .gray.opacity(0.35)
+                  : model.state.firstContactNote == nil ? .glanceAccent : .glanceAttention)
             }
             if let note = model.state.idleNote {
                 Text(note)
