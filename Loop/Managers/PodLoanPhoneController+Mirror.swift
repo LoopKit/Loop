@@ -126,8 +126,8 @@ extension PodLoanPhoneController {
         reclaimForgotPod = false
         // Only for the pod this phone let go of, and only from the loan being ended.
         guard control.isControlReleased, let report = persisted.watchPumpState, report.loan == epoch,
-              let raw = (try? PropertyListSerialization.propertyList(from: report.state, options: [], format: nil)) as? SharedDeviceConfiguration.RawValue,
-              let configuration = SharedDeviceConfiguration(rawValue: raw) else {
+              let raw = (try? PropertyListSerialization.propertyList(from: report.state, options: [], format: nil)) as? SharedPluginConfiguration.RawValue,
+              let configuration = SharedPluginConfiguration(rawValue: raw) else {
             takePod(control)
             return
         }

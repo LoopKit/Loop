@@ -108,14 +108,14 @@ extension PodLoanWatchController {
     }
 
     /// The `localState` the last manager for this export's pump left on this watch.
-    func pumpLocalState(for configuration: SharedDeviceConfiguration) -> [String: Any]? {
+    func pumpLocalState(for configuration: SharedPluginConfiguration) -> [String: Any]? {
         pumpLocalStateStore.wrappedValue?[configuration.managerIdentifier] as? [String: Any]
     }
 
     /// Saved beside the manager's state, and also after the loan: a release can still change it.
     func savePumpLocalState(of manager: PumpManager) {
         var saved = pumpLocalStateStore.wrappedValue ?? [:]
-        let localState = (manager as? DeviceConfigurationSharing)?.localState
+        let localState = (manager as? PluginConfigurationSharing)?.localState
         guard (saved[manager.pluginIdentifier] as? NSDictionary) != (localState as NSDictionary?) else { return }
         saved[manager.pluginIdentifier] = localState
         pumpLocalStateStore.wrappedValue = saved

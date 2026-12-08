@@ -61,10 +61,10 @@ extension MockPumpManager {
 
 /// Test-only hand-off conformance so the full grant path runs against the test pump.
 final class LendableMockPumpManager: MockPumpManager, ExclusiveDeviceControl, PumpDeliveryOdometer {
-    func exportConfiguration() -> SharedDeviceConfiguration {
-        SharedDeviceConfiguration(managerIdentifier: pluginIdentifier, asOf: Date(), deliveredUnits: Self.testOdometer, state: rawState)
+    func exportConfiguration() -> SharedPluginConfiguration {
+        SharedPluginConfiguration(managerIdentifier: pluginIdentifier, asOf: Date(), deliveredUnits: Self.testOdometer, state: rawState)
     }
-    convenience init?(adopting configuration: SharedDeviceConfiguration, localState: [String: Any]?) {
+    convenience init?(adopting configuration: SharedPluginConfiguration, localState: [String: Any]?) {
         self.init()
     }
     var isControlReleased: Bool { Self.testConnectionReleased }
@@ -90,7 +90,7 @@ final class LendableMockPumpManager: MockPumpManager, ExclusiveDeviceControl, Pu
         completion?(Self.testOdometerAt)
     }
     /// A report without a delivered total has no pod: this pump then has none either.
-    func syncDeviceState(from configuration: SharedDeviceConfiguration) async {
+    func syncDeviceState(from configuration: SharedPluginConfiguration) async {
         Self.testSyncCount += 1
         Self.testOdometer = configuration.deliveredUnits
     }
@@ -3874,7 +3874,7 @@ extension PodLoanPhoneControllerTests {
 
     /// The watch's report of its pump: with the pod (a delivered total), or after it was deactivated there.
     private func watchPumpState(hasPod: Bool) -> Data? {
-        let report = SharedDeviceConfiguration(managerIdentifier: "MockPumpManager", asOf: Date(),
+        let report = SharedPluginConfiguration(managerIdentifier: "MockPumpManager", asOf: Date(),
                                                deliveredUnits: hasPod ? 10 : nil, state: [:])
         return try? PropertyListSerialization.data(fromPropertyList: report.rawValue, format: .binary, options: 0)
     }

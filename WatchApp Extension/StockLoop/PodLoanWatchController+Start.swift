@@ -498,7 +498,7 @@ extension PodLoanWatchController {
 
     /// The takeover once the insulin book is seeded: find or dial the pod, take control, read it.
     private func takeControlForTakeover(grant: LoanGrant, manager: PumpManager, control: ExclusiveDeviceControl,
-                                        configuration: SharedDeviceConfiguration) {
+                                        configuration: SharedPluginConfiguration) {
         // A pump this watch has never met must be found first, which needs the screen on.
         let discover = watchTakeControlNeedsSearch(adopting: configuration, localState: pumpLocalState(for: configuration))
         takeoverFirstContact = discover

@@ -34,7 +34,7 @@ extension PodLoanWatchController: PumpManagerDelegate {
     /// The pump manager's state as the phone's can take it on (`syncDeviceState`): sent with records,
     /// status reports and hand-back offers while this watch holds the pod.
     func pumpStateReport() -> Data? {
-        guard phase == .active, let export = (pumpManager as? DeviceConfigurationSharing)?.exportConfiguration() else { return nil }
+        guard phase == .active, let export = (pumpManager as? PluginConfigurationSharing)?.exportConfiguration() else { return nil }
         return try? PropertyListSerialization.data(fromPropertyList: export.rawValue, format: .binary, options: 0)
     }
 
