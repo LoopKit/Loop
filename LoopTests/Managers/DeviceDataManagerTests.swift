@@ -329,8 +329,8 @@ private final class MockSmartwatchManager: SmartwatchManagerUI {
 
     static var onboardingImage: UIImage? { nil }
     var smallImage: UIImage? { nil }
-    @MainActor static func setupView(context: SmartwatchManagerUIContext, didCreate: @escaping (SmartwatchManagerUI) -> Void, onDismiss: @escaping () -> Void) -> AnyView { AnyView(EmptyView()) }
-    @MainActor func settingsView(context: SmartwatchManagerUIContext, onDismiss: @escaping () -> Void) -> AnyView { AnyView(EmptyView()) }
+    @MainActor static func setupView(didCreate: @escaping (SmartwatchManagerUI) -> Void) -> AnyView { AnyView(EmptyView()) }
+    @MainActor func settingsView() -> AnyView { AnyView(EmptyView()) }
 }
 
 /// Holds a watch bolus in the host's delivery until `open()`.

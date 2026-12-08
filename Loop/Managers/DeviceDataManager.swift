@@ -600,19 +600,14 @@ final class DeviceDataManager {
 
     /// The plugin's setup view for a new watch manager. The manager is kept and
     /// connected to the host once the plugin creates it.
-    func smartwatchSetupView(withIdentifier identifier: String, onDismiss: @escaping () -> Void) -> Swift.Result<AnyView, Error> {
+    func smartwatchSetupView(withIdentifier identifier: String) -> Swift.Result<AnyView, Error> {
         guard let smartwatchManagerUIType = pluginManager.getSmartwatchManagerTypeByIdentifier(identifier) else {
             return .failure(UnknownSmartwatchManagerIdentifierError())
         }
-        let view = smartwatchManagerUIType.setupView(context: smartwatchUIContext, didCreate: { [weak self] smartwatchManager in
+        let view = smartwatchManagerUIType.setupView(didCreate: { [weak self] smartwatchManager in
             self?.smartwatchManagerCreated(smartwatchManager)
-        }, onDismiss: onDismiss)
+        })
         return .success(view)
-    }
-
-    /// What the watch plugin's views get from Loop.
-    var smartwatchUIContext: SmartwatchManagerUIContext {
-        SmartwatchManagerUIContext(bluetoothProvider: bluetoothProvider, displayGlucosePreference: displayGlucosePreference, colorPalette: .default, allowDebugFeatures: FeatureFlags.allowDebugFeatures)
     }
 
     func smartwatchManagerFromRawValue(_ rawValue: [String: Any]) -> SmartwatchManagerUI? {

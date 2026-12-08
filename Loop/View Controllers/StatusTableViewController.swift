@@ -1757,29 +1757,20 @@ final class StatusTableViewController: LoopChartsTableViewController {
             return
         }
 
-        let (navigationController, onDismiss) = smartwatchNavigation()
-        let view = smartwatchManager.settingsView(context: deviceManager.smartwatchUIContext, onDismiss: onDismiss)
-        show(view, in: navigationController)
+        showSmartwatchView(smartwatchManager.settingsView())
     }
 
-    /// A navigation controller of Loop's for a watch plugin's view, in which the
-    /// plugin pushes its own screens, and the closure that closes it.
-    fileprivate func smartwatchNavigation() -> (UINavigationController, () -> Void) {
-        let navigationController = UINavigationController()
+    /// Shows a watch plugin's view in a navigation controller of Loop's, in which the
+    /// plugin pushes its own screens, with the environment LoopKitUI's screens get:
+    /// `dismissAction` and the colors (`DismissibleHostingController`), the color
+    /// palette, `DisplayGlucosePreference` and `allowDebugFeatures`.
+    fileprivate func showSmartwatchView(_ view: AnyView) {
+        let content = view
+            .environmentObject(deviceManager.displayGlucosePreference)
+            .environment(\.colorPalette, .default)
+            .environment(\.allowDebugFeatures, FeatureFlags.allowDebugFeatures)
+        let navigationController = UINavigationController(rootViewController: DismissibleHostingController(content: content, colorPalette: .default))
         navigationController.navigationBar.prefersLargeTitles = true
-        let onDismiss = { [weak self, weak navigationController] in
-            guard let self, let navigationController else { return }
-            if self.presentedViewController === navigationController {
-                self.dismiss(animated: true, completion: nil)
-            } else {
-                navigationController.dismiss(animated: true, completion: nil)
-            }
-        }
-        return (navigationController, onDismiss)
-    }
-
-    fileprivate func show(_ view: AnyView, in navigationController: UINavigationController) {
-        navigationController.setViewControllers([UIHostingController(rootView: view)], animated: false)
         show(navigationController, sender: self)
     }
 
@@ -2315,12 +2306,11 @@ extension StatusTableViewController {
 
 extension StatusTableViewController {
     fileprivate func addSmartwatchManager(withIdentifier identifier: String) {
-        let (navigationController, onDismiss) = smartwatchNavigation()
-        switch deviceManager.smartwatchSetupView(withIdentifier: identifier, onDismiss: onDismiss) {
+        switch deviceManager.smartwatchSetupView(withIdentifier: identifier) {
         case .failure(let error):
             log.error("Failure to setup watch manager with identifier '%{public}@': %{public}@", identifier, String(describing: error))
         case .success(let view):
-            show(view, in: navigationController)
+            showSmartwatchView(view)
         }
     }
 }
