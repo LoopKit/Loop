@@ -12,17 +12,17 @@
 import LoopKit
 
 /// By the manager's `pluginIdentifier`, which is what its export carries.
-private func watchPumpManagerType(_ identifier: String) -> (PumpManager & DeviceConfigurationSharing).Type? {
-    WatchPluginManager.shared.pumpManagerType(withIdentifier: identifier) as? (PumpManager & DeviceConfigurationSharing).Type
+private func watchPumpManagerType(_ identifier: String) -> (PumpManager & PluginConfigurationSharing).Type? {
+    WatchPluginManager.shared.pumpManagerType(withIdentifier: identifier) as? (PumpManager & PluginConfigurationSharing).Type
 }
 
 /// A pump manager built from another controller's export and this watch's saved `localState`.
-func watchPumpManager(adopting configuration: SharedDeviceConfiguration, localState: [String: Any]?) -> PumpManager? {
+func watchPumpManager(adopting configuration: SharedPluginConfiguration, localState: [String: Any]?) -> PumpManager? {
     watchPumpManagerType(configuration.managerIdentifier)?.init(adopting: configuration, localState: localState)
 }
 
 /// Whether taking control of this export here would have to find the device first.
-func watchTakeControlNeedsSearch(adopting configuration: SharedDeviceConfiguration, localState: [String: Any]?) -> Bool {
+func watchTakeControlNeedsSearch(adopting configuration: SharedPluginConfiguration, localState: [String: Any]?) -> Bool {
     let type = watchPumpManagerType(configuration.managerIdentifier) as? ExclusiveDeviceControl.Type
     return type?.takeControlNeedsSearch(adopting: configuration, localState: localState) ?? false
 }

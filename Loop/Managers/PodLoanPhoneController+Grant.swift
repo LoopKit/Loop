@@ -198,7 +198,7 @@ extension PodLoanPhoneController {
     /// The pump's configuration, therapy settings and history for the watch. One assembly for
     /// the live grant and the dormant refresh.
     private func assembleGrant(epoch grantEpoch: Int, referenceDate: Date, expiresAt: Date,
-                               pumpConfiguration: SharedDeviceConfiguration, loanSettingsRaw: [String: Any],
+                               pumpConfiguration: SharedPluginConfiguration, loanSettingsRaw: [String: Any],
                                settings: LoopSettings,
                                completion: @escaping (LoanGrant?) -> Void) {
         // Past the insulin and carb durations.
