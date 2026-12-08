@@ -275,7 +275,7 @@ final class WatchLoanContextTests: XCTestCase {
         var sensor = G7CGMManagerState()
         sensor.sensorID = "DXCMph"
         sensor.pairingCode = "1234"
-        phone.cgmConfiguration = SharedDeviceConfiguration(managerIdentifier: "G7CGMManager", asOf: Date(), state: sensor.sharedState).rawValue
+        phone.cgmConfiguration = SharedPluginConfiguration(managerIdentifier: "G7CGMManager", asOf: Date(), state: sensor.sharedState).rawValue
         phone.iob = 3.2
         phone.recommendedBolusDose = 1.5
         phone.reservoirLevel = .measured(units: 30)

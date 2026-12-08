@@ -76,7 +76,7 @@ extension PodLoanWatchController {
         loopManager.restoreOverrideHistory()
 
         // Staged before ACTIVE, which starts them as a grant's would.
-        LoanRemoteUploads.shared.stage(services: (payload.serviceConfigurations ?? []).compactMap(SharedDeviceConfiguration.init(propertyList:)),
+        LoanRemoteUploads.shared.stage(services: (payload.serviceConfigurations ?? []).compactMap(SharedPluginConfiguration.init(propertyList:)),
                                        phoneCGMUploadsGlucose: payload.phoneCGMUploadsGlucose)
 
         // Through the property, so its observers run.

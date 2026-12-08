@@ -52,7 +52,7 @@ final class WakeResumeTests: XCTestCase {
         let history = LoanSettingsHistory(
             basal: [AbsoluteScheduleValue(startDate: now.addingTimeInterval(-.hours(24)), endDate: now, value: 0.8)],
             sensitivity: [], carbRatio: [], targetRange: [])
-        let nightscout = SharedDeviceConfiguration(managerIdentifier: "NightscoutService", asOf: now,
+        let nightscout = SharedPluginConfiguration(managerIdentifier: "NightscoutService", asOf: now,
                                                    state: ["siteURL": "https://fixture-site.example", "apiSecret": "fixture-secret"])
         saveState {
             $0.grantedSettings = .init(therapySettingsRaw: raw, supplementRaw: supplement,

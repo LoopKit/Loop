@@ -71,7 +71,7 @@ extension WatchDataManager {
             // Services only: the pump shares its configuration through the grant's own field. Never logged.
             serviceConfigurations: { [weak self] in
                 (self?.deviceManager.allActivePlugins ?? []).compactMap { plugin in
-                    guard plugin is Service, let sharing = plugin as? DeviceConfigurationSharing,
+                    guard plugin is Service, let sharing = plugin as? PluginConfigurationSharing,
                           sharing.isConfigurationSharingEnabled else { return nil }
                     return sharing.exportConfiguration()
                 }
@@ -135,7 +135,7 @@ extension WatchDataManager {
 
             watchAppInstalled: { WCSession.isSupported() && WCSession.default.isWatchAppInstalled },
             watchReadsCGM: { [weak self] in
-                (self?.deviceManager.cgmManager as? DeviceConfigurationSharing)?.isConfigurationSharingEnabled == true
+                (self?.deviceManager.cgmManager as? PluginConfigurationSharing)?.isConfigurationSharingEnabled == true
             },
             // Without the reader, a clear from the wrist could never switch the phone's override off.
             scheduleOverride: { [weak self] in self?.temporaryPresetsManager.scheduleOverride },
