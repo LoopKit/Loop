@@ -84,6 +84,12 @@ extension PodLoanPhoneController {
             deny("This pump doesn't support Sport Mode.")
             return
         }
+        // No pod (deactivated, or none paired yet): nothing to lend, and no delivered total for the
+        // watch's insulin check to start from.
+        guard !pumpHasNoDevice else {
+            deny("No pod on the iPhone. Pair a new pod there first.")
+            return
+        }
         guard deps.watchReadsCGM() else {
             deny("Sport Mode needs the watch to read the CGM. Turn on Read on Apple Watch in the CGM's settings on the iPhone.")
             return
@@ -146,6 +152,7 @@ extension PodLoanPhoneController {
         // Above anything the watch knows: a loan it started alone may have run past this phone's count.
         let releaseEpoch = max(epoch, watchKnownEpoch ?? 0) + 1
         handbackDiag(releaseEpoch, "lending the pod to the watch")
+        reclaimForgotPod = false
         // A Start that comes before this phone has read the pod after the last loan: that loan's check
         // is closed first, since the next reading of the pod will be the watch's.
         closeLastLoansCheckBeforeANewLoan()

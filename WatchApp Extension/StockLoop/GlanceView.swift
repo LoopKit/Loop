@@ -267,11 +267,13 @@ struct GlanceView: View {
             Button { model.startSportMode() } label: {
                 Text("Start Sport Mode")
                     .font(.system(size: 17, weight: .semibold))
+                    .foregroundColor(model.state.startUnavailable ? .glanceDim : nil)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
             }
             .buttonStyle(.borderedProminent)
-            .tint(model.state.firstContactNote == nil ? .glanceAccent : .glanceAttention)
+            .tint(model.state.startUnavailable ? .gray.opacity(0.35)
+                  : model.state.firstContactNote == nil ? .glanceAccent : .glanceAttention)
             }
             if let note = model.state.idleNote {
                 Text(note)
@@ -397,6 +399,11 @@ struct GlanceView: View {
         switch model.state.phase {
         case .active where model.state.podDeactivated:
             podDeactivatedBlock
+        case .active where model.pumpControls != nil && !model.state.handbackPending:
+            // The failed pump's own controls in place of the rail: for a pod, Deactivate Pod.
+            model.pumpControls
+                .padding(.horizontal, 8)
+                .padding(.bottom, 2)
         case .active:
             VStack(spacing: 4) {
                 HStack {
