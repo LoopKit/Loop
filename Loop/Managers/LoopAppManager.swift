@@ -324,6 +324,7 @@ class LoopAppManager: NSObject {
             trustedTimeOffset: { self.trustedTimeChecker.detectedSystemTimeOffset },
             analyticsServicesManager: analyticsServicesManager,
             carbAbsorptionModel: .piecewiseLinear,
+            glucoseUnit: { [displayGlucosePreference] in displayGlucosePreference.unit },
             dosingStrategySelectionEnabled: FeatureFlags.dosingStrategySelectionEnabled
         )
 
@@ -349,7 +350,7 @@ class LoopAppManager: NSObject {
         trustedTimeChecker = LoopTrustedTimeChecker(alertManager: alertManager, deviceLog: deviceLog)
 
 
-        let exerciseStore = ExerciseStore(healthStore: healthStore)
+        let exerciseStore = ExerciseStore(healthStore: healthStore, backfillDuration: localCacheDuration)
 
         remoteDataServicesManager = RemoteDataServicesManager(
             alertStore: alertManager.alertStore,

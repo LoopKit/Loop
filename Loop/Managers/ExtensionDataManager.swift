@@ -10,6 +10,10 @@ import UIKit
 import LoopKit
 import LoopCore
 
+extension Notification.Name {
+    static let StatusExtensionContextChanged = Notification.Name(rawValue: "com.loopKit.notification.StatusExtensionContextChanged")
+}
+
 @MainActor
 final class ExtensionDataManager {
     unowned let deviceManager: DeviceDataManager
@@ -87,6 +91,7 @@ final class ExtensionDataManager {
         Task { @MainActor in
             if let context = await createStatusContext(glucoseUnit:  deviceManager.displayGlucosePreference.unit) {
                 ExtensionDataManager.context = context
+                NotificationCenter.default.post(name: .StatusExtensionContextChanged, object: nil)
             }
 
             if let info = createIntentsContext(), ExtensionDataManager.intentExtensionInfo?.overridePresetNames != info.overridePresetNames {
