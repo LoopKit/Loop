@@ -32,7 +32,7 @@ final class LoanProtocolTests: XCTestCase {
         let messages: [LoanMessage] = [
             .request(LoanRequest(watchBuild: "77")),
             .grant(LoanGrant(epoch: 5, expiresAt: now.addingTimeInterval(300),
-                             pumpConfiguration: Data([1, 2, 3]), therapySettingsRaw: Data([4, 5]), settingsTimeZoneID: "America/New_York",
+                             pumpConfiguration: Data([1, 2, 3]), therapySettingsRaw: Data([4, 5]),
                              doseHistory: [LoanDoseRecord(kind: .tempBasal, startDate: now, endDate: now.addingTimeInterval(1800), unitsPerHour: 0.8)])),
             .takeoverComplete(TakeoverComplete(epoch: 5, firstPodStatus: status)),
             .takeoverFailed(TakeoverFailed(epoch: 5, reason: "test")),
@@ -60,14 +60,14 @@ final class LoanProtocolTests: XCTestCase {
                                   foodType: "🍕", userCreatedDate: now, userUpdatedDate: nil,
                                   createdByCurrentApp: true)
         let grant = LoanGrant(epoch: 7, expiresAt: now.addingTimeInterval(300),
-                              pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]), settingsTimeZoneID: "UTC",
+                              pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]),
                               doseHistory: [], carbHistory: [carb])
         guard case .grant(let g) = try roundTrip(.grant(grant)) else { return XCTFail("not a grant") }
         XCTAssertEqual(g.carbHistory, [carb], "carb history must survive the wire")
 
         // Backward compat: an older phone sends no carbHistory; it must decode as nil, not [].
         let old = LoanGrant(epoch: 7, expiresAt: now.addingTimeInterval(300),
-                            pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]), settingsTimeZoneID: "UTC",
+                            pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]),
                             doseHistory: [])
         guard case .grant(let g2) = try roundTrip(.grant(old)) else { return XCTFail("not a grant") }
         XCTAssertNil(g2.carbHistory)
@@ -78,14 +78,14 @@ final class LoanProtocolTests: XCTestCase {
         let sample = LoanGlucoseRecord(syncIdentifier: "g-1", startDate: now, valueMgdl: 120,
                                        trendRateMgdlPerMin: 1.5, isDisplayOnly: false, wasUserEntered: false)
         let grant = LoanGrant(epoch: 8, expiresAt: now.addingTimeInterval(300),
-                              pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]), settingsTimeZoneID: "UTC",
+                              pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]),
                               doseHistory: [], glucoseHistory: [sample])
         guard case .grant(let g) = try roundTrip(.grant(grant)) else { return XCTFail("not a grant") }
         XCTAssertEqual(g.glucoseHistory, [sample], "glucose history must survive the wire")
 
         // Backward compat: an older phone sends no glucoseHistory; it must decode as nil, not [].
         let old = LoanGrant(epoch: 8, expiresAt: now.addingTimeInterval(300),
-                            pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]), settingsTimeZoneID: "UTC",
+                            pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]),
                             doseHistory: [])
         guard case .grant(let g2) = try roundTrip(.grant(old)) else { return XCTFail("not a grant") }
         XCTAssertNil(g2.glucoseHistory)
@@ -100,7 +100,7 @@ final class LoanProtocolTests: XCTestCase {
                                                state: ["siteURL": "https://fixture-site.example", "apiSecret": secret])
         var grant = LoanGrant(epoch: 9, expiresAt: now.addingTimeInterval(300),
                               pumpConfiguration: Data([1]),
-                              therapySettingsRaw: Data([2]), settingsTimeZoneID: "UTC",
+                              therapySettingsRaw: Data([2]),
                               doseHistory: [])
         grant.serviceConfigurations = [try XCTUnwrap(shared.propertyList)]
         grant.phoneCGMUploadsGlucose = false
@@ -119,7 +119,7 @@ final class LoanProtocolTests: XCTestCase {
 
         let old = LoanGrant(epoch: 9, expiresAt: now.addingTimeInterval(300),
                             pumpConfiguration: Data([1]),
-                            therapySettingsRaw: Data([2]), settingsTimeZoneID: "UTC",
+                            therapySettingsRaw: Data([2]),
                             doseHistory: [])
         guard case .grant(let g2) = try roundTrip(.grant(old)) else { return XCTFail("not a grant") }
         XCTAssertTrue(g2.sharedServiceConfigurations.isEmpty)
@@ -157,7 +157,7 @@ final class LoanProtocolTests: XCTestCase {
                               valueMgdl: 120, trendRateMgdlPerMin: 1.5, isDisplayOnly: false, wasUserEntered: false)
         }
         func grant(_ glucose: [LoanGlucoseRecord]?) -> LoanGrant {
-            LoanGrant(epoch: 8, expiresAt: now.addingTimeInterval(300), pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]), settingsTimeZoneID: "UTC", doseHistory: [], glucoseHistory: glucose)
+            LoanGrant(epoch: 8, expiresAt: now.addingTimeInterval(300), pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]), doseHistory: [], glucoseHistory: glucose)
         }
         let with = try LoanProtocol.encoder.encode(LoanEnvelope(message: .grant(grant(readings)))).count
         let without = try LoanProtocol.encoder.encode(LoanEnvelope(message: .grant(grant(nil)))).count
@@ -172,7 +172,7 @@ final class LoanProtocolTests: XCTestCase {
         let configuration = SharedPluginConfiguration(managerIdentifier: "Pump", asOf: asOf,
                                                       state: ["opaque": ["nested": Data([9])]])
         let data = try PropertyListSerialization.data(fromPropertyList: configuration.rawValue, format: .binary, options: 0)
-        let grant = LoanGrant(epoch: 4, expiresAt: asOf.addingTimeInterval(300), pumpConfiguration: data, therapySettingsRaw: Data([2]), settingsTimeZoneID: "UTC", doseHistory: [])
+        let grant = LoanGrant(epoch: 4, expiresAt: asOf.addingTimeInterval(300), pumpConfiguration: data, therapySettingsRaw: Data([2]), doseHistory: [])
         guard case .grant(let received) = try roundTrip(.grant(grant)) else { return XCTFail("not a grant") }
 
         let decoded = try XCTUnwrap(received.sharedPumpConfiguration)
@@ -187,12 +187,12 @@ final class LoanProtocolTests: XCTestCase {
         profile.configuration.lowThresholdMgDL = 75
         let settings = GlucoseAlertSettings(profiles: [profile], activeProfileID: profile.id,
                                             cgmProvidesOwnAlerts: false, loopAlertsOverrideForOwnAlertingCGM: false)
-        let grant = LoanGrant(epoch: 4, expiresAt: Date(), pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]), settingsTimeZoneID: "UTC", doseHistory: [],
+        let grant = LoanGrant(epoch: 4, expiresAt: Date(), pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]), doseHistory: [],
                               glucoseAlertSettings: settings.encoded)
         guard case .grant(let received) = try roundTrip(.grant(grant)) else { return XCTFail("not a grant") }
         XCTAssertEqual(GlucoseAlertSettings(encoded: received.glucoseAlertSettings), settings)
 
-        let older = LoanGrant(epoch: 4, expiresAt: Date(), pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]), settingsTimeZoneID: "UTC", doseHistory: [])
+        let older = LoanGrant(epoch: 4, expiresAt: Date(), pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]), doseHistory: [])
         guard case .grant(let fromOlder) = try roundTrip(.grant(older)) else { return XCTFail("not a grant") }
         XCTAssertNil(fromOlder.glucoseAlertSettings)
     }
@@ -218,7 +218,7 @@ final class LoanProtocolTests: XCTestCase {
         let raw = try XCTUnwrap(LoanGrant.overrideHistoryRaw([morning, preMeal, current]))
 
         func grant(_ history: Data?) -> LoanGrant {
-            LoanGrant(epoch: 4, expiresAt: now, pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]), settingsTimeZoneID: "UTC", doseHistory: [], overrideHistoryRaw: history)
+            LoanGrant(epoch: 4, expiresAt: now, pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]), doseHistory: [], overrideHistoryRaw: history)
         }
         guard case .grant(let received) = try roundTrip(.grant(grant(raw))) else { return XCTFail("not a grant") }
         let history = try XCTUnwrap(received.overrideHistory)
@@ -282,7 +282,7 @@ final class LoanProtocolTests: XCTestCase {
         }
 
         func grant(_ history: LoanSettingsHistory?) -> LoanGrant {
-            LoanGrant(epoch: 4, expiresAt: now, pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]), settingsTimeZoneID: "UTC", doseHistory: [], settingsHistory: history)
+            LoanGrant(epoch: 4, expiresAt: now, pumpConfiguration: Data([1]), therapySettingsRaw: Data([2]), doseHistory: [], settingsHistory: history)
         }
         func value(_ timeline: [AbsoluteScheduleValue<Double>], at date: Date) -> Double? {
             timeline.first { $0.startDate <= date && date < $0.endDate }?.value
@@ -311,7 +311,7 @@ final class LoanProtocolTests: XCTestCase {
     }
 
     func testAGrantWithoutAConfigurationDecodesToNil() {
-        let grant = LoanGrant(epoch: 4, expiresAt: Date(), pumpConfiguration: Data([1, 2, 3]), therapySettingsRaw: Data(), settingsTimeZoneID: "UTC", doseHistory: [])
+        let grant = LoanGrant(epoch: 4, expiresAt: Date(), pumpConfiguration: Data([1, 2, 3]), therapySettingsRaw: Data(), doseHistory: [])
         XCTAssertNil(grant.sharedPumpConfiguration)
     }
 
@@ -677,7 +677,7 @@ final class LoanProtocolTests: XCTestCase {
         let runningTemp = LoanDoseRecord(kind: .tempBasal, startDate: now.addingTimeInterval(-600),
                                          endDate: now.addingTimeInterval(1200), unitsPerHour: 2.0)
         let grant = LoanGrant(epoch: 9, expiresAt: now.addingTimeInterval(60), pumpConfiguration: Data(),
-                              therapySettingsRaw: Data(), settingsTimeZoneID: "UTC",
+                              therapySettingsRaw: Data(),
                               doseHistory: [finishedBolus, finishedTemp, runningTemp])
 
         let (seed, live) = grant.seedDoseEntries(finishedBy: now)

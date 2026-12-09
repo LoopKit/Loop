@@ -21,14 +21,16 @@ final class NoPodStartTests: XCTestCase {
         context.pumpHasDevice = true
         XCTAssertEqual(WatchContext(rawValue: context.rawValue)?.pumpHasDevice, true)
         XCTAssertNil(WatchContext(rawValue: WatchContext().rawValue)?.pumpHasDevice, "a phone that does not say")
+        context.pumpTitle = "Omnipod DASH"
+        XCTAssertEqual(WatchContext(rawValue: context.rawValue)?.pumpTitle, "Omnipod DASH")
     }
 
     func testStartIsGreyedWithANoteWhileThePhoneHasNoPod() {
         let context = WatchContext()
         context.pumpHasDevice = false
+        context.pumpTitle = "Omnipod DASH"
         let note = GlanceViewModel.noPodNote(context)
-        XCTAssertNotNil(note)
-        XCTAssertTrue(note?.contains("Pair a new pod") == true)
+        XCTAssertEqual(note, "No Omnipod DASH on the iPhone. Pair a new one there first.", "the device named by its pump manager")
         let idle = GlanceViewModel.idleState(context: context, note: note)
         XCTAssertTrue(idle.startUnavailable)
         XCTAssertEqual(idle.idleNote, note)

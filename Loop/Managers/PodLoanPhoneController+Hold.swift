@@ -202,6 +202,8 @@ extension PodLoanPhoneController {
 
     /// A question to the watch, open until its answer arrives or a later cycle judges its silence.
     struct OpenQuestion {
+        /// Sent with the question (`StatusQuery.id`); only a report naming it, or naming none, answers it.
+        let id: UUID
         let askedAt: Date
         let epoch: Int
         let role: LoanControl.PhoneRole
@@ -221,11 +223,12 @@ extension PodLoanPhoneController {
     /// (`judgeOpenQuestion`), in practice the next sensor reading.
     func askWatch(why: String, onSilence: LoanControl.Decision, onHoldsNothing: LoanControl.Decision?, claimEpoch: Int?) {
         guard openQuestion == nil else { return }
-        openQuestion = OpenQuestion(askedAt: deps.now(), epoch: epoch, role: controlRole, heardBefore: watchLastHeard,
-                                    foreignBefore: newestForeignLoanEvidence?.at, why: why, onSilence: onSilence,
-                                    onHoldsNothing: onHoldsNothing, claimEpoch: claimEpoch)
+        let query = StatusQuery(epoch: epoch)
+        openQuestion = OpenQuestion(id: query.id, askedAt: deps.now(), epoch: epoch, role: controlRole,
+                                    heardBefore: watchLastHeard, foreignBefore: newestForeignLoanEvidence?.at, why: why,
+                                    onSilence: onSilence, onHoldsNothing: onHoldsNothing, claimEpoch: claimEpoch)
         handbackDiag(epoch, "asking the watch whether it holds the pod: \(why)")
-        sendMessage(.statusQuery(StatusQuery(epoch: epoch)))
+        sendMessage(.statusQuery(query))
     }
 
     /// A status report from the watch answers the open question now.

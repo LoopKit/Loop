@@ -236,6 +236,10 @@ public struct LoanEvent: Codable, Equatable {
 
 /// The pod's running total: the independent check on the records.
 public struct LoanOdometerSnapshot: Codable, Equatable {
+    /// Both devices' band for a pump reading: insulin the pod delivered beyond what the records explain,
+    /// in units, past which it is reported, and booked when the records are missing.
+    public static let unexplainedInsulinBand: Double = 0.20
+
     public let deliveredAtStart: Double
     public let deliveredLatest: Double
 

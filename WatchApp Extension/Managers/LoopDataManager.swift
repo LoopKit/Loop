@@ -294,7 +294,7 @@ extension LoopDataManager {
             }
             activeContext = context
         }
-        podLoanUpdateWatchCGM(from: context)
+        podLoanNoteContext(context)
     }
 
     /// Readings from the phone, by either route: the one in its regular update, or its answer to a

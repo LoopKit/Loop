@@ -157,7 +157,7 @@ final class WakeResumeTests: XCTestCase {
             if case .takeoverFailed(let f)? = try? LoanMessage.decode(fromTransport: dict) { failures.append(f.reason) }
         }
         let grant = LoanGrant(epoch: 8, expiresAt: Date().addingTimeInterval(300), pumpConfiguration: Data([1, 2, 3]),
-                              therapySettingsRaw: Data([4, 5]), settingsTimeZoneID: "GMT", doseHistory: [],
+                              therapySettingsRaw: Data([4, 5]), doseHistory: [],
                               therapySettingsSupplementRaw: nil)
         await relaunched.onMain { relaunched.handleGrant(grant) }
         XCTAssertEqual(failures.count, 1)
@@ -403,10 +403,12 @@ final class WakeResumeTests: XCTestCase {
         c.send = { dict in
             if let m = try? LoanMessage.decode(fromTransport: dict), case .statusReport(let r) = m { reports.append(r) }
         }
-        c.handleIncoming(userInfo: try LoanMessage.statusQuery(StatusQuery(epoch: 7)).transportDictionary())
+        let query = StatusQuery(epoch: 7)
+        c.handleIncoming(userInfo: try LoanMessage.statusQuery(query).transportDictionary())
         await c.onMain { }
         XCTAssertEqual(reports.count, 1, "answered at once, before the pod read")
         let report = try XCTUnwrap(reports.last)
+        XCTAssertEqual(report.answering, query.id, "the answer names the question it answers")
         XCTAssertTrue(report.holdsPod)
         XCTAssertEqual(report.loanStartedAt?.timeIntervalSince1970 ?? 0, started.timeIntervalSince1970, accuracy: 1)
         XCTAssertNotEqual(report.podReachable, true, "the pod could not be read: not reported as reachable")
