@@ -150,7 +150,7 @@ final class LoanRemoteUploads {
             insulinDeliveryStore: loopManager.doseStore.insulinDeliveryStore,
             deviceLog: deviceLog,
             automationHistoryProvider: self,
-            exerciseStore: ExerciseStore(healthStore: HKHealthStore())
+            exerciseStore: ExerciseStore(healthStore: HKHealthStore(), backfillDuration: Bundle.main.localCacheDuration)
         )
         manager.delegate = self
         let current = lock.withLock { () -> Bool in
