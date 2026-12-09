@@ -130,7 +130,7 @@ final class LiveActivityTests: XCTestCase {
         await fulfillment(of: [started], timeout: 2)
 
         for _ in 0..<5 {
-            manager.update(scheduleOverride: nil, preMealOverride: nil, glucoseTargetRangeSchedule: nil, activeInsulin: nil)
+            manager.requestRefresh()
         }
         try XCTUnwrap(pending).resume(returning: [h.sample(100)])
         await manager.refresh()
@@ -161,7 +161,7 @@ final class LiveActivityTests: XCTestCase {
         await fulfillment(of: [started], timeout: 2)
 
         h.store.samples = [h.sample(125)]
-        manager.update(scheduleOverride: nil, preMealOverride: nil, glucoseTargetRangeSchedule: nil, activeInsulin: nil)
+        manager.requestRefresh()
         await fulfillment(of: [premature], timeout: 0.1)
         firstReleased = true
         try XCTUnwrap(pending).resume()
@@ -185,7 +185,7 @@ final class LiveActivityTests: XCTestCase {
         await fulfillment(of: [started], timeout: 2)
 
         h.settings.enabled = false
-        manager.update(scheduleOverride: nil, preMealOverride: nil, glucoseTargetRangeSchedule: nil, activeInsulin: nil)
+        manager.requestRefresh()
         try XCTUnwrap(pending).resume(returning: [h.sample(100)])
         await manager.refresh()
 
@@ -212,7 +212,7 @@ final class LiveActivityTests: XCTestCase {
         await fulfillment(of: [started], timeout: 2)
 
         h.store.samples = [h.sample(125)]
-        manager.update(scheduleOverride: nil, preMealOverride: nil, glucoseTargetRangeSchedule: nil, activeInsulin: nil)
+        manager.requestRefresh()
         try XCTUnwrap(pending).resume()
         await manager.refresh()
 
@@ -302,8 +302,7 @@ final class LiveActivityTests: XCTestCase {
                 notificationCenter: h.center,
                 settings: { h.settings },
                 statusContext: { nil },
-                now: { h.date },
-                settleDelay: .zero
+                now: { h.date }
             ))
             await manager.refresh()
 
@@ -344,28 +343,61 @@ final class LiveActivityTests: XCTestCase {
         }
     }
 
-    func testRequestsWithinSettleDelayPublishOnce() async throws {
+    func testReadingThenForecastPublishOnceEach() async throws {
         let h = Harness()
+        let schedule = try XCTUnwrap(GlucoseRangeSchedule(
+            unit: .milligramsPerDeciliter,
+            dailyItems: [RepeatingScheduleValue(startTime: 0, value: DoubleRange(minValue: 100, maxValue: 110))]
+        ))
         h.store.samples = [h.sample(100)]
+        var activity: TestActivityHandle?
+        let client = ActivityKitLiveActivityClient(
+            existingActivities: { activity.map { [$0] } ?? [] },
+            isAppActive: { true },
+            activitiesEnabled: { true },
+            requestActivity: { attributes, content in
+                let handle = TestActivityHandle(attributes: attributes, state: .active, initialState: content.state)
+                activity = handle
+                return handle
+            }
+        )
         let manager = try XCTUnwrap(LiveActivityManager(
             glucoseStore: h.store,
             glucoseUnit: { h.unit },
-            client: h.client,
+            client: client,
             notificationCenter: h.center,
             settings: { h.settings },
-            statusContext: { nil },
-            now: { h.date },
-            settleDelay: .milliseconds(200)
+            statusContext: { h.context },
+            now: { h.date }
         ))
+        manager.update(scheduleOverride: nil, preMealOverride: nil, glucoseTargetRangeSchedule: schedule, activeInsulin: nil)
         await manager.refresh()
-        XCTAssertEqual(h.client.states.count, 1)
+        let handle = try XCTUnwrap(activity)
+        XCTAssertFalse(try XCTUnwrap(handle.initialState).glucoseRanges.isEmpty)
 
+        h.date = h.date.addingTimeInterval(.minutes(5))
         h.store.samples.append(h.sample(105))
         h.center.post(name: GlucoseStore.glucoseSamplesDidChange, object: h.store)
-        manager.update(scheduleOverride: nil, preMealOverride: nil, glucoseTargetRangeSchedule: nil, activeInsulin: nil)
+        await manager.refresh()
+        XCTAssertEqual(handle.updates.map(\.currentGlucose), [105])
+
+        // A repeated glucose notification and a display update change nothing shown.
+        h.center.post(name: GlucoseStore.glucoseSamplesDidChange, object: h.store)
+        manager.update(scheduleOverride: nil, preMealOverride: nil, glucoseTargetRangeSchedule: schedule, activeInsulin: nil)
+        await manager.refresh()
+        XCTAssertEqual(handle.updates.count, 1)
+
+        var context = StatusExtensionContext()
+        context.predictedGlucose = PredictedGlucoseContext(
+            values: [110, 115], unit: .milligramsPerDeciliter, startDate: h.date, interval: .minutes(5)
+        )
+        h.context = context
+        h.center.post(name: .StatusExtensionContextChanged, object: nil)
         await manager.refresh()
 
-        XCTAssertEqual(h.client.states.map(\.currentGlucose), [100, 105])
+        XCTAssertEqual(handle.updates.map(\.currentGlucose), [105, 105])
+        XCTAssertEqual(handle.updates.map(\.eventualGlucose), [nil, 115])
+        withExtendedLifetime(manager) {}
     }
 
     func testFailedQueryPreservesPublishedSnapshot() async throws {
@@ -408,8 +440,7 @@ final class LiveActivityTests: XCTestCase {
                 notificationCenter: center,
                 settings: { self.settings },
                 statusContext: { self.context },
-                now: { self.date },
-                settleDelay: .zero
+                now: { self.date }
             ))
         }
     }
