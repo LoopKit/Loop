@@ -302,7 +302,8 @@ final class LiveActivityTests: XCTestCase {
                 notificationCenter: h.center,
                 settings: { h.settings },
                 statusContext: { nil },
-                now: { h.date }
+                now: { h.date },
+                settleDelay: .zero
             ))
             await manager.refresh()
 
@@ -331,10 +332,40 @@ final class LiveActivityTests: XCTestCase {
 
             // Subsequent refreshes must update the replacement, not create
             // another activity or publish to the ended survivor.
+            h.date = h.date.addingTimeInterval(.minutes(5))
+            h.store.samples.append(h.sample(135))
             await manager.refresh()
             XCTAssertEqual(replacements.count, 1)
-            XCTAssertEqual(replacement.updates.map(\.currentGlucose), [130])
+            XCTAssertEqual(replacement.updates.map(\.currentGlucose), [135])
+
+            // Unchanged content is not sent again.
+            await manager.refresh()
+            XCTAssertEqual(replacement.updates.map(\.currentGlucose), [135])
         }
+    }
+
+    func testRequestsWithinSettleDelayPublishOnce() async throws {
+        let h = Harness()
+        h.store.samples = [h.sample(100)]
+        let manager = try XCTUnwrap(LiveActivityManager(
+            glucoseStore: h.store,
+            glucoseUnit: { h.unit },
+            client: h.client,
+            notificationCenter: h.center,
+            settings: { h.settings },
+            statusContext: { nil },
+            now: { h.date },
+            settleDelay: .milliseconds(200)
+        ))
+        await manager.refresh()
+        XCTAssertEqual(h.client.states.count, 1)
+
+        h.store.samples.append(h.sample(105))
+        h.center.post(name: GlucoseStore.glucoseSamplesDidChange, object: h.store)
+        manager.update(scheduleOverride: nil, preMealOverride: nil, glucoseTargetRangeSchedule: nil, activeInsulin: nil)
+        await manager.refresh()
+
+        XCTAssertEqual(h.client.states.map(\.currentGlucose), [100, 105])
     }
 
     func testFailedQueryPreservesPublishedSnapshot() async throws {
@@ -377,7 +408,8 @@ final class LiveActivityTests: XCTestCase {
                 notificationCenter: center,
                 settings: { self.settings },
                 statusContext: { self.context },
-                now: { self.date }
+                now: { self.date },
+                settleDelay: .zero
             ))
         }
     }

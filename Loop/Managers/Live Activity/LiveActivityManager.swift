@@ -24,6 +24,7 @@ final class LiveActivityManager: LiveActivityManagerProxy {
     private let loadSettings: () -> LiveActivitySettings
     private let statusContext: () -> StatusExtensionContext?
     private let now: () -> Date
+    private let settleDelay: Duration
     private var observers: [NSObjectProtocol] = []
 
     private var scheduleOverride: TemporaryScheduleOverride?
@@ -62,7 +63,8 @@ final class LiveActivityManager: LiveActivityManagerProxy {
         notificationCenter: NotificationCenter = .default,
         settings: @escaping () -> LiveActivitySettings = { UserDefaults.standard.liveActivity ?? LiveActivitySettings() },
         statusContext: @escaping () -> StatusExtensionContext? = { UserDefaults.appGroup?.statusExtensionContext },
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        settleDelay: Duration = .seconds(3)
     ) {
         let client = client ?? ActivityKitLiveActivityClient()
         guard client.activitiesEnabled else { return nil }
@@ -73,6 +75,7 @@ final class LiveActivityManager: LiveActivityManagerProxy {
         self.loadSettings = settings
         self.statusContext = statusContext
         self.now = now
+        self.settleDelay = settleDelay
 
         // Glucose must keep updating with no pump or suspended delivery, even when
         // dosing calculations and the last completed loop stop advancing.
@@ -127,6 +130,11 @@ final class LiveActivityManager: LiveActivityManagerProxy {
     private func drainRefreshes() async {
         defer { refreshTask = nil }
         while !Task.isCancelled {
+            // A reading, the loop and the dose that follows each request a refresh within seconds.
+            if settleDelay > .zero {
+                try? await Task.sleep(for: settleDelay)
+                guard !Task.isCancelled else { return }
+            }
             let requestedRevision = revision
             let settings = loadSettings()
             if !settings.enabled {
