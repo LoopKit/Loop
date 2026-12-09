@@ -365,9 +365,12 @@ public struct Revoke: Codable, Equatable {
 
 public struct StatusQuery: Codable, Equatable {
     public let epoch: Int
+    /// Names this question, so its answer can say which question it answers.
+    public let id: UUID
 
-    public init(epoch: Int) {
+    public init(epoch: Int, id: UUID = UUID()) {
         self.epoch = epoch
+        self.id = id
     }
 }
 
@@ -391,10 +394,15 @@ public struct StatusReport: Codable, Equatable {
     /// binary property list), so the phone's pump manager can be brought up to date when it takes the
     /// pod back. Nil when the watch has no pump manager to ask, and in a report sent by push, which must stay small.
     public let pumpState: Data?
+    /// The question this report answers (`StatusQuery.id`); nil for a report the watch sends of its own
+    /// accord. Reports ride both channels and the queued copy can arrive long after the other, so a late
+    /// answer to an earlier question must not be taken for the answer to a later one.
+    public let answering: UUID?
 
     public init(epoch: Int, lastDirectGlucoseAge: TimeInterval?,
                 lastEventSeq: Int, podFault: String?, holdsPod: Bool, knowsGrant: Bool? = nil,
-                podReachable: Bool? = nil, loanStartedAt: Date? = nil, pumpState: Data? = nil) {
+                podReachable: Bool? = nil, loanStartedAt: Date? = nil, pumpState: Data? = nil,
+                answering: UUID? = nil) {
         self.epoch = epoch
         self.lastDirectGlucoseAge = lastDirectGlucoseAge
         self.lastEventSeq = lastEventSeq
@@ -404,6 +412,7 @@ public struct StatusReport: Codable, Equatable {
         self.podReachable = podReachable
         self.loanStartedAt = loanStartedAt
         self.pumpState = pumpState
+        self.answering = answering
     }
 }
 

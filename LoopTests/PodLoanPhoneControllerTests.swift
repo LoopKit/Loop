@@ -3700,6 +3700,13 @@ extension PodLoanPhoneControllerTests {
     private func statusQueries() -> Int { sentCount { if case .statusQuery = $0 { return true }; return false } }
     private func revokes() -> Int { sentCount { if case .revoke = $0 { return true }; return false } }
 
+    /// The question the phone sent last.
+    private func lastQuestion() -> UUID? {
+        lock.lock(); defer { lock.unlock() }
+        for message in sent.reversed() { if case .statusQuery(let query) = message { return query.id } }
+        return nil
+    }
+
     private func withShortAnswerWait(_ body: () throws -> Void) rethrows {
         PodLoanPhoneController.answerWait = 0.2
         defer { PodLoanPhoneController.answerWait = LoanControl.Wait.inBackground.seconds }
@@ -3767,6 +3774,49 @@ extension PodLoanPhoneControllerTests {
             controller.handleIncoming(userInfo: try report(epoch: grant.epoch, holdsPod: false))
             waitUntil(timeout: 5, "taken back") { self.revokes() > 0 }
         }
+    }
+
+    /// Reports ride both channels, and the queued copy can arrive long after the other. A late copy of
+    /// "I hold nothing", the answer to an earlier question, must not be taken for the answer to the
+    /// question open now: the phone would take the pod from a watch that is looping it. Only the answer
+    /// naming the open question settles it.
+    func testALateAnswerToAnEarlierQuestionDoesNotSettleALaterOne() throws {
+        try withShortAnswerWait {
+            let controller = makeController(now: { [weak self] in self?.clock ?? Date() })
+            let grant = establishLoan(controller)
+
+            clock = clock.addingTimeInterval(.minutes(7))
+            tick(controller)
+            let earlier = try XCTUnwrap(lastQuestion())
+            controller.handleIncoming(userInfo: try report(epoch: grant.epoch, answering: earlier))
+            drainMainQueue()
+
+            clock = clock.addingTimeInterval(.minutes(7))
+            tick(controller)
+            let later = try XCTUnwrap(lastQuestion())
+            XCTAssertNotEqual(earlier, later)
+            controller.handleIncoming(userInfo: try report(epoch: grant.epoch, holdsPod: false, answering: earlier))
+            drainMainQueue()
+            XCTAssertEqual(revokes(), 0, "the late copy answers nothing open now")
+            XCTAssertEqual(controller.state, .loaned)
+
+            controller.handleIncoming(userInfo: try report(epoch: grant.epoch, holdsPod: false, answering: later))
+            waitUntil(timeout: 5, "taken back on the answer to the open question") { self.revokes() > 0 }
+        }
+    }
+
+    /// The watch's pump report rides its reports, records and offers, and queued copies can arrive out of
+    /// order: an older one does not replace the newer one kept.
+    func testAnOlderPumpReportDoesNotReplaceANewerOne() throws {
+        let controller = makeController()
+        let grant = establishLoan(controller)
+        let newer = try XCTUnwrap(watchPumpState(hasPod: true, asOf: Date()))
+        let older = try XCTUnwrap(watchPumpState(hasPod: false, asOf: Date().addingTimeInterval(-.minutes(5))))
+
+        controller.handleIncoming(userInfo: try report(epoch: grant.epoch, pumpState: newer))
+        controller.handleIncoming(userInfo: try report(epoch: grant.epoch, pumpState: older))
+        drainMainQueue()
+        XCTAssertEqual(controller.persisted.watchPumpState?.state, newer)
     }
 
     /// A question's silence belongs to the loan it asked about. The loan ends and another starts
@@ -3899,16 +3949,16 @@ extension PodLoanPhoneControllerTests {
     }
 
     private func report(epoch: Int, holdsPod: Bool = true, podReachable: Bool? = nil, loanStartedAt: Date? = nil,
-                        pumpState: Data? = nil) throws -> [String: Any] {
+                        pumpState: Data? = nil, answering: UUID? = nil) throws -> [String: Any] {
         try LoanMessage.statusReport(StatusReport(epoch: epoch, lastDirectGlucoseAge: 60, lastEventSeq: 1,
                                                   podFault: nil, holdsPod: holdsPod, knowsGrant: true,
                                                   podReachable: podReachable, loanStartedAt: loanStartedAt,
-                                                  pumpState: pumpState)).transportDictionary()
+                                                  pumpState: pumpState, answering: answering)).transportDictionary()
     }
 
     /// The watch's report of its pump: with the pod (a delivered total), or after it was deactivated there.
-    private func watchPumpState(hasPod: Bool) -> Data? {
-        let report = DeviceStateReport(managerIdentifier: "MockPumpManager", asOf: Date(),
+    private func watchPumpState(hasPod: Bool, asOf: Date = Date()) -> Data? {
+        let report = DeviceStateReport(managerIdentifier: "MockPumpManager", asOf: asOf,
                                        state: hasPod ? ["deliveredUnits": 10.0] : [:])
         return try? PropertyListSerialization.data(fromPropertyList: report.rawValue, format: .binary, options: 0)
     }

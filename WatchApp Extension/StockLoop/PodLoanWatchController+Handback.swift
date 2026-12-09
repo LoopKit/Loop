@@ -607,7 +607,8 @@ extension PodLoanWatchController {
                     lastEventSeq: 0,
                     podFault: nil,
                     holdsPod: false,
-                    knowsGrant: false)))
+                    knowsGrant: false,
+                    answering: query.id)))
             } else if phase == .active, (epoch ?? Int.min) > query.epoch {
                 sendHoldsPodStatusReport(reason: "the phone asked about older loan \(query.epoch)")
             }
@@ -617,7 +618,7 @@ extension PodLoanWatchController {
         // address hold, 11-10), and an answer waiting on it reaches the phone as silence. Nothing takes
         // the pod on "cannot reach" (silence never moves the pod), so the answer need not wait for a real
         // try. A holder that has not read the pod lately then tries it, and reports again once it has.
-        answerStatusQuery(epoch: current)
+        answerStatusQuery(epoch: current, answering: query.id)
         if phase == .active, podReachedLately != true, let odometer = pumpOdometer {
             SportLog.event("loan", "phone asked about loan \(current); answered, now reading the pod")
             Task { [weak self] in
@@ -626,14 +627,14 @@ extension PodLoanWatchController {
                 if await !odometer.refreshDeliveredUnits() { _ = await odometer.refreshDeliveredUnits() }
                 DispatchQueue.main.async {
                     guard let self, self.epoch == current, self.phase == .active, self.podReachedLately == true else { return }
-                    self.answerStatusQuery(epoch: current)
+                    self.answerStatusQuery(epoch: current, answering: query.id)
                 }
             }
         }
     }
 
     /// The query names our own live loan, so it is answered in full.
-    private func answerStatusQuery(epoch current: Int) {
+    private func answerStatusQuery(epoch current: Int, answering question: UUID) {
         let report = StatusReport(
             epoch: current,
             lastDirectGlucoseAge: loopManager.latestGlucoseAge,
@@ -643,7 +644,8 @@ extension PodLoanWatchController {
             knowsGrant: true,
             podReachable: phase == .active ? podReachedLately : nil,
             loanStartedAt: persisted.deliveredAtTakeoverAt,
-            pumpState: pumpStateReport())
+            pumpState: pumpStateReport(),
+            answering: question)
         sendMessage(.statusReport(report))
     }
 
