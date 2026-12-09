@@ -63,7 +63,8 @@ extension PodLoanWatchController {
     }
 
     /// The phone in reach during a seized loan is told at once that this watch holds the pod, so it
-    /// stands aside. Reachability only prompts the message; nothing is decided on it.
+    /// stands aside. Reachability only prompts the message, and, after a deactivation here whose End
+    /// found no phone, the End's offer again.
     func noteReachabilityChanged(_ reachable: Bool) {
         DispatchQueue.main.async {
             guard reachable, self.phase == .active, !self.handbackRequested else { return }
@@ -102,6 +103,16 @@ extension PodLoanWatchController {
         }
         dormantGrantStore.wrappedValue = data
         standingPumpConfiguration = dormant.grant.sharedPumpConfiguration
+    }
+
+    /// The copy starts a loan on one pod. Once that pod is gone (deactivated here, or the phone says it
+    /// has none) a Start from it would fail at its first pod read: it is dropped, and the phone sends a
+    /// new one with its next pod.
+    func discardStandingCopy(reason: String) {
+        guard dormantGrantStore.wrappedValue != nil else { return }
+        dormantGrantStore.wrappedValue = nil
+        standingPumpConfiguration = nil
+        SportLog.event("seize", "standing copy dropped: \(reason)")
     }
 
     /// nil if absent or undecodable.
@@ -172,8 +183,8 @@ extension PodLoanWatchController {
     /// Bounds the handshake, not the credential.
     static let seizeActivationLease: TimeInterval = LoanControl.takeoverLease
 
-    /// The phone's reconciliation band.
-    static let unexplainedInsulinBand = 0.20
+    /// The phone's reconciliation band, shared.
+    static let unexplainedInsulinBand = LoanOdometerSnapshot.unexplainedInsulinBand
 
     /// Every estimate's sync identifier starts with this; no window's records include one.
     static let estimateSyncPrefix = "LOAN-WATCH-GAP"

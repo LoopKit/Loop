@@ -154,7 +154,7 @@ final class PodLoanTimerCharacterizationTests: XCTestCase {
         controller.requestLoan(watchBuild: "characterization")
         await waitForArmed(rec, atLeast: 1)
 
-        XCTAssertEqual(rec.armed, [.init(label: "request-timeout", delay: PodLoanWatchController.requestTimeout)])
+        XCTAssertEqual(rec.armed, [.init(label: "request-timeout", delay: LoanControl.Wait.startRequest.seconds)])
     }
 
     /// A double-tap must not arm a second timeout — the pending request absorbs it. This is
@@ -192,7 +192,7 @@ final class PodLoanTimerCharacterizationTests: XCTestCase {
     }
 
     /// The phone's "request received" starts the wait again, longer; with no request
-    /// pending it arms nothing.
+    /// pending, or naming an earlier request, it arms nothing.
     func testRequestReceivedRearmsALongerTimeout() async throws {
         let controller = await makeController()
         let rec = TimerRecorder()
@@ -206,10 +206,13 @@ final class PodLoanTimerCharacterizationTests: XCTestCase {
 
         controller.requestLoan(watchBuild: "characterization")
         await waitForArmed(rec, atLeast: 1)
-        controller.handleIncoming(userInfo: received)
+        controller.handleIncoming(userInfo: try LoanMessage.requestReceived(RequestReceived(requestID: "an earlier Start")).transportDictionary())
+        await drain(controller)
+        XCTAssertEqual(rec.labels.count, 1, "an earlier request's acknowledgement extends nothing")
+        controller.handleIncoming(userInfo: try LoanMessage.requestReceived(RequestReceived(requestID: controller.openRequestID)).transportDictionary())
         await waitForArmed(rec, atLeast: 2)
 
-        XCTAssertEqual(rec.armed, [.init(label: "request-timeout", delay: PodLoanWatchController.requestTimeout),
+        XCTAssertEqual(rec.armed, [.init(label: "request-timeout", delay: LoanControl.Wait.startRequest.seconds),
                                    .init(label: "request-timeout", delay: LoanControl.Wait.requestReceived.seconds)])
         XCTAssertEqual(controller.phase, .requested)
     }

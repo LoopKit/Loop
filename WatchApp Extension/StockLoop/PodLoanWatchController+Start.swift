@@ -168,7 +168,9 @@ extension PodLoanWatchController {
 
             SportLog.event("loan", "loan requested from the phone, build \(watchBuild)")
             let known = max(self.epoch ?? 0, self.journal.activeEpoch ?? 0, self.persisted.highWaterEpoch, self.lastRevokedEpoch ?? 0)
-            self.sendMessage(.request(LoanRequest(watchBuild: watchBuild, sentAt: self.now(), knownEpoch: known)))
+            let request = LoanRequest(watchBuild: watchBuild, sentAt: self.now(), knownEpoch: known)
+            self.openRequestID = request.requestID
+            self.sendMessage(.request(request))
 
             // Rows 1 and 2: the request is the query; `LoanControl` decides the wait and what silence means.
             let situation = LoanControl.Situation(device: .watch, trigger: .startTapped)
@@ -178,9 +180,14 @@ extension PodLoanWatchController {
     }
 
     /// The phone has answered that it has the request. The wait for its grant starts again,
-    /// longer: silence now would mean the phone's own work failed, not that the phone is away. On `queue`.
-    func phoneHasRequest() {
+    /// longer: silence now would mean the phone's own work failed, not that the phone is away. A late
+    /// acknowledgement of an earlier Start says nothing about this one. On `queue`.
+    func phoneHasRequest(_ received: RequestReceived) {
         guard phase == .requested else { return }
+        guard received.requestID == openRequestID else {
+            SportLog.event("loan", "the phone acknowledged an earlier Start request; still waiting on this one")
+            return
+        }
         let wait = LoanControl.Wait.requestReceived.seconds
         // Testing: how long the phone's first answer took.
         SportLog.event("loan", String(format: "the phone has the request, %.1f s after Start; waiting up to %.0f s for its grant",

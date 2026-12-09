@@ -96,7 +96,7 @@ final class OverrideHistoryTests: XCTestCase {
         ]
         func plist(_ value: Any) -> Data { try! PropertyListSerialization.data(fromPropertyList: value, format: .binary, options: 0) }
         return LoanGrant(epoch: 1, expiresAt: Date().addingTimeInterval(300), pumpConfiguration: Data([1, 2, 3]),
-                         therapySettingsRaw: plist(settings.rawValue), settingsTimeZoneID: "GMT",
+                         therapySettingsRaw: plist(settings.rawValue),
                          doseHistory: doseHistory, glucoseBasedApplicationFactorEnabled: glucoseBasedApplicationFactor,
                          guardAndRunwayEnabled: guardAndRunway, volatilityBaseline: volatilityBaseline,
                          slowRetrospectiveCorrectionEnabled: slowRetrospectiveCorrection,

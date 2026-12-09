@@ -68,6 +68,8 @@ public final class WatchContext: RawRepresentable {
     /// Sport Mode: whether the phone's pump has a device to lend (false after a pod is deactivated,
     /// until a new one is paired). nil from a phone that does not say.
     public var pumpHasDevice: Bool?
+    /// The pump manager's title, for the watch's words about it. Sent with `pumpHasDevice`.
+    public var pumpTitle: String?
 
     public var isClosedLoop: Bool?
     public var deviceIssue: Bool?
@@ -191,6 +193,7 @@ public final class WatchContext: RawRepresentable {
         cgmManagerState = rawValue["cgmManagerState"] as? CGMManager.RawStateValue
         cgmConfiguration = rawValue["cgmConfiguration"] as? SharedPluginConfiguration.RawValue
         pumpHasDevice = rawValue["phd"] as? Bool
+        pumpTitle = rawValue["ptl"] as? String
 
         if let rawValue = rawValue["pg"] as? WatchPredictedGlucose.RawValue {
             predictedGlucose = WatchPredictedGlucose(rawValue: rawValue)
@@ -213,6 +216,7 @@ public final class WatchContext: RawRepresentable {
         raw["cgmManagerState"] = cgmManagerState
         raw["cgmConfiguration"] = cgmConfiguration
         raw["phd"] = pumpHasDevice
+        raw["ptl"] = pumpTitle
 
         raw["cob"] = cob
 

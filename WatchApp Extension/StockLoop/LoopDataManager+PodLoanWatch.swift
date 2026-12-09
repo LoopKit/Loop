@@ -41,9 +41,12 @@ extension LoopDataManager {
         session.stack.loopManager.didStorePhoneGlucose(sample)
     }
 
-    /// Stock's CGM follows the phone's sharing in each context, except while the wrist owns the alarms:
-    /// it keeps reading the sensor it doses from.
-    func podLoanUpdateWatchCGM(from context: WatchContext) {
+    /// Each context from the phone. A phone with no pod ends the standing copy here. Stock's CGM follows
+    /// the phone's sharing, except while the wrist owns the alarms: it keeps reading the sensor it doses from.
+    func podLoanNoteContext(_ context: WatchContext) {
+        if context.pumpHasDevice == false {
+            ExtensionDelegate.sharedIfAvailable()?.stockLoopSession?.loanController.discardStandingCopy(reason: "the phone has no pod")
+        }
         guard ExtensionDelegate.sharedIfAvailable()?.stockLoopSession?.loanController.wristOwnsAlarms != true else { return }
         WatchCGMHost.shared.update(from: context)
     }

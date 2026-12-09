@@ -93,7 +93,7 @@ extension PodLoanPhoneController {
 
     /// The pod delivered this much more than the records explain: reported, and booked when the
     /// records are missing.
-    static let unexplainedInsulinBand: Double = 0.20
+    static let unexplainedInsulinBand = LoanOdometerSnapshot.unexplainedInsulinBand
 
     /// Records claim this much more than the pod delivered: reported. Phantom IOB is self-limiting.
     static let warnNegativeResidual: Double = 0.20
