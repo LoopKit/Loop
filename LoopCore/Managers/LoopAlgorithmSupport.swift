@@ -235,14 +235,16 @@ public extension StoredDataAlgorithmInput {
         insulinModel insulinModelForType: (InsulinType?) -> LoopKit.InsulinModel,
         experiments: Set<ExperimentOption>,
         volatilityBaseline: Double?,
+        slowRetrospectiveCorrectionLevel: Double? = nil,
         carbAbsorptionModel: CarbAbsorptionModel,
         isolation: isolated (any Actor)? = #isolation
     ) async throws -> StoredDataAlgorithmInput {
         func insulinModel(for type: InsulinType?) -> LoopKit.InsulinModel { insulinModelForType(type) }
 
-        // Slow retrospective correction keeps no state, so it reads its whole window of glucose on every run,
+        // Without a precomputed level, slow retrospective correction reads its whole window of glucose,
         // with the carbs and doses that explain it.
-        let slowRetrospectiveCorrectionHistory: TimeInterval? = experiments.contains(.slowRetrospectiveCorrection) ? .hours(72) : nil
+        let slowRetrospectiveCorrectionHistory: TimeInterval? =
+            experiments.contains(.slowRetrospectiveCorrection) && slowRetrospectiveCorrectionLevel == nil ? .hours(72) : nil
 
         // Need to fetch doses back as far as t - (DIA + DCA) for Dynamic carbs
         var dosesInputHistory = CarbMath.maximumAbsorptionTimeInterval + InsulinMath.defaultInsulinActivityDuration
@@ -447,7 +449,8 @@ public extension StoredDataAlgorithmInput {
             recommendationType: .manualBolus,
             automaticBolusApplicationFactor: nil,
             experiments: experiments,
-            volatilityBaseline: volatilityBaseline)
+            volatilityBaseline: volatilityBaseline,
+            slowRetrospectiveCorrectionLevel: slowRetrospectiveCorrectionLevel)
     }
 }
 

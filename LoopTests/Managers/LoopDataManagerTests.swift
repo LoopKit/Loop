@@ -683,6 +683,34 @@ class LoopDataManagerTests: XCTestCase {
         XCTAssertEqual(multiplier, slow.multiplier, accuracy: 0.01)
     }
 
+    func testSlowRetrospectiveCorrectionRunsBetweenCyclesUseTheCyclesLevel() async throws {
+        glucoseStore.storedGlucose = stride(from: 864, through: 1, by: -1).map { step in
+            StoredGlucoseSample(startDate: d(.minutes(Double(-5 * step) + 4)), quantity: .glucose(value: 250 - 0.15 * Double(step)))
+        }
+        UserDefaults.standard.slowRetrospectiveCorrectionEnabled = true
+        defer { UserDefaults.standard.slowRetrospectiveCorrectionEnabled = false }
+
+        // Before any cycle, a run reads the whole window.
+        await loopDataManager.updateDisplayState()
+        XCTAssertEqual(loopDataManager.displayState.input?.glucoseHistory.count, 864)
+        XCTAssertNil(loopDataManager.displayState.input?.slowRetrospectiveCorrectionLevel)
+        let fullWindowLevel = try XCTUnwrap(loopDataManager.displayState.output?.slowRetrospectiveCorrection?.level)
+
+        // After a cycle, runs read the usual history with the cycle's level.
+        await loopDataManager.loop()
+        let input = try XCTUnwrap(loopDataManager.displayState.input)
+        XCTAssertLessThan(input.glucoseHistory.count, 13 * 12)
+        let level = try XCTUnwrap(input.slowRetrospectiveCorrectionLevel)
+        XCTAssertEqual(level, fullWindowLevel, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(loopDataManager.displayState.output?.slowRetrospectiveCorrection?.level), level)
+
+        // An old level is not used.
+        TestingDate.setFixedTestingDate(now.addingTimeInterval(.minutes(20)))
+        let later = try await loopDataManager.fetchData()
+        XCTAssertNil(later.slowRetrospectiveCorrectionLevel)
+        XCTAssertGreaterThan(later.glucoseHistory.count, 13 * 12)
+    }
+
     private func assertMissingCarbScheduleThrows(_ detail: ConfigurationErrorDetail, preview: Bool) async throws {
         glucoseStore.storedGlucose = [
             StoredGlucoseSample(startDate: d(.minutes(-1)), quantity: .glucose(value: 150))
