@@ -167,6 +167,11 @@ public final class LoopCycle {
     /// The manual recommendation in the last stored remote recommendation.
     private var lastManualBolusRecommendation: LoopKit.ManualBolusRecommendation?
 
+    /// The slow retrospective correction level from the last cycle's whole window, so runs between cycles
+    /// read only the usual history. It moves by a fraction of a percent per cycle.
+    private var slowRetrospectiveCorrectionLevel: (value: Double, date: Date)?
+    static let slowRetrospectiveCorrectionLevelLifetime: TimeInterval = .minutes(15)
+
     public init(doseStore: DoseStoreProtocol, carbStore: CarbStoreProtocol, glucoseStore: GlucoseStoreProtocol,
          dosingDecisionStore: DosingDecisionStoreProtocol?, settingsProvider: SettingsProvider,
          host: LoopCycleHost?, now: @escaping () -> Date) {
@@ -196,6 +201,30 @@ public final class LoopCycle {
         let now = self.now()
         let experiments = host.enabledAlgorithmExperiments
         let volatilityBaseline = experiments.contains(.guardAndRunway) ? await host.currentVolatilityBaseline(at: baseTime ?? now) : nil
+        var slowRetrospectiveCorrectionLevel: Double?
+        if experiments.contains(.slowRetrospectiveCorrection), let cached = self.slowRetrospectiveCorrectionLevel,
+           abs((baseTime ?? now).timeIntervalSince(cached.date)) <= Self.slowRetrospectiveCorrectionLevelLifetime {
+            slowRetrospectiveCorrectionLevel = cached.value
+        }
+        return try await fetchInput(for: baseTime, presumePresetEndingNow: presumePresetEndingNow,
+                                    ensureDosingCoverageStart: ensureDosingCoverageStart, ensureCarbCoverageStart: ensureCarbCoverageStart,
+                                    projectOngoingDoses: projectOngoingDoses, now: now, experiments: experiments,
+                                    volatilityBaseline: volatilityBaseline, slowRetrospectiveCorrectionLevel: slowRetrospectiveCorrectionLevel)
+    }
+
+    private func fetchInput(
+        for baseTime: Date?,
+        presumePresetEndingNow: Bool = false,
+        ensureDosingCoverageStart: Date? = nil,
+        ensureCarbCoverageStart: Date? = nil,
+        projectOngoingDoses: Bool = false,
+        now: Date,
+        experiments: Set<ExperimentOption>,
+        volatilityBaseline: Double?,
+        slowRetrospectiveCorrectionLevel: Double?,
+        isolation: isolated (any Actor)? = #isolation
+    ) async throws -> StoredDataAlgorithmInput {
+        let host = requiredHost
         return try await StoredDataAlgorithmInput.fetch(
             for: baseTime,
             presumePresetEndingNow: presumePresetEndingNow,
@@ -213,7 +242,29 @@ public final class LoopCycle {
             insulinModel: host.insulinModel(for:),
             experiments: experiments,
             volatilityBaseline: volatilityBaseline,
+            slowRetrospectiveCorrectionLevel: slowRetrospectiveCorrectionLevel,
             carbAbsorptionModel: host.carbAbsorptionModel)
+    }
+
+    /// Recomputes the slow retrospective correction level from its whole window, as the cycle at
+    /// `baseTime` would read it. Cleared when the experiment is off or the level can't be computed, so
+    /// later runs compute it from their own input.
+    private func refreshSlowRetrospectiveCorrectionLevel(at baseTime: Date, isolation: isolated (any Actor)? = #isolation) async {
+        slowRetrospectiveCorrectionLevel = nil
+        let host = requiredHost
+        let experiments = host.enabledAlgorithmExperiments
+        guard experiments.contains(.slowRetrospectiveCorrection) else { return }
+        do {
+            var input = try await fetchInput(for: baseTime, now: now(), experiments: experiments,
+                                             volatilityBaseline: nil, slowRetrospectiveCorrectionLevel: nil)
+            input.doses = input.doses.trimmed(to: baseTime)
+            input.recommendationType = host.currentDosingStrategy.recommendationType
+            if let level = try Algorithm.slowRetrospectiveCorrectionLevel(input: input) {
+                slowRetrospectiveCorrectionLevel = (level, baseTime)
+            }
+        } catch {
+            os_log("Slow retrospective correction level not computed: %{public}@", log: log, type: .error, String(describing: error))
+        }
     }
 
     /// One cycle at `loopBaseTime`. The decision is stored, on both arms, by a host that holds the pump.
@@ -230,6 +281,7 @@ public final class LoopCycle {
                 preconditionFailure("Unable to dose without dosing delegate.")
             }
 
+            await refreshSlowRetrospectiveCorrectionLevel(at: loopBaseTime)
             var input = try await fetchData(for: loopBaseTime)
 
             // Trim future basal

@@ -81,16 +81,14 @@ public struct Preset: Codable, Hashable {
     }
 }
 
-public struct GlucoseRangeValue: Identifiable, Codable, Hashable {
-    public let id: UUID
+public struct GlucoseRangeValue: Codable, Hashable {
     public let minValue: Double
     public let maxValue: Double
     public let startDate: Date
     public let endDate: Date
     public let isOverride: Bool
 
-    public init(id: UUID, minValue: Double, maxValue: Double, startDate: Date, endDate: Date, isOverride: Bool = false) {
-        self.id = id
+    public init(minValue: Double, maxValue: Double, startDate: Date, endDate: Date, isOverride: Bool = false) {
         self.minValue = minValue
         self.maxValue = maxValue
         self.startDate = startDate
