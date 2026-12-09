@@ -166,11 +166,12 @@ extension PodLoanPhoneController {
         if pumpHasNoDevice {
             reclaimForgotPod = true
             deps.pumpControlChanged(false)
-            handbackDiag(loan, "the watch's report has no pod: it was deactivated on the watch; forgotten here; pair a new pod")
+            handbackDiag(loan, "the watch's report has no device: it was deactivated on the watch; forgotten here")
             ruleWithoutPod()
+            let device = LoanControl.deviceName(deps.pumpManager()?.localizedTitle)
             deps.issueUrgentNotice(
-                NSLocalizedString("Pod Deactivated on the Watch", comment: "Phone notice title: the looper deactivated the faulted pod on the watch"),
-                NSLocalizedString("Pair a new pod to resume insulin delivery.", comment: "Phone notice body: the looper deactivated the faulted pod on the watch"))
+                String(format: NSLocalizedString("%@ Deactivated on the Watch", comment: "Phone notice title: the looper deactivated the failed device on the watch (1: the pump manager's title)"), device),
+                NSLocalizedString("Pair a new one to resume insulin delivery.", comment: "Phone notice body: the looper deactivated the failed device on the watch"))
         } else {
             handbackDiag(loan, "pump state brought up to date from the watch's report")
             takePod(control)

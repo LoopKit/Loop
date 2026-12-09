@@ -2195,7 +2195,8 @@ final class PodLoanPhoneControllerTests: XCTestCase {
         controller.handleIncoming(userInfo: try LoanMessage.request(LoanRequest(watchBuild: "t")).transportDictionary())
         wait(for: [sent], timeout: 5)
         guard case .denied(let refusal)? = lastSent() else { return XCTFail("expected a refusal") }
-        XCTAssertTrue(refusal.reason.contains("Pair a new pod"), "the watch shows this reason as-is, so it must say what to do")
+        XCTAssertEqual(refusal.reason, "No MockPumpManager on the iPhone. Pair a new one there first.",
+                       "the watch shows this reason as-is: it says what to do, and names the device by its pump manager")
         XCTAssertEqual(controller.state, .owner)
         XCTAssertFalse(MockPumpManager.testConnectionReleased, "nothing was lent, so nothing was let go")
     }
@@ -3981,7 +3982,7 @@ extension PodLoanPhoneControllerTests {
         controller.handleIncoming(userInfo: try LoanMessage.handbackOffer(offer).transportDictionary())
         wait(for: [ackSent], timeout: 5)
         waitForState(controller, .owner)
-        waitUntil(timeout: 5, "told") { self.urgentNotices.contains("Pod Deactivated on the Watch") }
+        waitUntil(timeout: 5, "told") { self.urgentNotices.contains("MockPumpManager Deactivated on the Watch") }
 
         XCTAssertEqual(MockPumpManager.testSyncCount, 1)
         XCTAssertTrue(MockPumpManager.testConnectionReleased, "the phone does not reach for a pod that is gone")
@@ -4007,7 +4008,7 @@ extension PodLoanPhoneControllerTests {
         waitUntil(timeout: 5, "taken") { !MockPumpManager.testConnectionReleased }
 
         XCTAssertEqual(MockPumpManager.testSyncCount, 1)
-        XCTAssertFalse(urgentNotices.contains("Pod Deactivated on the Watch"))
+        XCTAssertFalse(urgentNotices.contains("MockPumpManager Deactivated on the Watch"))
         XCTAssertNil(controller.persisted.watchPumpState, "used once")
     }
 
@@ -4031,7 +4032,7 @@ extension PodLoanPhoneControllerTests {
         XCTAssertEqual(MockPumpManager.testSyncCount, 1)
         XCTAssertEqual(revokeCount(), 1, "the watch is told to stop")
         XCTAssertFalse(notices.contains("Couldn't Reach the Pod"))
-        XCTAssertTrue(urgentNotices.contains("Pod Deactivated on the Watch"))
+        XCTAssertTrue(urgentNotices.contains("MockPumpManager Deactivated on the Watch"))
     }
 
     /// The watch's final offer, queued while the phone was away, can land after the phone took the loan
@@ -4069,7 +4070,7 @@ extension PodLoanPhoneControllerTests {
         drainMainQueue()
 
         XCTAssertEqual(MockPumpManager.testSyncCount, 0)
-        XCTAssertFalse(urgentNotices.contains("Pod Deactivated on the Watch"))
+        XCTAssertFalse(urgentNotices.contains("MockPumpManager Deactivated on the Watch"))
     }
 
     /// A watch that answers it holds the loan but cannot reach the pod is answered like silence:

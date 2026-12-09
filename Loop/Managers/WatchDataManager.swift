@@ -317,6 +317,7 @@ final class WatchDataManager: NSObject {
             context.cgmConfiguration = sharing.exportConfiguration().rawValue
         }
         context.pumpHasDevice = podLoanPumpHasDevice
+        context.pumpTitle = context.pumpHasDevice == nil ? nil : self.deviceManager.pumpManager?.localizedTitle
 
         let settings = self.settingsManager.loopSettings
 

@@ -438,3 +438,21 @@ public enum LoanControl {
         return String(format: NSLocalizedString("A bolus is still being given. Try again in %.0f seconds.", comment: "Start, End or Take Back refused while a bolus is being given (1: seconds left)"), left)
     }
 }
+
+// MARK: - Words both devices say
+
+extension LoanControl {
+    /// The device as the looper knows it: the pump manager's own title, so these words name no device
+    /// type themselves.
+    public static func deviceName(_ title: String?) -> String {
+        title ?? LocalizedString("pump", comment: "Sport Mode: the device's name when its pump manager gives none")
+    }
+
+    /// The Start refusal while the phone's pump has no device: the phone's answer to a Start, and the
+    /// watch's note under a greyed Start before the tap. `device`: the pump manager's title.
+    public static func noDeviceOnPhoneText(_ device: String?) -> String {
+        String(format: LocalizedString("No %@ on the iPhone. Pair a new one there first.",
+                                       comment: "Sport Mode Start refused while the phone's pump has no device (1: the pump manager's title)"),
+               deviceName(device))
+    }
+}

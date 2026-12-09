@@ -86,7 +86,7 @@ extension PodLoanPhoneController {
         }
         // No pod (deactivated, or none paired yet): nothing to lend.
         guard !pumpHasNoDevice else {
-            deny("No pod on the iPhone. Pair a new pod there first.")
+            deny(LoanControl.noDeviceOnPhoneText(pump.localizedTitle))
             return
         }
         guard deps.watchReadsCGM() else {
