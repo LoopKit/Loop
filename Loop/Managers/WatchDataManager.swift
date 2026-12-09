@@ -237,11 +237,23 @@ final class WatchDataManager: NSObject {
             return
         }
 
-        Task {
-            let context = await createWatchContext()
-            self.sendWatchContext(context)
+        // Each context runs a bolus recommendation; requests made while one is built share the next.
+        guard watchContextTask == nil else {
+            watchContextRequested = true
+            return
+        }
+        watchContextTask = Task {
+            repeat {
+                watchContextRequested = false
+                let context = await createWatchContext()
+                self.sendWatchContext(context)
+            } while watchContextRequested
+            watchContextTask = nil
         }
     }
+
+    private var watchContextTask: Task<Void, Never>?
+    private var watchContextRequested = false
 
     private func sendWatchContext(_ context: WatchContext) {
         guard let session = watchSession, session.isPaired, session.isWatchAppInstalled else {
