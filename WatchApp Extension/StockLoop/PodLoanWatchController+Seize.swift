@@ -183,8 +183,8 @@ extension PodLoanWatchController {
     /// Bounds the handshake, not the credential.
     static let seizeActivationLease: TimeInterval = LoanControl.takeoverLease
 
-    /// The phone's reconciliation band.
-    static let unexplainedInsulinBand = 0.20
+    /// The phone's reconciliation band, shared.
+    static let unexplainedInsulinBand = LoanOdometerSnapshot.unexplainedInsulinBand
 
     /// Every estimate's sync identifier starts with this; no window's records include one.
     static let estimateSyncPrefix = "LOAN-WATCH-GAP"

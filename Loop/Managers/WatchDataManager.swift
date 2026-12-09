@@ -359,7 +359,8 @@ final class WatchDataManager: NSObject {
             context.glucoseIsDisplayOnly = sample?.isDisplayOnly
             context.glucoseWasUserEntered = sample?.wasUserEntered
             context.glucoseSyncIdentifier = sample?.syncIdentifier
-            context.glucoseDeviceName = sample?.device?.name
+            // Read only by Sport Mode's main screen.
+            context.glucoseDeviceName = FeatureFlags.sportModeEnabled ? sample?.device?.name : nil
         }
 
         context.iob = loopDataManager.activeInsulin?.value
