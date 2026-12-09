@@ -26,9 +26,11 @@ final class WatchAlertPresenterTests: XCTestCase {
         registered = []
         WatchAlertPresenter.setCategories = { [unowned self] in self.registered = $0 }
         WatchAlertPresenter.defaults = UserDefaults(suiteName: suite)!
+        WatchAlertPresenter.showsOwnButtons = true
     }
 
     override func tearDown() {
+        WatchAlertPresenter.showsOwnButtons = FeatureFlags.sportModeEnabled
         WatchAlertPresenter.setCategories = { UNUserNotificationCenter.current().setNotificationCategories($0) }
         WatchAlertPresenter.defaults.removePersistentDomain(forName: suite)
         WatchAlertPresenter.defaults = .standard
@@ -108,6 +110,16 @@ final class WatchAlertPresenterTests: XCTestCase {
                        "the button gives back the alert's own action identifier")
     }
 
+    /// Without Sport Mode nothing passes a button to the alert's manager, so the alert keeps the plain
+    /// category: Open, which acknowledges it.
+    func testWithoutSportModeAnAlertsOwnActionsAreNotShown() {
+        WatchAlertPresenter.showsOwnButtons = false
+
+        WatchAlertPresenter.present(faultAlert(actions: [ok, deactivate]))
+        XCTAssertEqual(scheduler.pending.first?.content.categoryIdentifier, WatchAlertPresenter.category)
+        XCTAssertTrue(registered.isEmpty, "nothing new to register")
+    }
+
     /// Only an alert posted with buttons of its own is left in place by a tap or a dismissal.
     func testOnlyAnAlertWithButtonsOfItsOwnOutlastsATapOrADismissal() throws {
         WatchAlertPresenter.present(faultAlert(actions: [ok, deactivate]))
@@ -116,6 +128,43 @@ final class WatchAlertPresenterTests: XCTestCase {
         // Issued again under the same identifier, it replaces the first.
         WatchAlertPresenter.present(faultAlert(actions: [ok]))
         XCTAssertFalse(WatchAlertPresenter.hasOwnButtons(try XCTUnwrap(scheduler.pending.first).content))
+    }
+
+    // MARK: - What a response does
+
+    private func response(button: Bool = false, ownButtons: Bool = true, managerHere: Bool,
+                          loan: Bool, glucose: Bool = false) -> WatchAlertPresenter.Response {
+        WatchAlertPresenter.response(choseOwnButton: button, hasOwnButtons: ownButtons, managerIsHere: managerHere,
+                                     loanIsRunning: loan, isGlucoseAlert: glucose)
+    }
+
+    /// With its manager here, a button goes to the manager, and a tap or a dismissal leaves an alert
+    /// with buttons of its own in place.
+    func testWithItsManagerHereOnlyAButtonAnswersAnAlertWithButtons() {
+        XCTAssertEqual(response(button: true, managerHere: true, loan: true), .passToManager)
+        XCTAssertEqual(response(managerHere: true, loan: true), .keep)
+        XCTAssertEqual(response(ownButtons: false, managerHere: true, loan: true), .acknowledge)
+    }
+
+    /// After a relaunch during a loan the pump manager is rebuilt only once the phone has been asked:
+    /// until then a Deactivate Pod tap finds no manager. The fault alert and its reminder stay: the
+    /// pod driver raises them only when the pod first faults.
+    func testAButtonChosenBeforeTheManagerIsRebuiltLeavesTheAlertInPlace() {
+        XCTAssertEqual(response(button: true, managerHere: false, loan: true), .keep)
+        XCTAssertEqual(response(managerHere: false, loan: true), .keep, "nor does a tap or a dismissal answer it")
+    }
+
+    /// With no loan running, the alert's manager is gone for good: a repeating alert would go on sounding.
+    func testWithNoLoanAnAlertWhoseManagerIsGoneIsWithdrawn() {
+        XCTAssertEqual(response(button: true, managerHere: false, loan: false), .acknowledgeAndWithdraw)
+        XCTAssertEqual(response(managerHere: false, loan: false), .acknowledgeAndWithdraw)
+        XCTAssertEqual(response(ownButtons: false, managerHere: false, loan: true), .acknowledgeAndWithdraw,
+                       "an alert with no buttons of its own is answered by any response")
+    }
+
+    /// The watch's own glucose alerts are acknowledged here and not withdrawn.
+    func testAGlucoseAlertIsAcknowledgedHere() {
+        XCTAssertEqual(response(ownButtons: false, managerHere: false, loan: true, glucose: true), .acknowledgeHere)
     }
 
     /// Open, a tap and a dismissal are not actions of the alert.

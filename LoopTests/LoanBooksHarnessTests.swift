@@ -109,7 +109,7 @@ private final class LoanBooksDriver {
     func seed(_ records: [LoanDoseRecord], at instant: Date, epoch: Int = 1) {
         seedRecords = records
         let grant = LoanGrant(epoch: epoch, expiresAt: instant.addingTimeInterval(.minutes(5)),
-                              pumpConfiguration: Data(), therapySettingsRaw: Data(), settingsTimeZoneID: TimeZone.current.identifier,
+                              pumpConfiguration: Data(), therapySettingsRaw: Data(),
                               doseHistory: records)
         let split = grant.seedDoseEntries(finishedBy: instant)
 
@@ -1278,7 +1278,6 @@ final class LoanOverrideTests: XCTestCase {
             expiresAt: Date().addingTimeInterval(.minutes(5)),
             pumpConfiguration: Data(),
             therapySettingsRaw: Data(),
-            settingsTimeZoneID: TimeZone.current.identifier,
             doseHistory: [])
         XCTAssertNil(grant.activeOverrideRaw,
                      "an absent field and 'no override active' are the same thing on the wire")

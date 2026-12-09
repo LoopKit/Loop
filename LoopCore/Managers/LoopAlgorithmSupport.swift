@@ -216,6 +216,9 @@ public extension StoredDosingDecision {
 }
 
 public extension StoredDataAlgorithmInput {
+    /// How much glucose slow retrospective correction reads on each run.
+    static let slowRetrospectiveCorrectionWindow = TimeInterval.hours(72)
+
     /// The body of `LoopDataManager.fetchData`, shared with the watch app. Each caller passes its own
     /// sources; `isolation` keeps the work on the caller's actor (the main actor for LoopDataManager).
     static func fetch(
@@ -242,7 +245,7 @@ public extension StoredDataAlgorithmInput {
 
         // Slow retrospective correction keeps no state, so it reads its whole window of glucose on every run,
         // with the carbs and doses that explain it.
-        let slowRetrospectiveCorrectionHistory: TimeInterval? = experiments.contains(.slowRetrospectiveCorrection) ? .hours(72) : nil
+        let slowRetrospectiveCorrectionHistory: TimeInterval? = experiments.contains(.slowRetrospectiveCorrection) ? Self.slowRetrospectiveCorrectionWindow : nil
 
         // Need to fetch doses back as far as t - (DIA + DCA) for Dynamic carbs
         var dosesInputHistory = CarbMath.maximumAbsorptionTimeInterval + InsulinMath.defaultInsulinActivityDuration
@@ -456,7 +459,7 @@ public extension LoanGrant {
     /// `StoredDataAlgorithmInput.fetch` reads with the experiment (72 h of glucose, doses from 72 h + the
     /// insulin activity duration, carbs from 72 h + the longest absorption), with 5 min to spare.
     static func slowRetrospectiveCorrectionWindows(referenceDate: Date) -> (glucose: Date, doses: Date, carbs: Date) {
-        let window = TimeInterval.hours(72), spare = TimeInterval.minutes(5)
+        let window = StoredDataAlgorithmInput.slowRetrospectiveCorrectionWindow, spare = TimeInterval.minutes(5)
         return (glucose: referenceDate.addingTimeInterval(-window - spare),
                 doses: referenceDate.addingTimeInterval(-window - InsulinMath.defaultInsulinActivityDuration - spare),
                 carbs: referenceDate.addingTimeInterval(-window - CarbMath.maximumAbsorptionTimeInterval - spare))

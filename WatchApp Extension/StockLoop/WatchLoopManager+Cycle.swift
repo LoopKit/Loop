@@ -115,9 +115,10 @@ extension WatchLoopManager {
             if let error {
                 self.log.error("Loop ended with error: %{public}@", String(describing: error))
             } else {
-                // As stock: only after a successful enact with the loop closed; an open-loop
-                // cycle never moves it.
-                if self.appliedClosedLoopEnabled {
+                // As stock, by the cycle's own verdict: only after an enact, which needs the loop closed
+                // and the pod held. An End that took the pod during the cycle's pod read leaves a cycle
+                // with no error that sent nothing.
+                if outcome.enacted {
                     self.lastLoopCompleted = self.now()
                 }
                 self.log.default("Loop ended (duration %.1fs)", self.now().timeIntervalSince(loopBaseTime))

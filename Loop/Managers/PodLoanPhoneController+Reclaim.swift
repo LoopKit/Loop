@@ -28,7 +28,6 @@ extension PodLoanPhoneController {
     private static let takeBackPollInterval: TimeInterval = 0.25
 
     enum NotificationID {
-        static let paused = "podloan.paused1h"
         /// This phone has the pod again and has not read it.
         static let podUnreached = "podloan.podUnreached"
 
@@ -215,7 +214,6 @@ extension PodLoanPhoneController {
             return
         }
         cancelTakeBackAttempt()
-        cancelNotification(id: NotificationID.paused)
 
         armForceReclaimAudit()
 

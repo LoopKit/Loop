@@ -181,7 +181,6 @@ public struct LoanGrant: Codable, Equatable {
     public let pumpConfiguration: Data
 
     public let therapySettingsRaw: Data
-    public let settingsTimeZoneID: String
 
     public let doseHistory: [LoanDoseRecord]
 
@@ -223,7 +222,7 @@ public struct LoanGrant: Codable, Equatable {
     public let settingsHistory: LoanSettingsHistory?
 
     public init(epoch: Int, expiresAt: Date, pumpConfiguration: Data,
-                therapySettingsRaw: Data, settingsTimeZoneID: String,
+                therapySettingsRaw: Data,
                 doseHistory: [LoanDoseRecord],
                 integralRetrospectiveCorrectionEnabled: Bool? = nil,
                 glucoseBasedApplicationFactorEnabled: Bool? = nil,
@@ -243,7 +242,6 @@ public struct LoanGrant: Codable, Equatable {
         self.expiresAt = expiresAt
         self.pumpConfiguration = pumpConfiguration
         self.therapySettingsRaw = therapySettingsRaw
-        self.settingsTimeZoneID = settingsTimeZoneID
         self.doseHistory = doseHistory
         self.integralRetrospectiveCorrectionEnabled = integralRetrospectiveCorrectionEnabled
         self.glucoseBasedApplicationFactorEnabled = glucoseBasedApplicationFactorEnabled
@@ -297,8 +295,8 @@ public struct DoseRecordBatch: Codable, Equatable {
     /// the phone adopt the loan from its records.
     public let seizeToken: UUID?
 
-    /// The watch's pump manager's state when this was sent (its `SharedPluginConfiguration`, as a
-    /// binary property list), so the phone's pump manager can be brought up to date when it takes the
+    /// The watch's pump manager's state when this was sent (its `DeviceStateReport`, without keys, as
+    /// a binary property list), so the phone's pump manager can be brought up to date when it takes the
     /// pod back. Nil when the watch has no pump manager to ask.
     public let pumpState: Data?
 
@@ -341,8 +339,8 @@ public struct HandbackOffer: Codable, Equatable {
 
     public let lastLoopCompleted: Date?
 
-    /// The watch's pump manager's state when this was sent (its `SharedPluginConfiguration`, as a
-    /// binary property list), so the phone's pump manager can be brought up to date when it takes the
+    /// The watch's pump manager's state when this was sent (its `DeviceStateReport`, without keys, as
+    /// a binary property list), so the phone's pump manager can be brought up to date when it takes the
     /// pod back. Nil when the watch has no pump manager to ask.
     public let pumpState: Data?
 
@@ -394,9 +392,12 @@ public struct Revoke: Codable, Equatable {
 
 public struct StatusQuery: Codable, Equatable {
     public let epoch: Int
+    /// Names this question, so its answer can say which question it answers.
+    public let id: UUID
 
-    public init(epoch: Int) {
+    public init(epoch: Int, id: UUID = UUID()) {
         self.epoch = epoch
+        self.id = id
     }
 }
 
@@ -416,14 +417,19 @@ public struct StatusReport: Codable, Equatable {
     /// With `holdsPod`: when the watch's loan started, so a phone that took over on silence can tell a
     /// revived claim from a fresh Start. Absent from older watches.
     public let loanStartedAt: Date?
-    /// The watch's pump manager's state when this was sent (its `SharedPluginConfiguration`, as a
-    /// binary property list), so the phone's pump manager can be brought up to date when it takes the
+    /// The watch's pump manager's state when this was sent (its `DeviceStateReport`, without keys, as
+    /// a binary property list), so the phone's pump manager can be brought up to date when it takes the
     /// pod back. Nil when the watch has no pump manager to ask, and in a report sent by push, which must stay small.
     public let pumpState: Data?
+    /// The question this report answers (`StatusQuery.id`); nil for a report the watch sends of its own
+    /// accord. Reports ride both channels and the queued copy can arrive long after the other, so a late
+    /// answer to an earlier question must not be taken for the answer to a later one.
+    public let answering: UUID?
 
     public init(epoch: Int, lastDirectGlucoseAge: TimeInterval?,
                 lastEventSeq: Int, podFault: String?, holdsPod: Bool, knowsGrant: Bool? = nil,
-                podReachable: Bool? = nil, loanStartedAt: Date? = nil, pumpState: Data? = nil) {
+                podReachable: Bool? = nil, loanStartedAt: Date? = nil, pumpState: Data? = nil,
+                answering: UUID? = nil) {
         self.epoch = epoch
         self.lastDirectGlucoseAge = lastDirectGlucoseAge
         self.lastEventSeq = lastEventSeq
@@ -433,6 +439,7 @@ public struct StatusReport: Codable, Equatable {
         self.podReachable = podReachable
         self.loanStartedAt = loanStartedAt
         self.pumpState = pumpState
+        self.answering = answering
     }
 }
 
