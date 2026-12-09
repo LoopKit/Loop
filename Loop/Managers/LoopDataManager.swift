@@ -140,6 +140,7 @@ final class LoopDataManager: ObservableObject {
         trustedTimeOffset: @escaping () async -> TimeInterval,
         analyticsServicesManager: AnalyticsServicesManager?,
         carbAbsorptionModel: CarbAbsorptionModel,
+        glucoseUnit: @escaping @MainActor () -> LoopUnit = { .milligramsPerDeciliter },
         usePositiveMomentumAndRCForManualBoluses: Bool = true,
         dosingStrategySelectionEnabled: Bool = true,
     ) {
@@ -164,7 +165,7 @@ final class LoopDataManager: ObservableObject {
         if #available(iOS 16.2, *) {
             self.liveActivityManager = LiveActivityManager(
                 glucoseStore: self.glucoseStore,
-                doseStore: self.doseStore
+                glucoseUnit: glucoseUnit
             )
         }
 
@@ -341,8 +342,37 @@ final class LoopDataManager: ObservableObject {
         self.notify(forChange: .forecast)
     }
 
-    func updateDisplayState(forceStoreRemoteRecommendation: Bool = false) async {
+    private var displayUpdateTask: Task<Void, Never>?
+    private var displayUpdateRequests = 0
+    private var displayUpdatesCompleted = 0
+    private var displayUpdateForcePending = false
 
+    /// Requests that arrive while an update runs share the next one, which starts after them all,
+    /// so a burst of store notifications runs the algorithm twice rather than once per notification.
+    func updateDisplayState(forceStoreRemoteRecommendation: Bool = false) async {
+        displayUpdateRequests += 1
+        let request = displayUpdateRequests
+        displayUpdateForcePending = displayUpdateForcePending || forceStoreRemoteRecommendation
+
+        while displayUpdatesCompleted < request {
+            if let running = displayUpdateTask {
+                await running.value
+                continue
+            }
+            let covers = displayUpdateRequests
+            let force = displayUpdateForcePending
+            displayUpdateForcePending = false
+            let task = Task { @MainActor in
+                await self.refreshDisplayState(forceStoreRemoteRecommendation: force)
+                self.displayUpdatesCompleted = covers
+                self.displayUpdateTask = nil
+            }
+            displayUpdateTask = task
+            await task.value
+        }
+    }
+
+    private func refreshDisplayState(forceStoreRemoteRecommendation: Bool) async {
         let newState = await cycle.displayState()
         if let input = newState.input {
             let lastManualBolusVisibilityWindowStartDate = now.addingTimeInterval(.days(-1))
