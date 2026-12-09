@@ -39,10 +39,9 @@ extension PodLoanWatchController: PumpManagerDelegate {
         return try? PropertyListSerialization.data(fromPropertyList: report.rawValue, format: .binary, options: 0)
     }
 
-    /// This watch took a pod over and its pump manager now has none: no delivered total to give.
+    /// This watch took a pod over and its pump manager now says it has none.
     var pumpHasNoPod: Bool {
-        guard pumpManager != nil, deliveredAtTakeover != nil, let odometer = pumpOdometer else { return false }
-        return odometer.deliveredUnits == nil
+        deliveredAtTakeover != nil && pumpControl?.hasDevice == false
     }
 
     /// The pump manager lost its pod during the loan: the looper deactivated the faulted pod from its
@@ -160,6 +159,13 @@ extension PodLoanWatchController: PumpManagerDelegate {
 }
 
 extension PodLoanWatchController {
+    /// A loan is running: its pump manager is here, or will be once a relaunch has rebuilt it.
+    func isLoanRunning() async -> Bool {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume(returning: self.phase == .active) }
+        }
+    }
+
     /// The loaned pump, for an alert it raised, while the loan is live.
     func pumpAlertResponder(for managerIdentifier: String) async -> AlertResponder? {
         await withCheckedContinuation { continuation in

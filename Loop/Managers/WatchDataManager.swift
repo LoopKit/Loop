@@ -317,6 +317,7 @@ final class WatchDataManager: NSObject {
             context.cgmConfiguration = sharing.exportConfiguration().rawValue
         }
         context.pumpHasDevice = podLoanPumpHasDevice
+        context.pumpTitle = context.pumpHasDevice == nil ? nil : self.deviceManager.pumpManager?.localizedTitle
 
         let settings = self.settingsManager.loopSettings
 
@@ -358,7 +359,8 @@ final class WatchDataManager: NSObject {
             context.glucoseIsDisplayOnly = sample?.isDisplayOnly
             context.glucoseWasUserEntered = sample?.wasUserEntered
             context.glucoseSyncIdentifier = sample?.syncIdentifier
-            context.glucoseDeviceName = sample?.device?.name
+            // Read only by Sport Mode's main screen.
+            context.glucoseDeviceName = FeatureFlags.sportModeEnabled ? sample?.device?.name : nil
         }
 
         context.iob = loopDataManager.activeInsulin?.value

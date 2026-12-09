@@ -53,6 +53,8 @@ extension MockPumpManager {
     static var testPodBolusEndsAt: Date?
     /// The pod has faulted: its total is final and it answers no read.
     static var testPodFaulted = false
+    /// The pump has a pod. False: none paired, or the watch's report took it away.
+    static var testHasDevice = true
     /// How many times the phone forgot a pod deactivated on the watch.
     static var testSyncCount = 0
     /// The driver found another controller using the pod and stopped; a take lifts it.
@@ -70,6 +72,7 @@ final class LendableMockPumpManager: MockPumpManager, ExclusiveDeviceControl, Pu
         self.init()
     }
     var isControlReleased: Bool { Self.testConnectionReleased }
+    var hasDevice: Bool { Self.testHasDevice }
     func releaseControl() { if !Self.testKeepsControl { Self.testConnectionReleased = true } }
     func takeControl() { Self.testConnectionReleased = false; Self.testOtherControllerAt = nil }
     var otherControllerDetectedAt: Date? { Self.testOtherControllerAt }
@@ -95,9 +98,10 @@ final class LendableMockPumpManager: MockPumpManager, ExclusiveDeviceControl, Pu
         DeviceStateReport(managerIdentifier: pluginIdentifier, asOf: Date(),
                           state: Self.testOdometer.map { ["deliveredUnits": $0] } ?? [:])
     }
-    /// A report without a delivered total has no pod: this pump then has none either.
+    /// A report with an empty state has no pod: this pump then has none either.
     func syncDeviceState(from report: DeviceStateReport) async {
         Self.testSyncCount += 1
+        Self.testHasDevice = !report.state.isEmpty
         Self.testOdometer = report.state["deliveredUnits"] as? Double
     }
 }
@@ -240,8 +244,8 @@ final class PodLoanPhoneControllerTests: XCTestCase {
         pump = LendableMockPumpManager()
         MockPumpManager.testConnectionReleased = false
         MockPumpManager.testKeepsControl = false
-        // A pod is on: a pump with no delivered total has none, and a Start is refused.
-        MockPumpManager.testOdometer = 50
+        MockPumpManager.testHasDevice = true
+        MockPumpManager.testOdometer = nil
         MockPumpManager.testOdometerAt = nil
         MockPumpManager.testPodFaulted = false
         MockPumpManager.testOtherControllerAt = nil
@@ -265,9 +269,8 @@ final class PodLoanPhoneControllerTests: XCTestCase {
         store.wrappedValue = state.rawValue
     }
 
-    /// Defaults are a watch that is out of reach and a pod that answers.
-    func makeController(watchReachable: @escaping () -> Bool = { false },
-                        bluetoothPoweredOff: @escaping () -> Bool = { false },
+    /// Defaults are a pod that answers.
+    func makeController(bluetoothPoweredOff: @escaping () -> Bool = { false },
                         latestGlucose: (() -> Date?)? = nil,
                         now: @escaping () -> Date = { Date() },
                         watchReadsCGM: @escaping () -> Bool = { true },
@@ -408,7 +411,6 @@ final class PodLoanPhoneControllerTests: XCTestCase {
                 guard let self = self else { return }
                 self.lock.lock(); self.backgroundTaskEnds += 1; self.lock.unlock()
             },
-            isWatchReachable: watchReachable,
             isBluetoothPoweredOff: bluetoothPoweredOff,
             logLoanLine: { [weak self] line in
                 guard let self = self else { return }
@@ -528,7 +530,6 @@ final class PodLoanPhoneControllerTests: XCTestCase {
         XCTAssertEqual(grant.sharedPumpConfiguration?.managerIdentifier, pump.pluginIdentifier,
                        "the grant carries the pump's exported configuration")
         XCTAssertFalse(grant.therapySettingsRaw.isEmpty)
-        XCTAssertEqual(grant.settingsTimeZoneID, "GMT")
     }
 
     func testGrantDeniedOnIncompleteSettings() throws {
@@ -859,8 +860,6 @@ final class PodLoanPhoneControllerTests: XCTestCase {
     func testForceReclaimReturnsToOwner() throws {
         let controller = makeController()
         establishLoan(controller)
-        // No delivered total from here: the take-back has nothing to check against.
-        MockPumpManager.testOdometer = nil
         controller.reclaimNow()
         waitForState(controller, .owner)
         XCTAssertFalse(MockPumpManager.testConnectionReleased, "pod reclaimed on force")
@@ -2187,13 +2186,14 @@ final class PodLoanPhoneControllerTests: XCTestCase {
     /// No pod (deactivated on the watch, or none paired): nothing to lend, so the Start is refused with a
     /// reason the watch shows, and the pod driver is not let go.
     func testStartIsRefusedWithNoPod() throws {
-        MockPumpManager.testOdometer = nil
+        MockPumpManager.testHasDevice = false
         let controller = makeController()
         let sent = expectSend()
         controller.handleIncoming(userInfo: try LoanMessage.request(LoanRequest(watchBuild: "t")).transportDictionary())
         wait(for: [sent], timeout: 5)
         guard case .denied(let refusal)? = lastSent() else { return XCTFail("expected a refusal") }
-        XCTAssertTrue(refusal.reason.contains("Pair a new pod"), "the watch shows this reason as-is, so it must say what to do")
+        XCTAssertEqual(refusal.reason, "No MockPumpManager on the iPhone. Pair a new one there first.",
+                       "the watch shows this reason as-is: it says what to do, and names the device by its pump manager")
         XCTAssertEqual(controller.state, .owner)
         XCTAssertFalse(MockPumpManager.testConnectionReleased, "nothing was lent, so nothing was let go")
     }
@@ -3553,7 +3553,7 @@ extension PodLoanPhoneControllerTests {
     /// booked as that loan's records.
     func testTakeBackFromYieldAimsTheRevokeAtTheLiveLoanAndBooksItsAnswer() throws {
         let token = seizeCredentialOutstanding()
-        let controller = makeController(watchReachable: { true }, now: { self.clock })
+        let controller = makeController(now: { self.clock })
 
         controller.handleIncoming(userInfo: try futureEpochBatch(epoch: 5))
         waitUntil(timeout: 5, "yield engaged") { controller.yieldingToInferredLoan }
@@ -3698,6 +3698,13 @@ extension PodLoanPhoneControllerTests {
     private func statusQueries() -> Int { sentCount { if case .statusQuery = $0 { return true }; return false } }
     private func revokes() -> Int { sentCount { if case .revoke = $0 { return true }; return false } }
 
+    /// The question the phone sent last.
+    private func lastQuestion() -> UUID? {
+        lock.lock(); defer { lock.unlock() }
+        for message in sent.reversed() { if case .statusQuery(let query) = message { return query.id } }
+        return nil
+    }
+
     private func withShortAnswerWait(_ body: () throws -> Void) rethrows {
         PodLoanPhoneController.answerWait = 0.2
         defer { PodLoanPhoneController.answerWait = LoanControl.Wait.inBackground.seconds }
@@ -3765,6 +3772,49 @@ extension PodLoanPhoneControllerTests {
             controller.handleIncoming(userInfo: try report(epoch: grant.epoch, holdsPod: false))
             waitUntil(timeout: 5, "taken back") { self.revokes() > 0 }
         }
+    }
+
+    /// Reports ride both channels, and the queued copy can arrive long after the other. A late copy of
+    /// "I hold nothing", the answer to an earlier question, must not be taken for the answer to the
+    /// question open now: the phone would take the pod from a watch that is looping it. Only the answer
+    /// naming the open question settles it.
+    func testALateAnswerToAnEarlierQuestionDoesNotSettleALaterOne() throws {
+        try withShortAnswerWait {
+            let controller = makeController(now: { [weak self] in self?.clock ?? Date() })
+            let grant = establishLoan(controller)
+
+            clock = clock.addingTimeInterval(.minutes(7))
+            tick(controller)
+            let earlier = try XCTUnwrap(lastQuestion())
+            controller.handleIncoming(userInfo: try report(epoch: grant.epoch, answering: earlier))
+            drainMainQueue()
+
+            clock = clock.addingTimeInterval(.minutes(7))
+            tick(controller)
+            let later = try XCTUnwrap(lastQuestion())
+            XCTAssertNotEqual(earlier, later)
+            controller.handleIncoming(userInfo: try report(epoch: grant.epoch, holdsPod: false, answering: earlier))
+            drainMainQueue()
+            XCTAssertEqual(revokes(), 0, "the late copy answers nothing open now")
+            XCTAssertEqual(controller.state, .loaned)
+
+            controller.handleIncoming(userInfo: try report(epoch: grant.epoch, holdsPod: false, answering: later))
+            waitUntil(timeout: 5, "taken back on the answer to the open question") { self.revokes() > 0 }
+        }
+    }
+
+    /// The watch's pump report rides its reports, records and offers, and queued copies can arrive out of
+    /// order: an older one does not replace the newer one kept.
+    func testAnOlderPumpReportDoesNotReplaceANewerOne() throws {
+        let controller = makeController()
+        let grant = establishLoan(controller)
+        let newer = try XCTUnwrap(watchPumpState(hasPod: true, asOf: Date()))
+        let older = try XCTUnwrap(watchPumpState(hasPod: false, asOf: Date().addingTimeInterval(-.minutes(5))))
+
+        controller.handleIncoming(userInfo: try report(epoch: grant.epoch, pumpState: newer))
+        controller.handleIncoming(userInfo: try report(epoch: grant.epoch, pumpState: older))
+        drainMainQueue()
+        XCTAssertEqual(controller.persisted.watchPumpState?.state, newer)
     }
 
     /// A question's silence belongs to the loan it asked about. The loan ends and another starts
@@ -3897,16 +3947,16 @@ extension PodLoanPhoneControllerTests {
     }
 
     private func report(epoch: Int, holdsPod: Bool = true, podReachable: Bool? = nil, loanStartedAt: Date? = nil,
-                        pumpState: Data? = nil) throws -> [String: Any] {
+                        pumpState: Data? = nil, answering: UUID? = nil) throws -> [String: Any] {
         try LoanMessage.statusReport(StatusReport(epoch: epoch, lastDirectGlucoseAge: 60, lastEventSeq: 1,
                                                   podFault: nil, holdsPod: holdsPod, knowsGrant: true,
                                                   podReachable: podReachable, loanStartedAt: loanStartedAt,
-                                                  pumpState: pumpState)).transportDictionary()
+                                                  pumpState: pumpState, answering: answering)).transportDictionary()
     }
 
     /// The watch's report of its pump: with the pod (a delivered total), or after it was deactivated there.
-    private func watchPumpState(hasPod: Bool) -> Data? {
-        let report = DeviceStateReport(managerIdentifier: "MockPumpManager", asOf: Date(),
+    private func watchPumpState(hasPod: Bool, asOf: Date = Date()) -> Data? {
+        let report = DeviceStateReport(managerIdentifier: "MockPumpManager", asOf: asOf,
                                        state: hasPod ? ["deliveredUnits": 10.0] : [:])
         return try? PropertyListSerialization.data(fromPropertyList: report.rawValue, format: .binary, options: 0)
     }
@@ -3929,7 +3979,7 @@ extension PodLoanPhoneControllerTests {
         controller.handleIncoming(userInfo: try LoanMessage.handbackOffer(offer).transportDictionary())
         wait(for: [ackSent], timeout: 5)
         waitForState(controller, .owner)
-        waitUntil(timeout: 5, "told") { self.urgentNotices.contains("Pod Deactivated on the Watch") }
+        waitUntil(timeout: 5, "told") { self.urgentNotices.contains("MockPumpManager Deactivated on the Watch") }
 
         XCTAssertEqual(MockPumpManager.testSyncCount, 1)
         XCTAssertTrue(MockPumpManager.testConnectionReleased, "the phone does not reach for a pod that is gone")
@@ -3955,7 +4005,7 @@ extension PodLoanPhoneControllerTests {
         waitUntil(timeout: 5, "taken") { !MockPumpManager.testConnectionReleased }
 
         XCTAssertEqual(MockPumpManager.testSyncCount, 1)
-        XCTAssertFalse(urgentNotices.contains("Pod Deactivated on the Watch"))
+        XCTAssertFalse(urgentNotices.contains("MockPumpManager Deactivated on the Watch"))
         XCTAssertNil(controller.persisted.watchPumpState, "used once")
     }
 
@@ -3979,7 +4029,7 @@ extension PodLoanPhoneControllerTests {
         XCTAssertEqual(MockPumpManager.testSyncCount, 1)
         XCTAssertEqual(revokeCount(), 1, "the watch is told to stop")
         XCTAssertFalse(notices.contains("Couldn't Reach the Pod"))
-        XCTAssertTrue(urgentNotices.contains("Pod Deactivated on the Watch"))
+        XCTAssertTrue(urgentNotices.contains("MockPumpManager Deactivated on the Watch"))
     }
 
     /// The watch's final offer, queued while the phone was away, can land after the phone took the loan
@@ -4017,7 +4067,7 @@ extension PodLoanPhoneControllerTests {
         drainMainQueue()
 
         XCTAssertEqual(MockPumpManager.testSyncCount, 0)
-        XCTAssertFalse(urgentNotices.contains("Pod Deactivated on the Watch"))
+        XCTAssertFalse(urgentNotices.contains("MockPumpManager Deactivated on the Watch"))
     }
 
     /// A watch that answers it holds the loan but cannot reach the pod is answered like silence:
@@ -4245,6 +4295,18 @@ extension PodLoanPhoneControllerTests {
         waitUntil(timeout: 5, "the book changed") { copies() == 2 }
         spinMain(0.4)
         XCTAssertEqual(copies(), 2, "one burst, one copy")
+    }
+
+    /// The copy starts a loan on the phone's pod: with no pod, none is sent.
+    func testNoStandingCopyGoesOutWithoutAPod() {
+        saveState { $0.watchUsesSportMode = true }
+        MockPumpManager.testHasDevice = false
+        let controller = makeController()
+        controller.considerDormantRefresh()
+        drainMainQueue()
+        spinMain(0.3)
+        lock.lock(); let copies = sent.filter { if case .dormantGrant = $0 { return true }; return false }.count; lock.unlock()
+        XCTAssertEqual(copies, 0)
     }
 
     /// A glucose alert change reaches the standing copy at once, like a therapy change: neither

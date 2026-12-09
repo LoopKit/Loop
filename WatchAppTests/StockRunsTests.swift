@@ -665,6 +665,19 @@ final class StockRunsTests: XCTestCase {
         XCTAssertNil(manager.lastLoopCompleted, "stock moves it only after a closed-loop enact")
     }
 
+    /// An End can take the pod while a cycle reads it: the cycle then ends with no error and sends
+    /// nothing. As on the phone, only an enact counts as a completed loop.
+    func testAClosedLoopCycleWithoutThePodDoesNotMoveLastLoopCompleted() async {
+        let manager = await makeManager()
+        await seedGlucose(manager)
+        await report(manager)
+        manager.setClosedLoopEnabled(true, reason: "test")
+
+        await runLoop(manager)
+
+        XCTAssertNil(manager.lastLoopCompleted, "nothing was enacted: no pod")
+    }
+
     func testAClosedLoopCycleMovesLastLoopCompleted() async throws {
         let manager = await makeManager()
         await seedGlucose(manager)
