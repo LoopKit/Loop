@@ -681,6 +681,7 @@ extension PodLoanWatchController {
     func podWasDeactivated() {
         guard phase == .active, let current = epoch else { return }
         updateState { $0.podDeactivatedEpoch = current }
+        discardStandingCopy(reason: "the pod was deactivated")
         // Stopped on purpose: no Loop Failure ladder while the End reaches the phone.
         LoopStallWatchdog.disarm()
         SportLog.event("loan", "the pod is deactivated; Sport Mode ends")

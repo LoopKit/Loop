@@ -355,6 +355,8 @@ extension PodLoanPhoneController {
         guard persisted.watchUsesSportMode else { return }
         guard let control = deps.pumpManager() as? ExclusiveDeviceControl,
               !control.isControlReleased else { return }
+        // The copy starts a loan on this pod; with no pod there is nothing for it to start.
+        guard control.hasDevice else { return }
         let settings = deps.settings()
 
         guard settings.maximumBolus != nil, settings.maximumBasalRatePerHour != nil,

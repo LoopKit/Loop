@@ -104,6 +104,16 @@ extension PodLoanWatchController {
         standingPumpConfiguration = dormant.grant.sharedPumpConfiguration
     }
 
+    /// The copy starts a loan on one pod. Once that pod is gone (deactivated here, or the phone says it
+    /// has none) a Start from it would fail at its first pod read: it is dropped, and the phone sends a
+    /// new one with its next pod.
+    func discardStandingCopy(reason: String) {
+        guard dormantGrantStore.wrappedValue != nil else { return }
+        dormantGrantStore.wrappedValue = nil
+        standingPumpConfiguration = nil
+        SportLog.event("seize", "standing copy dropped: \(reason)")
+    }
+
     /// nil if absent or undecodable.
     func storedDormantGrant() -> DormantGrant? {
         guard let data = dormantGrantStore.wrappedValue else { return nil }

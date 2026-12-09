@@ -82,8 +82,10 @@ rule 4 says how.
 refused while the pod is on the body and the watch can loop it: with the phone it starts by grant, without it from
 the stored copy. An End goes through whenever the phone answers with its Bluetooth on, wherever the phone is. What
 follows from the tap is the looper's to know (rule 7), not the system's to prevent. The refusals that remain have
-nothing behind them: the watch is not reading the sensor, the therapy settings are incomplete, a bolus is still
-being given, a command of the watch's own is unconfirmed at an End, the phone's Bluetooth is off at an End.
+nothing behind them: the phone has no pod (the watch greys Start and shows the phone's reason before the tap, and
+the copy for a Start without the phone goes with the pod), the watch is not reading the sensor, the therapy
+settings are incomplete, a bolus is still being given, a command of the watch's own is unconfirmed at an End, the
+phone's Bluetooth is off at an End.
 
 **Control changes on evidence, never on a clock.** Evidence is a tap, the other device's word, or an observation
 (a pod reading, an answer, silence after a query). Clocks may only decide *when to query* (a report is overdue) and

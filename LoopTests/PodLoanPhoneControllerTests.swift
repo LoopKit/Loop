@@ -4299,6 +4299,18 @@ extension PodLoanPhoneControllerTests {
         XCTAssertEqual(copies(), 2, "one burst, one copy")
     }
 
+    /// The copy starts a loan on the phone's pod: with no pod, none is sent.
+    func testNoStandingCopyGoesOutWithoutAPod() {
+        saveState { $0.watchUsesSportMode = true }
+        MockPumpManager.testHasDevice = false
+        let controller = makeController()
+        controller.considerDormantRefresh()
+        drainMainQueue()
+        spinMain(0.3)
+        lock.lock(); let copies = sent.filter { if case .dormantGrant = $0 { return true }; return false }.count; lock.unlock()
+        XCTAssertEqual(copies, 0)
+    }
+
     /// A glucose alert change reaches the standing copy at once, like a therapy change: neither
     /// the 30-minute periodic floor nor the book's short floor holds it.
     func testAGlucoseAlertChangeRefreshesTheStandingCopyAtOnce() {

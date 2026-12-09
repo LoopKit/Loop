@@ -197,6 +197,30 @@ final class SeizeActivationTests: XCTestCase {
         XCTAssertNil(snap.lastIdleNote, "the offer replaces the failure note")
     }
 
+    /// The copy starts a loan on one pod. Once the pod is gone, deactivated on the watch or the phone
+    /// says it has none, the copy is dropped, so a Start without the phone is not offered on it.
+    func testTheStandingCopyGoesWithThePod() async {
+        let controller = await makeController()
+        controller.send = { _ in }
+        controller.scheduler = { _, _, work in work.perform() }
+
+        controller.handleDormantGrant(fixtureDormant(issuedAt: Date().addingTimeInterval(-600)))
+        XCTAssertNotNil(controller.storedDormantGrant())
+        await controller.onMain {
+            controller.updateState { $0.epoch = 7 }
+            controller.phase = .active
+            controller.podWasDeactivated()
+        }
+        XCTAssertNil(controller.storedDormantGrant(), "deactivated on the watch: the copy goes with the pod")
+
+        await controller.onMain { controller.phase = .idle }
+        controller.handleDormantGrant(fixtureDormant(issuedAt: Date().addingTimeInterval(-60)))
+        await controller.onMain { controller.discardStandingCopy(reason: "the phone has no pod") }
+        controller.requestLoan(watchBuild: "seize-test")
+        let snap = await controller.fencedSnapshot()
+        XCTAssertNil(snap.seizeOfferIssuedAt, "no copy, no offer")
+    }
+
     /// A watch not reading the CGM has nothing to dose from: no offer, and the note says why.
     func testTimedOutRequestOffersNoOfflineStartWithoutTheWatchsOwnCGM() async {
         let controller = await makeController(readsCGM: false)
