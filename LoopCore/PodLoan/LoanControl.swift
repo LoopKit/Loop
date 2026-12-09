@@ -425,9 +425,9 @@ public enum LoanControl {
     /// slowest one-way delivery seen, as `Wait.inBackground`.
     public static let lateAnswerStartsTheEnd: TimeInterval = Wait.inBackground.seconds
 
-    /// What the looper is told when the pod driver keeps the pod at a Start or an End because a command
-    /// to it is unconfirmed (it refuses `releaseControl()`).
-    public static let unconfirmedCommandRefusal = NSLocalizedString("The pod hasn't confirmed the last command yet. Try again in a minute.", comment: "Start or End refused: the pod driver keeps the pod while a command to it is unconfirmed")
+    /// What the looper is told when the pod driver keeps the pod at an End because a command to it is
+    /// unconfirmed (it refuses `releaseControl()`). A Start is not refused for it: the phone lends anyway.
+    public static let unconfirmedCommandRefusal = NSLocalizedString("The pod hasn't confirmed the last command yet. Try again in a minute.", comment: "End refused: the pod driver keeps the pod while a command to it is unconfirmed")
 
     /// What the looper is told when a Start, an End or a Take Back meets a bolus under way.
     public static func bolusRefusal(_ bolus: BolusUnderWay, now: Date) -> String {
@@ -436,5 +436,23 @@ public enum LoanControl {
         }
         let left = max(1, endsAt.timeIntervalSince(now)).rounded(.up)
         return String(format: NSLocalizedString("A bolus is still being given. Try again in %.0f seconds.", comment: "Start, End or Take Back refused while a bolus is being given (1: seconds left)"), left)
+    }
+}
+
+// MARK: - Words both devices say
+
+extension LoanControl {
+    /// The device as the looper knows it: the pump manager's own title, so these words name no device
+    /// type themselves.
+    public static func deviceName(_ title: String?) -> String {
+        title ?? LocalizedString("pump", comment: "Sport Mode: the device's name when its pump manager gives none")
+    }
+
+    /// The Start refusal while the phone's pump has no device: the phone's answer to a Start, and the
+    /// watch's note under a greyed Start before the tap. `device`: the pump manager's title.
+    public static func noDeviceOnPhoneText(_ device: String?) -> String {
+        String(format: LocalizedString("No %@ on the iPhone. Pair a new one there first.",
+                                       comment: "Sport Mode Start refused while the phone's pump has no device (1: the pump manager's title)"),
+               deviceName(device))
     }
 }

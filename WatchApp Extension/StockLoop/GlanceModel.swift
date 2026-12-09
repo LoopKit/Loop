@@ -101,8 +101,6 @@ struct GlanceUIState {
     /// it is why the top-right chip becomes Cancel instead of End.
     var handbackPending: Bool = false
 
-    var handbackStartedAt: Date? = nil
-
     /// A failed pod: what the kit says, and the pod deactivated (rows 26 and 27).
     var podFaultText: String? = nil
     var podDeactivated: Bool = false
@@ -399,12 +397,13 @@ final class GlanceViewModel: ObservableObject {
         switch snap.phase {
         case .idle:
 
-            // The note slot has one occupant. The controller's own note wins over the sensor-code
-            // prompt: whatever just happened to a session matters more than a standing setup task.
+            // The note slot has one occupant. A greyed Start's reason comes first: nothing else can be
+            // done from here. Then the controller's own note wins over the sensor-code prompt: whatever
+            // just happened to a session matters more than a standing setup task.
             // A sensor wait says what the sensor needs in the place of Start, so the sensor's note is not repeated.
             let wait = sensorWait(refusal: snap.startRefusal, now: Date())
             var idle = Self.idleState(context: ExtensionDelegate.sharedIfAvailable()?.loopManager.activeContext,
-                                      note: snap.lastIdleNote ?? Self.noPodNote(ExtensionDelegate.sharedIfAvailable()?.loopManager.activeContext) ?? (wait == nil ? sensorNote : nil),
+                                      note: Self.noPodNote(ExtensionDelegate.sharedIfAvailable()?.loopManager.activeContext) ?? snap.lastIdleNote ?? (wait == nil ? sensorNote : nil),
                                       phoneHeardAt: snap.lastHeardFromPhoneAt)
             idle.sensorWait = wait
             idle.bgFromOldSensor = phoneReadingFromAnotherSensor
@@ -431,7 +430,6 @@ final class GlanceViewModel: ObservableObject {
         case .handingBack:
             var s = GlanceUIState(); s.phase = .handingBack
 
-            s.handbackStartedAt = snap.handbackStartedAt
 
             s.loopStatusText = NSLocalizedString("ending…", comment: "Glance status during hand-back")
 
@@ -445,8 +443,8 @@ final class GlanceViewModel: ObservableObject {
 
             let wait = sensorWait(refusal: snap.startRefusal, now: Date())
             var restIdle = Self.idleState(context: ExtensionDelegate.sharedIfAvailable()?.loopManager.activeContext,
-                                          note: snap.lastIdleNote
-                                            ?? Self.noPodNote(ExtensionDelegate.sharedIfAvailable()?.loopManager.activeContext)
+                                          note: Self.noPodNote(ExtensionDelegate.sharedIfAvailable()?.loopManager.activeContext)
+                                            ?? snap.lastIdleNote
                                             ?? (wait == nil ? sensorNote : nil)
                                             ?? NSLocalizedString("Records from the last session are waiting for your iPhone. You can still start.",
                                                                  comment: "Glance note while resting on a parked drain"))
@@ -465,7 +463,6 @@ final class GlanceViewModel: ObservableObject {
         // cancellable — only the records are still owed — so the page says exactly that.
         case .revoked:
             var s = GlanceUIState(); s.phase = .draining
-            s.handbackStartedAt = snap.handbackStartedAt
 
             s.loopStatusText = NSLocalizedString("returning records…", comment: "Glance status while draining records")
             state = s
@@ -480,7 +477,6 @@ final class GlanceViewModel: ObservableObject {
             // laid over the bolus narration below.
             if snap.handbackPending {
                 s.handbackPending = true
-                s.handbackStartedAt = snap.handbackStartedAt
                 s.loopStatusText = NSLocalizedString("ending…", comment: "Glance status while a hand-back drains in the background")
 
                 s.transientText = s.loopStatusText
@@ -531,9 +527,10 @@ final class GlanceViewModel: ObservableObject {
             if snap.podDeactivated {
                 s.podDeactivated = true
                 s.transientText = nil
+                let device = LoanControl.deviceName(session.loanController.pumpManager?.localizedTitle)
                 s.idleNote = snap.phoneReachable
-                    ? NSLocalizedString("Pod deactivated. Ending Sport Mode…", comment: "Glance note after the faulted pod was deactivated on the watch, phone in reach")
-                    : NSLocalizedString("Pod deactivated. Your iPhone ends Sport Mode when it's back. Pair a new pod there.", comment: "Glance note after the faulted pod was deactivated on the watch, phone away")
+                    ? String(format: NSLocalizedString("%@ deactivated. Ending Sport Mode…", comment: "Glance note after the failed device was deactivated on the watch, phone in reach (1: the pump manager's title)"), device)
+                    : String(format: NSLocalizedString("%@ deactivated. Your iPhone ends Sport Mode when it's back. Pair a new one there.", comment: "Glance note after the failed device was deactivated on the watch, phone out of reach (1: the pump manager's title)"), device)
             }
             state = s
             // COB arrives asynchronously, so this frame drew the previous value and only a CHANGE
@@ -556,9 +553,7 @@ final class GlanceViewModel: ObservableObject {
 
     /// The phone's own refusal, said before the tap while its pump has no device.
     static func noPodNote(_ context: WatchContext?) -> String? {
-        context?.pumpHasDevice == false
-            ? NSLocalizedString("No pod on the iPhone. Pair a new pod there first.", comment: "Glance note under a greyed Start while the phone has no pod")
-            : nil
+        context?.pumpHasDevice == false ? LoanControl.noDeviceOnPhoneText(context?.pumpTitle) : nil
     }
 
     /// No loan: the phone's last reading, labelled and dimmed.

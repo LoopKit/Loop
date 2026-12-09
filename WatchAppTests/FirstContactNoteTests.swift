@@ -56,7 +56,7 @@ final class FirstContactNoteTests: XCTestCase {
         let phonePump = try XCTUnwrap(OmniPumpManager(rawState: raw))
         let data = try PropertyListSerialization.data(fromPropertyList: phonePump.exportConfiguration().rawValue,
                                                       format: .binary, options: 0)
-        let grant = LoanGrant(epoch: 3, expiresAt: Date(), pumpConfiguration: data, therapySettingsRaw: Data([4, 5]), settingsTimeZoneID: "GMT", doseHistory: [])
+        let grant = LoanGrant(epoch: 3, expiresAt: Date(), pumpConfiguration: data, therapySettingsRaw: Data([4, 5]), doseHistory: [])
         return DormantGrant(grant: grant, issuedAt: Date(), seizeToken: UUID())
     }
 

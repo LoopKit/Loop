@@ -583,7 +583,6 @@ extension PodLoanPhoneController {
     /// The final records are in: take the link back, resume dosing, clear staging.
     private func finishLoanAfterCommit() {
         cancelTakeBackAttempt()
-        cancelNotification(id: NotificationID.paused)
 
         // A force deferred behind this commit is satisfied by the close.
         pendingForceReclaimReason = nil

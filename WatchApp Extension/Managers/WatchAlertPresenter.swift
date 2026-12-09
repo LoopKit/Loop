@@ -29,10 +29,14 @@ enum WatchAlertPresenter {
         requestIdentifier.hasPrefix(requestPrefix)
     }
 
+    /// Whether an alert's own actions become its buttons: only with Sport Mode, whose response handler
+    /// passes them to the alert's manager. Without it they would be buttons that do nothing. Tests set it.
+    static var showsOwnButtons = FeatureFlags.sportModeEnabled
+
     /// Uses `backgroundContent`; a `.repeating` trigger becomes a repeating notification. An alert with
-    /// actions of its own gets them as its buttons, in place of Open.
+    /// actions of its own gets them as its buttons, in place of Open, while `showsOwnButtons`.
     static func present(_ alert: LoopKit.Alert) {
-        let actions = deviceActions(of: alert.backgroundContent)
+        let actions = showsOwnButtons ? deviceActions(of: alert.backgroundContent) : []
         let category = actions.isEmpty ? nil : registerCategory(for: actions)
         let content = UNMutableNotificationContent()
         content.title = alert.backgroundContent.title
@@ -157,6 +161,35 @@ enum WatchAlertPresenter {
         actionIdentifier == NotificationManager.Action.acknowledgeAlert.rawValue
             || actionIdentifier == UNNotificationDefaultActionIdentifier
             || actionIdentifier == UNNotificationDismissActionIdentifier
+    }
+
+    /// What the watch does with a response to one of its alerts.
+    enum Response: Equatable {
+        /// The chosen button's action goes to the alert's manager; the alert is then acknowledged with it.
+        case passToManager
+        /// Nothing answers the alert: it and its reminder stay, so its buttons come back.
+        case keep
+        /// Acknowledged with the alert's manager.
+        case acknowledge
+        /// Acknowledged here and withdrawn: its manager is gone for good, and a repeating alert would
+        /// otherwise go on sounding.
+        case acknowledgeAndWithdraw
+        /// Acknowledged here, nothing withdrawn: the watch's own glucose alerts.
+        case acknowledgeHere
+    }
+
+    /// The one place the watch decides what a response does. An alert with buttons of its own is
+    /// answered only by its manager. Its manager can be missing for a while during a loan (after a
+    /// relaunch, until the pump manager is rebuilt), and that is not the same as gone: only with no
+    /// loan running is a missing manager gone for good.
+    static func response(choseOwnButton: Bool, hasOwnButtons: Bool, managerIsHere: Bool,
+                         loanIsRunning: Bool, isGlucoseAlert: Bool) -> Response {
+        if managerIsHere {
+            if choseOwnButton { return .passToManager }
+            return hasOwnButtons ? .keep : .acknowledge
+        }
+        if hasOwnButtons, loanIsRunning { return .keep }
+        return isGlucoseAlert ? .acknowledgeHere : .acknowledgeAndWithdraw
     }
 
     static func alertIdentifier(in userInfo: [AnyHashable: Any]) -> LoopKit.Alert.Identifier? {

@@ -139,7 +139,8 @@ extension WatchDataManager {
         // silently.
         Task { @MainActor in
             guard FeatureFlags.sportModeEnabled else {
-                log.default("ignored userInfo from the watch: %{public}@", String(describing: Array(userInfo.keys)))
+                // As stock logs it.
+                log.error("Unexpected userInfo from watch: %{public}@", String(describing: userInfo["name"]))
                 return
             }
             do {

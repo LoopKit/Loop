@@ -92,15 +92,22 @@ extension ExtensionDelegate {
         let deviceAction = WatchAlertPresenter.deviceActionIdentifier(for: response.actionIdentifier)
         guard deviceAction != nil || WatchAlertPresenter.acknowledges(response.actionIdentifier),
               let identifier = WatchAlertPresenter.alertIdentifier(in: request.content.userInfo) else { return true }
-        let pumpResponder = await stockLoopSession?.loanController.pumpAlertResponder(for: identifier.managerIdentifier)
+        let session = stockLoopSession
+        let pumpResponder = await session?.loanController.pumpAlertResponder(for: identifier.managerIdentifier)
         let deviceResponder = pumpResponder ?? WatchCGMHost.shared.alertResponder(for: identifier.managerIdentifier)
-        // A tap or a dismissal does not answer an alert that has buttons of its own while its manager is
-        // here: the alert and its reminder stay, so the buttons come back.
-        if deviceAction == nil, deviceResponder != nil, WatchAlertPresenter.hasOwnButtons(request.content) {
-            SportLog.event("alert", "alert \(identifier.value) opened or dismissed on the watch; it has buttons of its own, so it stays")
+        // Sport Mode still starting: whether a loan runs is not known yet, so it counts as running.
+        let loanIsRunning = await session?.loanController.isLoanRunning() ?? true
+        let response = WatchAlertPresenter.response(
+            choseOwnButton: deviceAction != nil, hasOwnButtons: WatchAlertPresenter.hasOwnButtons(request.content),
+            managerIsHere: deviceResponder != nil, loanIsRunning: loanIsRunning,
+            isGlucoseAlert: identifier.managerIdentifier == GlucoseAlertManager.managerIdentifier)
+        if response == .keep {
+            SportLog.event("alert", deviceResponder == nil
+                ? "alert \(identifier.value) answered on the watch before its manager is back; it stays, so its buttons come back"
+                : "alert \(identifier.value) opened or dismissed on the watch; it has buttons of its own, so it stays")
             return true
         }
-        if let deviceAction, let deviceResponder {
+        if response == .passToManager, let deviceAction, let deviceResponder {
             // As issued, from the store; one not recorded here goes as the notification shows it.
             let issued = await stockLoopSession?.stack.loopManager.issuedAlert(identifier)
             let content = LoopKit.Alert.Content(title: request.content.title, body: request.content.body)
@@ -112,12 +119,11 @@ extension ExtensionDelegate {
                 SportLog.event("alert", "alert \(identifier.value): its manager could not handle \(deviceAction): \(error)")
             }
         }
-        stockLoopSession?.stack.loopManager.recordAlertAcknowledgement(identifier)
+        session?.stack.loopManager.recordAlertAcknowledgement(identifier)
         guard let responder = deviceResponder else {
             SportLog.event("alert", "alert \(identifier.value) acknowledged on the watch; not a device's here")
-            // A repeating alert from a pod no longer here would otherwise go on sounding.
-            if identifier.managerIdentifier != GlucoseAlertManager.managerIdentifier {
-                stockLoopSession?.stack.loopManager.retractAlert(identifier: identifier)
+            if response == .acknowledgeAndWithdraw {
+                session?.stack.loopManager.retractAlert(identifier: identifier)
             }
             return true
         }

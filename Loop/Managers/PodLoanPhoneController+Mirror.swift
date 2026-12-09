@@ -156,10 +156,9 @@ extension PodLoanPhoneController {
         if wasReleased { deps.pumpControlChanged(false) }
     }
 
-    /// The pump manager's own word that it has no device: it has no delivered total to give.
+    /// The pump manager's own word that it has no device.
     var pumpHasNoDevice: Bool {
-        guard let odometer = deps.pumpManager() as? PumpDeliveryOdometer else { return false }
-        return odometer.deliveredUnits == nil
+        (deps.pumpManager() as? ExclusiveDeviceControl)?.hasDevice == false
     }
 
     private func finishReclaimSync(_ control: ExclusiveDeviceControl, loan: Int) {
@@ -167,11 +166,12 @@ extension PodLoanPhoneController {
         if pumpHasNoDevice {
             reclaimForgotPod = true
             deps.pumpControlChanged(false)
-            handbackDiag(loan, "the watch's report has no pod: it was deactivated on the watch; forgotten here; pair a new pod")
+            handbackDiag(loan, "the watch's report has no device: it was deactivated on the watch; forgotten here")
             ruleWithoutPod()
+            let device = LoanControl.deviceName(deps.pumpManager()?.localizedTitle)
             deps.issueUrgentNotice(
-                NSLocalizedString("Pod Deactivated on the Watch", comment: "Phone notice title: the looper deactivated the faulted pod on the watch"),
-                NSLocalizedString("Pair a new pod to resume insulin delivery.", comment: "Phone notice body: the looper deactivated the faulted pod on the watch"))
+                String(format: NSLocalizedString("%@ Deactivated on the Watch", comment: "Phone notice title: the looper deactivated the failed device on the watch (1: the pump manager's title)"), device),
+                NSLocalizedString("Pair a new one to resume insulin delivery.", comment: "Phone notice body: the looper deactivated the failed device on the watch"))
         } else {
             handbackDiag(loan, "pump state brought up to date from the watch's report")
             takePod(control)
@@ -191,10 +191,21 @@ extension PodLoanPhoneController {
     }
 
     /// Kept until the phone's next return to the pod. Only while the pod is out, so a queued report
-    /// arriving after the return never marks the next pod; a report from an older loan is ignored.
+    /// arriving after the return never marks the next pod; a report from an older loan is ignored, and
+    /// so is one older than the report kept (by its `asOf`: queued copies can arrive out of order).
     func noteWatchPumpState(_ state: Data?, loan: Int) {
         guard let state, loan == epoch, podIsOnLoan, persisted.watchPumpState?.state != state else { return }
+        if let kept = persisted.watchPumpState, kept.loan == loan,
+           let keptAsOf = Self.reportedAt(kept.state), let asOf = Self.reportedAt(state), asOf <= keptAsOf {
+            return
+        }
         updateState { $0.watchPumpState = (loan: loan, state: state) }
+    }
+
+    /// When the watch's pump report was made, by the watch's own clock.
+    static func reportedAt(_ state: Data) -> Date? {
+        (try? PropertyListSerialization.propertyList(from: state, format: nil) as? [String: Any])
+            .flatMap(DeviceStateReport.init(rawValue:))?.asOf
     }
 
     /// Does not re-take the radio or resume dosing; callers differ on both.
@@ -257,10 +268,16 @@ extension PodLoanPhoneController {
     /// The one place an ungranted loan can be recognised. `knowsGrant` nil means no information;
     /// only an explicit false may act. A pod fault is announced once.
     func handleStatusReport(_ report: StatusReport) {
-        // Any report answers a question this phone asked (`askWatch`), once the report's own decisions are made.
-        lastWatchAnswerAt = deps.now()
-        lastWatchAnswerCannotReachPod = report.holdsPod && report.podReachable == false
-        lastWatchAnswerHoldsNothing = !report.holdsPod
+        // A report answers the question this phone asked (`askWatch`), once the report's own decisions are
+        // made: one naming that question, or one the watch sent of its own accord. A late copy of the answer
+        // to an earlier question says nothing about this one.
+        if report.answering == nil || report.answering == openQuestion?.id {
+            lastWatchAnswerAt = deps.now()
+            lastWatchAnswerCannotReachPod = report.holdsPod && report.podReachable == false
+            lastWatchAnswerHoldsNothing = !report.holdsPod
+        } else {
+            handbackDiag(report.epoch, "a late answer to an earlier question from the watch; it answers nothing open now")
+        }
         defer { answerArrived() }
         noteWatchPumpState(report.pumpState, loan: report.epoch)
         if report.holdsPod {

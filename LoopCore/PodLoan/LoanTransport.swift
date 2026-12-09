@@ -179,7 +179,8 @@ extension LoanMessage {
     /// the report and the stop. An immediate message is lost if the sending app goes inactive before it
     /// is delivered: a lost query reads as silence, a lost stop leaves a watch looping beside the phone,
     /// and a lost confirmation lets the phone take back, after the lease, a pod the watch holds; the
-    /// queued copy survives that. Both sides drop the later duplicate.
+    /// queued copy survives that. Nothing drops the later copy: a status report names the question it
+    /// answers, so a late copy of an old answer cannot settle a newer question.
     public var ridesBothChannels: Bool {
         switch self {
         case .grant, .takeoverComplete, .statusQuery, .statusReport, .revoke:

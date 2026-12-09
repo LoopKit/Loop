@@ -81,7 +81,7 @@ final class PodLoanTimerSeamTests: XCTestCase {
         await fulfillment(of: [timerArmed], timeout: 5)
 
         XCTAssertEqual(sent, 1)
-        XCTAssertEqual(captured.map(\.0), [PodLoanWatchController.requestTimeout], "the request timeout is the only timer a bare request arms")
+        XCTAssertEqual(captured.map(\.0), [LoanControl.Wait.startRequest.seconds], "the request timeout is the only timer a bare request arms")
         XCTAssertEqual(captured.map(\.1), ["request-timeout"], "and it is the one we think it is")
     }
 
