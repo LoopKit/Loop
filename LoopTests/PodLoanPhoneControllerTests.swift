@@ -269,9 +269,8 @@ final class PodLoanPhoneControllerTests: XCTestCase {
         store.wrappedValue = state.rawValue
     }
 
-    /// Defaults are a watch that is out of reach and a pod that answers.
-    func makeController(watchReachable: @escaping () -> Bool = { false },
-                        bluetoothPoweredOff: @escaping () -> Bool = { false },
+    /// Defaults are a pod that answers.
+    func makeController(bluetoothPoweredOff: @escaping () -> Bool = { false },
                         latestGlucose: (() -> Date?)? = nil,
                         now: @escaping () -> Date = { Date() },
                         watchReadsCGM: @escaping () -> Bool = { true },
@@ -412,7 +411,6 @@ final class PodLoanPhoneControllerTests: XCTestCase {
                 guard let self = self else { return }
                 self.lock.lock(); self.backgroundTaskEnds += 1; self.lock.unlock()
             },
-            isWatchReachable: watchReachable,
             isBluetoothPoweredOff: bluetoothPoweredOff,
             logLoanLine: { [weak self] line in
                 guard let self = self else { return }
@@ -532,7 +530,6 @@ final class PodLoanPhoneControllerTests: XCTestCase {
         XCTAssertEqual(grant.sharedPumpConfiguration?.managerIdentifier, pump.pluginIdentifier,
                        "the grant carries the pump's exported configuration")
         XCTAssertFalse(grant.therapySettingsRaw.isEmpty)
-        XCTAssertEqual(grant.settingsTimeZoneID, "GMT")
     }
 
     func testGrantDeniedOnIncompleteSettings() throws {
@@ -3556,7 +3553,7 @@ extension PodLoanPhoneControllerTests {
     /// booked as that loan's records.
     func testTakeBackFromYieldAimsTheRevokeAtTheLiveLoanAndBooksItsAnswer() throws {
         let token = seizeCredentialOutstanding()
-        let controller = makeController(watchReachable: { true }, now: { self.clock })
+        let controller = makeController(now: { self.clock })
 
         controller.handleIncoming(userInfo: try futureEpochBatch(epoch: 5))
         waitUntil(timeout: 5, "yield engaged") { controller.yieldingToInferredLoan }

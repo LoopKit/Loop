@@ -152,7 +152,6 @@ public struct LoanGrant: Codable, Equatable {
     public let pumpConfiguration: Data
 
     public let therapySettingsRaw: Data
-    public let settingsTimeZoneID: String
 
     public let doseHistory: [LoanDoseRecord]
 
@@ -194,7 +193,7 @@ public struct LoanGrant: Codable, Equatable {
     public let settingsHistory: LoanSettingsHistory?
 
     public init(epoch: Int, expiresAt: Date, pumpConfiguration: Data,
-                therapySettingsRaw: Data, settingsTimeZoneID: String,
+                therapySettingsRaw: Data,
                 doseHistory: [LoanDoseRecord],
                 integralRetrospectiveCorrectionEnabled: Bool? = nil,
                 glucoseBasedApplicationFactorEnabled: Bool? = nil,
@@ -214,7 +213,6 @@ public struct LoanGrant: Codable, Equatable {
         self.expiresAt = expiresAt
         self.pumpConfiguration = pumpConfiguration
         self.therapySettingsRaw = therapySettingsRaw
-        self.settingsTimeZoneID = settingsTimeZoneID
         self.doseHistory = doseHistory
         self.integralRetrospectiveCorrectionEnabled = integralRetrospectiveCorrectionEnabled
         self.glucoseBasedApplicationFactorEnabled = glucoseBasedApplicationFactorEnabled

@@ -65,9 +65,6 @@ final class PodLoanPhoneController {
 
         var deleteCarb: (LoanReconciler.DeletedCarb, @escaping (Error?) -> Void) -> Void = { _, done in done(nil) }
 
-        /// Diagnostic only; it lags, so it never gates a grant.
-        var watchAppInstalled: () -> Bool = { true }
-
         /// The CGM's Read on Apple Watch setting: Sport Mode doses from the watch's own reading.
         var watchReadsCGM: () -> Bool = { true }
 
@@ -138,9 +135,6 @@ final class PodLoanPhoneController {
 
         var beginReclaimBackgroundTask: () -> Void = {}
         var endReclaimBackgroundTask: () -> Void = {}
-
-        /// Channel selection, and a positive signal only: false for a healthy backgrounded watch.
-        var isWatchReachable: () -> Bool = { false }
 
         var isBluetoothPoweredOff: () -> Bool = { false }
 

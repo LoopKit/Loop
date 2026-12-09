@@ -101,8 +101,6 @@ struct GlanceUIState {
     /// it is why the top-right chip becomes Cancel instead of End.
     var handbackPending: Bool = false
 
-    var handbackStartedAt: Date? = nil
-
     /// A failed pod: what the kit says, and the pod deactivated (rows 26 and 27).
     var podFaultText: String? = nil
     var podDeactivated: Bool = false
@@ -432,7 +430,6 @@ final class GlanceViewModel: ObservableObject {
         case .handingBack:
             var s = GlanceUIState(); s.phase = .handingBack
 
-            s.handbackStartedAt = snap.handbackStartedAt
 
             s.loopStatusText = NSLocalizedString("ending…", comment: "Glance status during hand-back")
 
@@ -466,7 +463,6 @@ final class GlanceViewModel: ObservableObject {
         // cancellable — only the records are still owed — so the page says exactly that.
         case .revoked:
             var s = GlanceUIState(); s.phase = .draining
-            s.handbackStartedAt = snap.handbackStartedAt
 
             s.loopStatusText = NSLocalizedString("returning records…", comment: "Glance status while draining records")
             state = s
@@ -481,7 +477,6 @@ final class GlanceViewModel: ObservableObject {
             // laid over the bolus narration below.
             if snap.handbackPending {
                 s.handbackPending = true
-                s.handbackStartedAt = snap.handbackStartedAt
                 s.loopStatusText = NSLocalizedString("ending…", comment: "Glance status while a hand-back drains in the background")
 
                 s.transientText = s.loopStatusText

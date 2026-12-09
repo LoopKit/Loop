@@ -126,9 +126,6 @@ final class PodLoanWatchController {
         }
     }
 
-    /// How long a Start waits for the phone's grant before offering the offline start.
-    static let requestTimeout: TimeInterval = LoanControl.Wait.startRequest.seconds
-
     /// Sticky for the hand-back.
     var handbackSawUnreachable = false
 
@@ -236,6 +233,8 @@ final class PodLoanWatchController {
     var finalOfferSentAt: Date?
     /// Cancelled when a grant arrives.
     var requestTimeoutWork: DispatchWorkItem?
+    /// The open Start request's identifier: only the phone's acknowledgement naming it extends the wait.
+    var openRequestID: String?
 
     /// Cleared when a new attempt starts.
     var lastIdleNote: String?
@@ -373,8 +372,8 @@ final class PodLoanWatchController {
         case .nack:
 
             SportLog.event("loan", "phone could not read our message: the builds do not match, so the loan will not start")
-        case .requestReceived:
-            phoneHasRequest()
+        case .requestReceived(let received):
+            phoneHasRequest(received)
         case .denied(let denied):
             // A refusal during a hand-back fails the hand-back, not the loan.
             if (phase == .active && handbackRequested) || phase == .handingBack {

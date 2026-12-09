@@ -267,8 +267,6 @@ extension PodLoanPhoneController {
                             expiresAt: expiresAt,
                             pumpConfiguration: stateData,
                             therapySettingsRaw: settingsData,
-                            // The schedules' authoring time zone.
-                            settingsTimeZoneID: settings.basalRateSchedule?.timeZone.identifier ?? TimeZone.current.identifier,
                             doseHistory: history.compactMap(LoanDoseRecord.init(storeDose:)),
                             // Capability flags for version skew.
 

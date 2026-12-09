@@ -74,7 +74,6 @@ final class SeizeActivationTests: XCTestCase {
                                 completeSettings: Bool = false) -> DormantGrant {
         let grant = LoanGrant(epoch: epoch, expiresAt: issuedAt,
                               pumpConfiguration: Data([1, 2, 3]), therapySettingsRaw: completeSettings ? Self.completeTherapySettingsRaw() : Data([4, 5]),
-                              settingsTimeZoneID: "GMT",
                               doseHistory: [],
                               // `LoopSettings.rawValue` drops the schedules, so a complete grant carries the supplement.
                               therapySettingsSupplementRaw: completeSettings ? Self.settingsSupplementRaw() : nil)
@@ -135,7 +134,6 @@ final class SeizeActivationTests: XCTestCase {
         // Every other field carries verbatim.
         XCTAssertEqual(rebuilt.pumpConfiguration, dormant.grant.pumpConfiguration)
         XCTAssertEqual(rebuilt.therapySettingsRaw, dormant.grant.therapySettingsRaw)
-        XCTAssertEqual(rebuilt.settingsTimeZoneID, dormant.grant.settingsTimeZoneID)
     }
 
     /// An offline start keeps every field of the stored grant except the epoch and the lease: the copy is
@@ -252,7 +250,7 @@ final class SeizeActivationTests: XCTestCase {
             await fulfillment(of: [timerArmed], timeout: 5)
 
             XCTAssertEqual(sent, 1, "the request goes out")
-            XCTAssertEqual(captured.map(\.0), [PodLoanWatchController.requestTimeout], "reachable \(reachable): the normal wait")
+            XCTAssertEqual(captured.map(\.0), [LoanControl.Wait.startRequest.seconds], "reachable \(reachable): the normal wait")
             XCTAssertEqual(captured.map(\.1), ["request-timeout"])
         }
     }
@@ -585,7 +583,7 @@ final class SeizeActivationTests: XCTestCase {
         controller.requestLoan(watchBuild: "late-refusal")
         _ = await controller.fencedSnapshot()
         // The phone has the request; then nothing comes for the whole of the watch's second wait.
-        controller.handleIncoming(userInfo: try LoanMessage.requestReceived(RequestReceived(requestID: nil)).transportDictionary())
+        controller.handleIncoming(userInfo: try LoanMessage.requestReceived(RequestReceived(requestID: controller.openRequestID)).transportDictionary())
         _ = await controller.fencedSnapshot()
         waits.last?.perform()
         var snap = await controller.fencedSnapshot()
@@ -732,7 +730,7 @@ final class SeizeActivationTests: XCTestCase {
         let configuration = try PropertyListSerialization.data(fromPropertyList: phonePump.exportConfiguration().rawValue,
                                                                format: .binary, options: 0)
         return LoanGrant(epoch: epoch, expiresAt: Date().addingTimeInterval(300), pumpConfiguration: configuration,
-                         therapySettingsRaw: Self.completeTherapySettingsRaw(), settingsTimeZoneID: "GMT", doseHistory: [],
+                         therapySettingsRaw: Self.completeTherapySettingsRaw(), doseHistory: [],
                          therapySettingsSupplementRaw: Self.settingsSupplementRaw())
     }
 

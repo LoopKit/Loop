@@ -152,7 +152,7 @@ final class WakeResumeTests: XCTestCase {
             if case .takeoverFailed(let f)? = try? LoanMessage.decode(fromTransport: dict) { failures.append(f.reason) }
         }
         let grant = LoanGrant(epoch: 8, expiresAt: Date().addingTimeInterval(300), pumpConfiguration: Data([1, 2, 3]),
-                              therapySettingsRaw: Data([4, 5]), settingsTimeZoneID: "GMT", doseHistory: [],
+                              therapySettingsRaw: Data([4, 5]), doseHistory: [],
                               therapySettingsSupplementRaw: nil)
         await relaunched.onMain { relaunched.handleGrant(grant) }
         XCTAssertEqual(failures.count, 1)
