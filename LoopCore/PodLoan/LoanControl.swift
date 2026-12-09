@@ -425,9 +425,9 @@ public enum LoanControl {
     /// slowest one-way delivery seen, as `Wait.inBackground`.
     public static let lateAnswerStartsTheEnd: TimeInterval = Wait.inBackground.seconds
 
-    /// What the looper is told when the pod driver keeps the pod at a Start or an End because a command
-    /// to it is unconfirmed (it refuses `releaseControl()`).
-    public static let unconfirmedCommandRefusal = NSLocalizedString("The pod hasn't confirmed the last command yet. Try again in a minute.", comment: "Start or End refused: the pod driver keeps the pod while a command to it is unconfirmed")
+    /// What the looper is told when the pod driver keeps the pod at an End because a command to it is
+    /// unconfirmed (it refuses `releaseControl()`). A Start is not refused for it: the phone lends anyway.
+    public static let unconfirmedCommandRefusal = NSLocalizedString("The pod hasn't confirmed the last command yet. Try again in a minute.", comment: "End refused: the pod driver keeps the pod while a command to it is unconfirmed")
 
     /// What the looper is told when a Start, an End or a Take Back meets a bolus under way.
     public static func bolusRefusal(_ bolus: BolusUnderWay, now: Date) -> String {

@@ -268,8 +268,8 @@ public struct DoseRecordBatch: Codable, Equatable {
     /// the phone adopt the loan from its records.
     public let seizeToken: UUID?
 
-    /// The watch's pump manager's state when this was sent (its `SharedPluginConfiguration`, as a
-    /// binary property list), so the phone's pump manager can be brought up to date when it takes the
+    /// The watch's pump manager's state when this was sent (its `DeviceStateReport`, without keys, as
+    /// a binary property list), so the phone's pump manager can be brought up to date when it takes the
     /// pod back. Nil when the watch has no pump manager to ask.
     public let pumpState: Data?
 
@@ -312,8 +312,8 @@ public struct HandbackOffer: Codable, Equatable {
 
     public let lastLoopCompleted: Date?
 
-    /// The watch's pump manager's state when this was sent (its `SharedPluginConfiguration`, as a
-    /// binary property list), so the phone's pump manager can be brought up to date when it takes the
+    /// The watch's pump manager's state when this was sent (its `DeviceStateReport`, without keys, as
+    /// a binary property list), so the phone's pump manager can be brought up to date when it takes the
     /// pod back. Nil when the watch has no pump manager to ask.
     public let pumpState: Data?
 
@@ -390,8 +390,8 @@ public struct StatusReport: Codable, Equatable {
     /// With `holdsPod`: when the watch's loan started, so a phone that took over on silence can tell a
     /// revived claim from a fresh Start. Absent from older watches.
     public let loanStartedAt: Date?
-    /// The watch's pump manager's state when this was sent (its `SharedPluginConfiguration`, as a
-    /// binary property list), so the phone's pump manager can be brought up to date when it takes the
+    /// The watch's pump manager's state when this was sent (its `DeviceStateReport`, without keys, as
+    /// a binary property list), so the phone's pump manager can be brought up to date when it takes the
     /// pod back. Nil when the watch has no pump manager to ask, and in a report sent by push, which must stay small.
     public let pumpState: Data?
     /// The question this report answers (`StatusQuery.id`); nil for a report the watch sends of its own

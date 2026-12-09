@@ -63,7 +63,8 @@ extension PodLoanWatchController {
     }
 
     /// The phone in reach during a seized loan is told at once that this watch holds the pod, so it
-    /// stands aside. Reachability only prompts the message; nothing is decided on it.
+    /// stands aside. Reachability only prompts the message, and, after a deactivation here whose End
+    /// found no phone, the End's offer again.
     func noteReachabilityChanged(_ reachable: Bool) {
         DispatchQueue.main.async {
             guard reachable, self.phase == .active, !self.handbackRequested else { return }

@@ -448,8 +448,6 @@ final class PodLoanWatchController {
     /// Persisted only once the loan is active (a fold persists at once).
     var pendingSeizeToken: UUID?
 
-    /// The faulted pod is being deactivated, and why the last attempt failed.
-
     /// The odometer captured before a revoke tears the pump down, or before a deactivated pod is forgotten.
     var revokeCapturedDelivered: Double?
 

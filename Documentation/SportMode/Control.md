@@ -20,7 +20,9 @@ normally within the pod's reach; one in another room is not.
 **What follows from that.** "Near" for either device means within Bluetooth reach of the body, so of the pod and the
 sensor together. A device that can see the sensor can see the pod, and vice versa, except as a testing artifact. A
 watch on the wrist is woken by the sensor every five minutes, so it always comes back within a cycle even if watchOS
-stops its app; a watch silent for longer than a cycle is off the wrist, dead, or in a test. Important to note: when connected to WiFi, for example at home, it is possible for the watch to be able to reach the phone (over WiFi) even though the phone cannot reach the Pod (over Bluetooth).  
+stops its app. During a loan the watch's cycle starts at each new reading it stores, whether from its own connection to
+the sensor or relayed by the phone, whichever arrives first: one sensor gives each reading one identifier, so the
+store keeps one copy; a watch silent for longer than a cycle is off the wrist, dead, or in a test. Important to note: when connected to WiFi, for example at home, it is possible for the watch to be able to reach the phone (over WiFi) even though the phone cannot reach the Pod (over Bluetooth).  
 
 **A fourth place for the phone: answering, not near.** The phone exchanges messages with the watch within seconds,
 and is out of the pod's and the sensor's reach: at home on Wi-Fi it can be rooms away. So the phone's answer says
@@ -527,9 +529,9 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 - **Phone sees:** believes the watch holds loan n · sensor: fresh · pod: released · heard from the watch: the hand-back offer, with the watch's report of its pump: no pod
 - **Watch sees:** believes it holds loan n · sensor: fresh · pod: deactivated and forgotten · heard from the phone: an acknowledgement
 - **Result:** query: the offer is the query (watch → phone) → answer: acknowledged → action: hand back (transfer H); the phone's pump manager takes on the watch's report of its pump, as at every hand-back, finds no pod and forgets its own. The phone does not reach for the pod, checks the insulin on the watch's last reading of it, and opens no settle window
-- **Afterwards:** pod held by phone, with no pod: nobody loops until a new pod is paired · time without looping: until then, as in Loop without Sport Mode · looper sees: watch: "Pod deactivated. Ending Sport Mode…", then the phone's page; phone: "Pod Deactivated on the Watch. Pair a new pod to resume insulin delivery."
+- **Afterwards:** pod held by phone, with no pod: nobody loops until a new pod is paired · time without looping: until then, as in Loop without Sport Mode · looper sees: watch: "Omnipod DASH deactivated. Ending Sport Mode…" (the pump manager names the device), then the phone's page; phone: "Omnipod DASH Deactivated on the Watch. Pair a new one to resume insulin delivery."
 - **Status:** built · **Code:** watch `+Delegates`, `+Handback`, phone `+Records`, `+Mirror`
-- **Why:** A faulted pod delivers nothing and alarms until it is deactivated, and only the device holding it can do that. Without the phone that device is the watch. The watch adds no button of its own: it shows the pod driver's fault alert with the alert's own Deactivate Pod action, as a notification that repeats every 15 minutes until the pod is deactivated, and passes the looper's choice back to the pod driver. One tap, not a crown turn, because ending a pod that cannot deliver cannot dose. The watch learns of it as the phone would: its pump manager has no pod any more. With nothing left to loop, Sport Mode ends by itself. The watch books the pod's last delivery as the pod driver does at a deactivation; the phone books nothing. Pairing stays on the phone.
+- **Why:** A faulted pod delivers nothing and alarms until it is deactivated, and only the device holding it can do that. Without the phone that device is the watch. The watch adds no button of its own: it shows the pod driver's fault alert with the alert's own Deactivate Pod action, as a notification that repeats every 15 minutes until the pod is deactivated, and passes the looper's choice back to the pod driver. The main screen, while the pod has failed, shows the pod driver's own watch controls (`PumpManagerWatchUI`) in place of the End control: for a pod, Deactivate Pod. One tap, not a crown turn, because ending a pod that cannot deliver cannot dose. The watch learns of it as the phone would: its pump manager has no pod any more. With nothing left to loop, Sport Mode ends by itself. The watch books the pod's last delivery as the pod driver does at a deactivation; the phone books nothing. Pairing stays on the phone.
 
 ### 27. Pod faults, deactivated on the watch, phone away
 
@@ -539,7 +541,7 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 - **Phone sees:** believes the watch holds loan n (or that it holds the pod, for a loan started alone), or dead · sensor: none, or dead · pod: out of reach · heard from the watch: nothing, then, back in reach, the hand-back offer with the watch's report of its pump: no pod
 - **Watch sees:** believes it holds loan n · sensor: fresh · pod: deactivated and forgotten · heard from the phone: nothing
 - **Result:** query: the offer → answer: silence after 10 s → action: tell the looper; the loan stays open with its records, and the watch offers the End again when the phone is back in reach: then as row 26. A report that reaches the phone before that ends nothing by itself: it is kept, and a take-back tapped on the phone then finds no pod to reach for. Only the pod the phone lent is forgotten, and only from this loan's report: a report arriving after the phone has its pod back is ignored.
-- **Afterwards:** pod held by phone, with no pod · time without looping: until a new pod is paired · looper sees: watch: "Pod deactivated. Your iPhone ends Sport Mode when it's back. Pair a new pod there."; phone, when it hears: "Pod Deactivated on the Watch"
+- **Afterwards:** pod held by phone, with no pod · time without looping: until a new pod is paired · looper sees: watch: "Omnipod DASH deactivated. Your iPhone ends Sport Mode when it's back. Pair a new one there." (the pump manager names the device); phone, when it hears: "Omnipod DASH Deactivated on the Watch"
 - **Status:** built · **Code:** watch `+Delegates`, `+Handback`, `+Seize`, phone `+Records`, `+Mirror`, `+Reclaim`
 - **Why:** Unlike row 8 there is no loop to keep, so silence ends nothing worth refusing: the looper is told what happens next. The watch's report of its pump is the only way the phone learns the pod is gone; without it the phone would reach for a dead pod and refuse.
 
@@ -716,7 +718,7 @@ Failures only a test can produce. They are logged when recognised; no warning is
   device can know it); its output is the decision (query, then what silence means; take; stand aside; send the stop;
   refuse; prompt; tell). One case per row, in this document's order, each commented with the row's reason;
   `afterQuery` holds the one rule for answers (silence, or "cannot reach the pod", means the `onSilence` branch); the
-  two waits and the overdue threshold sit beside it.
+  four waits (`LoanControl.Wait`) and the overdue threshold sit beside it.
 - **`LoopTests/LoanControlTests.swift`**: one test per row, set up from the row's scenario.
 - **Phone**, `PodLoanPhoneController+Hold.swift`: describes the situation (`controlSituation`), calls the function
   (`decideAndAct`) and carries out the decision (`carryOut`), including the query (`askWatch`). The decision points
