@@ -240,6 +240,40 @@ class LoopDataManagerTests: XCTestCase {
     }
 
 
+    func testDisplayUpdatesRequestedTogetherShareRuns() async {
+        glucoseStore.storedGlucose = [
+            StoredGlucoseSample(startDate: d(.minutes(-1)), quantity: .glucose(value: 120)),
+        ]
+        await loopDataManager.updateDisplayState()
+        let fetchesPerUpdate = glucoseStore.getGlucoseSamplesCallCount
+        glucoseStore.getGlucoseSamplesCallCount = 0
+
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<5 {
+                group.addTask { await self.loopDataManager.updateDisplayState() }
+            }
+        }
+
+        XCTAssertGreaterThan(fetchesPerUpdate, 0)
+        XCTAssertLessThanOrEqual(glucoseStore.getGlucoseSamplesCallCount, 2 * fetchesPerUpdate)
+        XCTAssertEqual(120, loopDataManager.eventualBG)
+    }
+
+    func testDisplayUpdateRequestedDuringAnUpdateSeesNewData() async {
+        glucoseStore.storedGlucose = [
+            StoredGlucoseSample(startDate: d(.minutes(-1)), quantity: .glucose(value: 120)),
+        ]
+        let first = Task { await self.loopDataManager.updateDisplayState() }
+        await Task.yield()
+        glucoseStore.storedGlucose = [
+            StoredGlucoseSample(startDate: d(.minutes(-1)), quantity: .glucose(value: 150)),
+        ]
+        await loopDataManager.updateDisplayState()
+        await first.value
+
+        XCTAssertEqual(150, loopDataManager.eventualBG)
+    }
+
     func testHighAndStable() async {
         glucoseStore.storedGlucose = [
             StoredGlucoseSample(startDate: d(.minutes(-1)), quantity: .glucose(value: 120)),
