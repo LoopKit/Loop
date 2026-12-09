@@ -29,10 +29,14 @@ enum WatchAlertPresenter {
         requestIdentifier.hasPrefix(requestPrefix)
     }
 
+    /// Whether an alert's own actions become its buttons: only with Sport Mode, whose response handler
+    /// passes them to the alert's manager. Without it they would be buttons that do nothing. Tests set it.
+    static var showsOwnButtons = FeatureFlags.sportModeEnabled
+
     /// Uses `backgroundContent`; a `.repeating` trigger becomes a repeating notification. An alert with
-    /// actions of its own gets them as its buttons, in place of Open.
+    /// actions of its own gets them as its buttons, in place of Open, while `showsOwnButtons`.
     static func present(_ alert: LoopKit.Alert) {
-        let actions = deviceActions(of: alert.backgroundContent)
+        let actions = showsOwnButtons ? deviceActions(of: alert.backgroundContent) : []
         let category = actions.isEmpty ? nil : registerCategory(for: actions)
         let content = UNMutableNotificationContent()
         content.title = alert.backgroundContent.title

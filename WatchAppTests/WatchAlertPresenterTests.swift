@@ -26,9 +26,11 @@ final class WatchAlertPresenterTests: XCTestCase {
         registered = []
         WatchAlertPresenter.setCategories = { [unowned self] in self.registered = $0 }
         WatchAlertPresenter.defaults = UserDefaults(suiteName: suite)!
+        WatchAlertPresenter.showsOwnButtons = true
     }
 
     override func tearDown() {
+        WatchAlertPresenter.showsOwnButtons = FeatureFlags.sportModeEnabled
         WatchAlertPresenter.setCategories = { UNUserNotificationCenter.current().setNotificationCategories($0) }
         WatchAlertPresenter.defaults.removePersistentDomain(forName: suite)
         WatchAlertPresenter.defaults = .standard
@@ -106,6 +108,16 @@ final class WatchAlertPresenterTests: XCTestCase {
         XCTAssertTrue(button.options.contains(.foreground), "the app comes to the front for what the action starts")
         XCTAssertEqual(WatchAlertPresenter.deviceActionIdentifier(for: button.identifier), "deactivatePod",
                        "the button gives back the alert's own action identifier")
+    }
+
+    /// Without Sport Mode nothing passes a button to the alert's manager, so the alert keeps the plain
+    /// category: Open, which acknowledges it.
+    func testWithoutSportModeAnAlertsOwnActionsAreNotShown() {
+        WatchAlertPresenter.showsOwnButtons = false
+
+        WatchAlertPresenter.present(faultAlert(actions: [ok, deactivate]))
+        XCTAssertEqual(scheduler.pending.first?.content.categoryIdentifier, WatchAlertPresenter.category)
+        XCTAssertTrue(registered.isEmpty, "nothing new to register")
     }
 
     /// Only an alert posted with buttons of its own is left in place by a tap or a dismissal.
