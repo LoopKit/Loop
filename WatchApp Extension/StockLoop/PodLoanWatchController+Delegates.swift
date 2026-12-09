@@ -159,6 +159,13 @@ extension PodLoanWatchController: PumpManagerDelegate {
 }
 
 extension PodLoanWatchController {
+    /// A loan is running: its pump manager is here, or will be once a relaunch has rebuilt it.
+    func isLoanRunning() async -> Bool {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume(returning: self.phase == .active) }
+        }
+    }
+
     /// The loaned pump, for an alert it raised, while the loan is live.
     func pumpAlertResponder(for managerIdentifier: String) async -> AlertResponder? {
         await withCheckedContinuation { continuation in
