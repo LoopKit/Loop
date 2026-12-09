@@ -156,10 +156,9 @@ extension PodLoanPhoneController {
         if wasReleased { deps.pumpControlChanged(false) }
     }
 
-    /// The pump manager's own word that it has no device: it has no delivered total to give.
+    /// The pump manager's own word that it has no device.
     var pumpHasNoDevice: Bool {
-        guard let odometer = deps.pumpManager() as? PumpDeliveryOdometer else { return false }
-        return odometer.deliveredUnits == nil
+        (deps.pumpManager() as? ExclusiveDeviceControl)?.hasDevice == false
     }
 
     private func finishReclaimSync(_ control: ExclusiveDeviceControl, loan: Int) {

@@ -39,10 +39,9 @@ extension PodLoanWatchController: PumpManagerDelegate {
         return try? PropertyListSerialization.data(fromPropertyList: report.rawValue, format: .binary, options: 0)
     }
 
-    /// This watch took a pod over and its pump manager now has none: no delivered total to give.
+    /// This watch took a pod over and its pump manager now says it has none.
     var pumpHasNoPod: Bool {
-        guard pumpManager != nil, deliveredAtTakeover != nil, let odometer = pumpOdometer else { return false }
-        return odometer.deliveredUnits == nil
+        deliveredAtTakeover != nil && pumpControl?.hasDevice == false
     }
 
     /// The pump manager lost its pod during the loan: the looper deactivated the faulted pod from its

@@ -53,6 +53,8 @@ extension MockPumpManager {
     static var testPodBolusEndsAt: Date?
     /// The pod has faulted: its total is final and it answers no read.
     static var testPodFaulted = false
+    /// The pump has a pod. False: none paired, or the watch's report took it away.
+    static var testHasDevice = true
     /// How many times the phone forgot a pod deactivated on the watch.
     static var testSyncCount = 0
     /// The driver found another controller using the pod and stopped; a take lifts it.
@@ -70,6 +72,7 @@ final class LendableMockPumpManager: MockPumpManager, ExclusiveDeviceControl, Pu
         self.init()
     }
     var isControlReleased: Bool { Self.testConnectionReleased }
+    var hasDevice: Bool { Self.testHasDevice }
     func releaseControl() { if !Self.testKeepsControl { Self.testConnectionReleased = true } }
     func takeControl() { Self.testConnectionReleased = false; Self.testOtherControllerAt = nil }
     var otherControllerDetectedAt: Date? { Self.testOtherControllerAt }
@@ -95,9 +98,10 @@ final class LendableMockPumpManager: MockPumpManager, ExclusiveDeviceControl, Pu
         DeviceStateReport(managerIdentifier: pluginIdentifier, asOf: Date(),
                           state: Self.testOdometer.map { ["deliveredUnits": $0] } ?? [:])
     }
-    /// A report without a delivered total has no pod: this pump then has none either.
+    /// A report with an empty state has no pod: this pump then has none either.
     func syncDeviceState(from report: DeviceStateReport) async {
         Self.testSyncCount += 1
+        Self.testHasDevice = !report.state.isEmpty
         Self.testOdometer = report.state["deliveredUnits"] as? Double
     }
 }
@@ -240,8 +244,8 @@ final class PodLoanPhoneControllerTests: XCTestCase {
         pump = LendableMockPumpManager()
         MockPumpManager.testConnectionReleased = false
         MockPumpManager.testKeepsControl = false
-        // A pod is on: a pump with no delivered total has none, and a Start is refused.
-        MockPumpManager.testOdometer = 50
+        MockPumpManager.testHasDevice = true
+        MockPumpManager.testOdometer = nil
         MockPumpManager.testOdometerAt = nil
         MockPumpManager.testPodFaulted = false
         MockPumpManager.testOtherControllerAt = nil
@@ -859,8 +863,6 @@ final class PodLoanPhoneControllerTests: XCTestCase {
     func testForceReclaimReturnsToOwner() throws {
         let controller = makeController()
         establishLoan(controller)
-        // No delivered total from here: the take-back has nothing to check against.
-        MockPumpManager.testOdometer = nil
         controller.reclaimNow()
         waitForState(controller, .owner)
         XCTAssertFalse(MockPumpManager.testConnectionReleased, "pod reclaimed on force")
@@ -2187,7 +2189,7 @@ final class PodLoanPhoneControllerTests: XCTestCase {
     /// No pod (deactivated on the watch, or none paired): nothing to lend, so the Start is refused with a
     /// reason the watch shows, and the pod driver is not let go.
     func testStartIsRefusedWithNoPod() throws {
-        MockPumpManager.testOdometer = nil
+        MockPumpManager.testHasDevice = false
         let controller = makeController()
         let sent = expectSend()
         controller.handleIncoming(userInfo: try LoanMessage.request(LoanRequest(watchBuild: "t")).transportDictionary())
