@@ -238,7 +238,9 @@ final class RemoteDataServicesManager {
         uploadDosingDecisionData(to: remoteDataService)
         uploadGlucoseData(to: remoteDataService)
         uploadPumpEventData(to: remoteDataService)
+        uploadCgmEventData(to: remoteDataService)
         uploadSettingsData(to: remoteDataService)
+        uploadTemporaryOverrideData(to: remoteDataService)
         uploadExerciseData(to: remoteDataService)
         uploadHealthSamples(to: remoteDataService)
     }
