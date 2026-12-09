@@ -35,6 +35,7 @@ final class ActivityKitLiveActivityClient: LiveActivityClient {
 
     private var activity: LiveActivityHandle?
     private var activitySettings: LiveActivitySettings?
+    private var publishedState: GlucoseActivityAttributes.ContentState?
     private var startDate = Date.now
     private let existingActivities: @MainActor () -> [LiveActivityHandle]
     private let isAppActive: @MainActor () -> Bool
@@ -81,6 +82,7 @@ final class ActivityKitLiveActivityClient: LiveActivityClient {
         // Stale content can still be updated after a background relaunch.
         activity = activities.first { $0.activityState == .active }
             ?? activities.first { $0.activityState == .stale }
+        publishedState = nil
         for other in activities where other.id != activity?.id {
             await other.end()
         }
@@ -95,6 +97,7 @@ final class ActivityKitLiveActivityClient: LiveActivityClient {
         }
         activity = nil
         activitySettings = nil
+        publishedState = nil
     }
 
     func publish(_ state: GlucoseActivityAttributes.ContentState, settings: LiveActivitySettings) async throws {
@@ -106,12 +109,17 @@ final class ActivityKitLiveActivityClient: LiveActivityClient {
         }
         let content = ActivityContent(state: state, staleDate: staleDate)
         if let activity {
+            // Every update re-renders the widget extension.
+            guard state != publishedState else { return }
             await activity.update(content)
         } else if canCreateActivity {
             activity = try requestActivity(GlucoseActivityAttributes(settings), content)
             activitySettings = settings
             startDate = .now
+        } else {
+            return
         }
+        publishedState = state
     }
 }
 

@@ -350,7 +350,7 @@ class LoopAppManager: NSObject {
         trustedTimeChecker = LoopTrustedTimeChecker(alertManager: alertManager, deviceLog: deviceLog)
 
 
-        let exerciseStore = ExerciseStore(healthStore: healthStore)
+        let exerciseStore = ExerciseStore(healthStore: healthStore, backfillDuration: localCacheDuration)
 
         remoteDataServicesManager = RemoteDataServicesManager(
             alertStore: alertManager.alertStore,

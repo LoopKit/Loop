@@ -79,8 +79,10 @@ final class LiveActivityManager: LiveActivityManagerProxy {
 
         // Glucose must keep updating with no pump or suspended delivery, even when
         // dosing calculations and the last completed loop stop advancing.
+        // The forecast follows in the status context, written after each display update.
         for (name, object) in [
             (GlucoseStore.glucoseSamplesDidChange, glucoseStore as AnyObject?),
+            (.StatusExtensionContextChanged, nil),
             (.LiveActivitySettingsChanged, nil),
             // PODLOAN: a loan's start and end change the Live Activity at once, while the phone runs.
             (.PumpManagerChanged, nil),
@@ -112,7 +114,6 @@ final class LiveActivityManager: LiveActivityManagerProxy {
         self.preMealOverride = preMealOverride
         self.glucoseTargetRangeSchedule = glucoseTargetRangeSchedule
         self.activeInsulin = activeInsulin
-        requestRefresh()
     }
 
     /// Request a refresh and wait until all requests received during it have been handled.
@@ -121,7 +122,7 @@ final class LiveActivityManager: LiveActivityManagerProxy {
         await refreshTask?.value
     }
 
-    private func requestRefresh() {
+    func requestRefresh() {
         revision &+= 1
         guard refreshTask == nil else { return }
         refreshTask = Task { [weak self] in
@@ -337,7 +338,6 @@ final class LiveActivityManager: LiveActivityManagerProxy {
                 if presetContext.startDate > startDate, presetContext.endDate < endDate {
                     // Override entirely within this schedule segment
                     glucoseRanges.append(GlucoseRangeValue(
-                        id: UUID(),
                         minValue: minValue,
                         maxValue: maxValue,
                         startDate: startDate,
@@ -345,7 +345,6 @@ final class LiveActivityManager: LiveActivityManagerProxy {
                     ))
                     if noTargetRange {
                         glucoseRanges.append(GlucoseRangeValue(
-                            id: UUID(),
                             minValue: minValue,
                             maxValue: maxValue,
                             startDate: presetContext.startDate,
@@ -354,7 +353,6 @@ final class LiveActivityManager: LiveActivityManagerProxy {
                         ))
                     }
                     glucoseRanges.append(GlucoseRangeValue(
-                        id: UUID(),
                         minValue: minValue,
                         maxValue: maxValue,
                         startDate: presetContext.endDate,
@@ -364,7 +362,6 @@ final class LiveActivityManager: LiveActivityManagerProxy {
                     // Override ends within this segment (started before)
                     if noTargetRange {
                         glucoseRanges.append(GlucoseRangeValue(
-                            id: UUID(),
                             minValue: minValue,
                             maxValue: maxValue,
                             startDate: startDate,
@@ -373,7 +370,6 @@ final class LiveActivityManager: LiveActivityManagerProxy {
                         ))
                     }
                     glucoseRanges.append(GlucoseRangeValue(
-                        id: UUID(),
                         minValue: minValue,
                         maxValue: maxValue,
                         startDate: presetContext.endDate,
@@ -382,7 +378,6 @@ final class LiveActivityManager: LiveActivityManagerProxy {
                 } else if presetContext.startDate < endDate, presetContext.startDate > startDate {
                     // Override starts within this segment (ends after)
                     glucoseRanges.append(GlucoseRangeValue(
-                        id: UUID(),
                         minValue: minValue,
                         maxValue: maxValue,
                         startDate: startDate,
@@ -390,7 +385,6 @@ final class LiveActivityManager: LiveActivityManagerProxy {
                     ))
                     if noTargetRange {
                         glucoseRanges.append(GlucoseRangeValue(
-                            id: UUID(),
                             minValue: minValue,
                             maxValue: maxValue,
                             startDate: presetContext.startDate,
@@ -405,7 +399,6 @@ final class LiveActivityManager: LiveActivityManagerProxy {
                     // Override completely covers this segment
                     if noTargetRange {
                         glucoseRanges.append(GlucoseRangeValue(
-                            id: UUID(),
                             minValue: minValue,
                             maxValue: maxValue,
                             startDate: startDate,
@@ -416,7 +409,6 @@ final class LiveActivityManager: LiveActivityManagerProxy {
                 } else {
                     // No overlap with target and override
                     glucoseRanges.append(GlucoseRangeValue(
-                        id: UUID(),
                         minValue: minValue,
                         maxValue: maxValue,
                         startDate: startDate,
@@ -425,7 +417,6 @@ final class LiveActivityManager: LiveActivityManagerProxy {
                 }
             } else {
                 glucoseRanges.append(GlucoseRangeValue(
-                    id: UUID(),
                     minValue: minValue,
                     maxValue: maxValue,
                     startDate: startDate,
