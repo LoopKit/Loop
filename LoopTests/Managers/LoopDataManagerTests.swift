@@ -148,6 +148,7 @@ class LoopDataManagerTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        dosingDecisionStore.storeExpectation = nil
         loopDataManager = nil
     }
 
