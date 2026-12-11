@@ -29,6 +29,8 @@ extension DeviceStatusElementState {
             return .warning
         case .critical:
             return .critical
+        case .busy:
+            return .secondaryLabel
         }
     }
 }
