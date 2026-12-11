@@ -1,0 +1,18 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Glucose Graph" : {
+      "comment" : "Watch complication name: glucose chart"
+    },
+    "Loop Status" : {
+      "comment" : "Watch complication name: reading, trend and loop freshness"
+    },
+    "Your glucose over the last two hours and Loop's prediction." : {
+      "comment" : "Watch complication description: Glucose Graph"
+    },
+    "Your glucose, its trend and how recently Loop ran." : {
+      "comment" : "Watch complication description: Loop Status"
+    }
+  },
+  "version" : "1.1"
+}
