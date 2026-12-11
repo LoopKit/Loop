@@ -334,6 +334,12 @@
         }
       }
     },
+    "%@ deactivated. Ending Sport Mode…" : {
+      "comment" : "Glance note after the failed device was deactivated on the watch, phone in reach (1: the pump manager's title)"
+    },
+    "%@ deactivated. Your iPhone ends Sport Mode when it's back. Pair a new one there." : {
+      "comment" : "Glance note after the failed device was deactivated on the watch, phone out of reach (1: the pump manager's title)"
+    },
     "%@ g saved. Don't bolus again until Loop confirms it." : {
       "comment" : "Watch notification body when carbs were saved but bolus delivery is unconfirmed (1: grams)"
     },
@@ -1537,9 +1543,6 @@
     "Deactivate Pod" : {
       "comment" : "Watch glance: the action that deactivates a faulted pod from the watch\nWatch notification action on a faulted pod's alarm: opens the app to confirm deactivating it"
     },
-    "Deactivating…" : {
-      "comment" : "Glance button while the faulted pod is being deactivated"
-    },
     "Delete" : {
       "comment" : "Watch carb list swipe action"
     },
@@ -1899,6 +1902,9 @@
     },
     "iPhone didn't respond. The watch is still looping." : {
       "comment" : "Glance transient: End failed, no ack"
+    },
+    "iPhone May Have Taken the Pod" : {
+      "comment" : "Watch alert title: the pod shows the phone ran it, and the phone does not answer"
     },
     "Keep your wrist up until the pod is found." : {
       "comment" : "Glance: first takeover of a pod"
@@ -3163,12 +3169,6 @@
         }
       }
     },
-    "Pod deactivated. Ending Sport Mode…" : {
-      "comment" : "Glance note after the faulted pod was deactivated on the watch, phone in reach"
-    },
-    "Pod deactivated. Your iPhone ends Sport Mode when it's back. Pair a new pod there." : {
-      "comment" : "Glance note after the faulted pod was deactivated on the watch, phone away"
-    },
     "Pod found — you can lower your wrist." : {
       "comment" : "Glance: takeover reached the pod"
     },
@@ -4343,6 +4343,9 @@
     "Sport Mode is ending. Bolus on the iPhone once it has the pod." : {
       "comment" : "Watch: a bolus refused while an End is waiting for the phone"
     },
+    "Sport Mode is paused on this watch. Check your iPhone." : {
+      "comment" : "Watch alert body: the watch stays off the pod until the phone answers"
+    },
     "Sport Mode resumes if it doesn't answer." : {
       "comment" : "Glance: what happens if the phone does not answer the watch back from off"
     },
@@ -4390,9 +4393,6 @@
     },
     "The pod didn't answer, so Sport Mode didn't start. Neither device is looping." : {
       "comment" : "Glance: a start without the phone got no answer from the pod"
-    },
-    "The pod stops for good and its alarm ends. Pair a new pod on your iPhone." : {
-      "comment" : "Glance confirmation body for deactivating a faulted pod"
     },
     "The watch app restarted and couldn't resume looping. Nothing is looping until your iPhone gets the watch's records and takes over." : {
       "comment" : "Watch alert body on relaunch after the app died mid-loan"
