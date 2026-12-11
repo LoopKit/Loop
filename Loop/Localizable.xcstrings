@@ -926,6 +926,9 @@
         }
       }
     },
+    "%@ Deactivated on the Watch" : {
+      "comment" : "Phone notice title: the looper deactivated the failed device on the watch (1: the pump manager's title)"
+    },
     "%@ of insulin" : {
 
     },
@@ -7949,6 +7952,9 @@
     },
     "Apple Watch is running the loop and controlling the pod. %1$@ on this phone will resume automation when the pod is reclaimed." : {
       "comment" : "message when the pod is loaned to the watch (1: app name)"
+    },
+    "Apple Watch isn't answering. Tap to take the pod back." : {
+      "comment" : "The subtitle of the banner when the pod shows the watch ran it and the watch does not answer"
     },
     "Are you sure you want to delete all history entries?" : {
       "comment" : "Action sheet confirmation message for pump history deletion",
@@ -29703,8 +29709,8 @@
     "Overview" : {
 
     },
-    "Pair a new pod to resume insulin delivery." : {
-      "comment" : "Phone notice body: the looper deactivated the faulted pod on the watch"
+    "Pair a new one to resume insulin delivery." : {
+      "comment" : "Phone notice body: the looper deactivated the failed device on the watch"
     },
     "Paloma Porpoise sees her glucose is running higher than usual. She creates a preset to help manage her glucose while she is sick." : {
 
@@ -29733,9 +29739,6 @@
     },
     "Please go to the App Store now to update the app." : {
       "comment" : "Required update modal paragraph 3"
-    },
-    "Pod Deactivated on the Watch" : {
-      "comment" : "Phone notice title: the looper deactivated the faulted pod on the watch"
     },
     "Pod Is on the Watch" : {
       "comment" : "Title of the reclaim prompt when tapping the pump tile during a loan"
@@ -34958,6 +34961,12 @@
     },
     "Sport Mode has ended. This iPhone is still reconnecting to the pod. Try again in a few seconds." : {
       "comment" : "Message shown while the phone is re-establishing the pod connection after a reclaim"
+    },
+    "Sport Mode Probably Active" : {
+      "comment" : "The title of the banner when the pod shows the watch ran it and the watch does not answer"
+    },
+    "Sport Mode was started on your watch without this iPhone, and the watch isn't answering. If you're not using it, open Loop and tap the Sport Mode banner to take the pod back." : {
+      "comment" : "Phone notice body: the phone stays off the pod; the looper can take it back"
     },
     "Stable Glucose" : {
 
@@ -40483,6 +40492,9 @@
     },
     "Watch Not Looping" : {
       "comment" : "Phone notice title: the watch did not answer, or cannot reach the pod, and the phone is taking the pod back"
+    },
+    "Watch Probably Looping" : {
+      "comment" : "Phone notice title: the pod shows the watch ran it, and the watch does not answer"
     },
     "Watch Records Recovered" : {
       "comment" : "Phone notice title: the watch's records arrived and replaced an estimate"
