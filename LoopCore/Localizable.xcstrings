@@ -126,6 +126,12 @@
         }
       }
     },
+    "A bolus is still being given. Try again in %.0f seconds." : {
+      "comment" : "Start, End or Take Back refused while a bolus is being given (1: seconds left)"
+    },
+    "A bolus is still being given. Try again when it has finished." : {
+      "comment" : "Start, End or Take Back refused while a bolus is being sent to the pod"
+    },
     "Active Carbohydrates" : {
       "comment" : "Description of a bottom row configuration option for active carbohydrates.",
       "extractionState" : "stale",
@@ -2684,6 +2690,9 @@
         }
       }
     },
+    "No %@ on the iPhone. Pair a new one there first." : {
+      "comment" : "Sport Mode Start refused while the phone's pump has no device (1: the pump manager's title)"
+    },
     "No connected devices, or failure during device connection" : {
       "comment" : "The error message displayed for device connection errors.",
       "localizations" : {
@@ -2843,6 +2852,9 @@
           }
         }
       }
+    },
+    "pump" : {
+      "comment" : "Sport Mode: the device's name when its pump manager gives none"
     },
     "Pump data is %1$@ old" : {
       "comment" : "The error message when pump data is too old to be used. (1: pump data age in minutes)",
@@ -3721,6 +3733,9 @@
           }
         }
       }
+    },
+    "The pod hasn't confirmed the last command yet. Try again in a minute." : {
+      "comment" : "Start or End refused: the pod driver keeps the pod while a command to it is unconfirmed"
     },
     "Unknown Error: %1$@" : {
       "comment" : "The error message displayed for unknown LoopError errors. (1: unknown error)",
