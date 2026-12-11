@@ -2690,6 +2690,9 @@
         }
       }
     },
+    "No %@ on the iPhone. Pair a new one there first." : {
+      "comment" : "Sport Mode Start refused while the phone's pump has no device (1: the pump manager's title)"
+    },
     "No connected devices, or failure during device connection" : {
       "comment" : "The error message displayed for device connection errors.",
       "localizations" : {
@@ -2849,6 +2852,9 @@
           }
         }
       }
+    },
+    "pump" : {
+      "comment" : "Sport Mode: the device's name when its pump manager gives none"
     },
     "Pump data is %1$@ old" : {
       "comment" : "The error message when pump data is too old to be used. (1: pump data age in minutes)",
