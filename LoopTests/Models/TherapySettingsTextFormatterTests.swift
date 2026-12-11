@@ -14,13 +14,21 @@ import XCTest
 final class TherapySettingsTextFormatterTests: XCTestCase {
     private let locale = Locale(identifier: "en_GB")
 
+    // The unit's spelling depends on the iOS version: en_GB gives "mg/dl" on iOS 26.
+    private func glucose(_ value: Double) -> String {
+        let formatter = QuantityFormatter(for: .milligramsPerDeciliter)
+        formatter.locale = locale
+        formatter.avoidLineBreaking = false
+        return formatter.string(from: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: value)) ?? ""
+    }
+
     func testExportsConfiguredSchedulesAndDeliveryLimits() {
         let formatter = TherapySettingsTextFormatter(glucoseUnit: .milligramsPerDeciliter)
         let text = formatter.string(from: .mockTherapySettings, locale: locale)
 
         // The mock settings also have an active 80–90 mg/dL override.
-        XCTAssertTrue(text.contains("00:00  100–110 mg/dL"))
-        XCTAssertTrue(text.contains("08:00  105–115 mg/dL"))
+        XCTAssertTrue(text.contains("00:00  100–\(glucose(110))"))
+        XCTAssertTrue(text.contains("08:00  105–\(glucose(115))"))
         XCTAssertTrue(text.contains("00:00  10 g/U"))
         XCTAssertTrue(text.contains("15:00  0.85 U/hr"))
         XCTAssertTrue(text.contains("09:00  55 mg/dL/U"))
