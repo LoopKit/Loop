@@ -90,6 +90,12 @@ final class StatusTableViewController: LoopChartsTableViewController {
         statusTableViewModel.settingsViewModel.cgmManagerSettingsViewModel.didTapAdd = { [weak self] in
             self?.addCGMManager(withIdentifier: $0.identifier)
         }
+        statusTableViewModel.settingsViewModel.smartwatchManagerSettingsViewModel.didTap = { [weak self] in
+            self?.onWatchTapped()
+        }
+        statusTableViewModel.settingsViewModel.smartwatchManagerSettingsViewModel.didTapAdd = { [weak self] in
+            self?.addSmartwatchManager(withIdentifier: $0.identifier)
+        }
 
         tableView.register(BolusProgressTableViewCell.nib(), forCellReuseIdentifier: BolusProgressTableViewCell.className)
         tableView.register(InsulinSuspendedTableViewCell.nib(), forCellReuseIdentifier: InsulinSuspendedTableViewCell.className)
@@ -1746,6 +1752,28 @@ final class StatusTableViewController: LoopChartsTableViewController {
         show(settings, sender: self)
     }
 
+    private func onWatchTapped() {
+        guard let smartwatchManager = deviceManager.smartwatchManager else {
+            return
+        }
+
+        showSmartwatchView(smartwatchManager.settingsView())
+    }
+
+    /// Shows a watch plugin's view in a navigation controller of Loop's, in which the
+    /// plugin pushes its own screens, with the environment LoopKitUI's screens get:
+    /// `dismissAction` and the colors (`DismissibleHostingController`), the color
+    /// palette, `DisplayGlucosePreference` and `allowDebugFeatures`.
+    fileprivate func showSmartwatchView(_ view: AnyView) {
+        let content = view
+            .environmentObject(deviceManager.displayGlucosePreference)
+            .environment(\.colorPalette, .default)
+            .environment(\.allowDebugFeatures, FeatureFlags.allowDebugFeatures)
+        let navigationController = UINavigationController(rootViewController: DismissibleHostingController(content: content, colorPalette: .default))
+        navigationController.navigationBar.prefersLargeTitles = true
+        show(navigationController, sender: self)
+    }
+
     private func automaticDosingStatusChanged(_ automaticDosingEnabled: Bool) {
         log.debug("automaticDosingStatusChanged -> %{public}@", String(describing: automaticDosingEnabled))
         hudView?.loopCompletionHUD.loopIconClosed = deviceManager.isAutomaticDosingActive
@@ -1948,6 +1976,8 @@ final class StatusTableViewController: LoopChartsTableViewController {
                 deviceManager.availableCGMManagers.map { PluginPickerView.Item($0) }
             case .pump:
                 deviceManager.availablePumpManagers.map { PluginPickerView.Item($0) }
+            case .watch:
+                deviceManager.availableSmartwatchManagers.map { PluginPickerView.Item($0) }
             case .service:
                 servicesManager.availableServices.map { PluginPickerView.Item($0) }
             }
@@ -1959,6 +1989,8 @@ final class StatusTableViewController: LoopChartsTableViewController {
                 self?.addCGMManager(withIdentifier: identifier)
             case .pump:
                 self?.addPumpManager(withIdentifier: identifier)
+            case .watch:
+                self?.addSmartwatchManager(withIdentifier: identifier)
             case .service:
                 self?.addService(withIdentifier: identifier)
             }
@@ -2268,6 +2300,17 @@ extension StatusTableViewController {
             case .createdAndOnboarded:
                 log.default("CGM manager with identifier '%{public}@' created and onboarded", identifier)
             }
+        }
+    }
+}
+
+extension StatusTableViewController {
+    fileprivate func addSmartwatchManager(withIdentifier identifier: String) {
+        switch deviceManager.smartwatchSetupView(withIdentifier: identifier) {
+        case .failure(let error):
+            log.error("Failure to setup watch manager with identifier '%{public}@': %{public}@", identifier, String(describing: error))
+        case .success(let view):
+            showSmartwatchView(view)
         }
     }
 }
