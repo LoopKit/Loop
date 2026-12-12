@@ -292,18 +292,48 @@ final class WatchDataManager: NSObject {
         // Until the loop has run on this reading, the context carries the previous loop's time; the complication waits for the one sent after the cycle.
         let awaitingCycle = context.isClosedLoop == true && (context.glucoseDate ?? .distantPast) > (lastCycleGlucoseDate ?? .distantPast)
 
+        let method: String
         if session.isComplicationEnabled && complicationShouldUpdate && !awaitingCycle {
             log.default("transferCurrentComplicationUserInfo")
             session.transferCurrentComplicationUserInfo(context.rawValue)
             lastComplicationContext = context
+            method = "complication"
         } else {
             do {
                 log.default("updateApplicationContext")
                 try session.updateApplicationContext(context.rawValue)
+                method = "applicationContext"
             } catch let error {
                 log.error("%{public}@", String(describing: error))
+                method = "failed: \(error)"
             }
         }
+        recordSend(method, context, session: session)
+    }
+
+    private struct ContextSend {
+        let date: Date
+        let method: String
+        let complicationEnabled: Bool
+        let remainingComplicationTransfers: Int
+        let glucoseDate: Date?
+        let loopLastRunDate: Date?
+    }
+
+    /// The last day of context sends, for the issue report.
+    private var recentContextSends: [ContextSend] = []
+
+    private func recordSend(_ method: String, _ context: WatchContext, session: WCSession) {
+        let now = Date()
+        recentContextSends.removeAll { $0.date < now.addingTimeInterval(.hours(-24)) }
+        recentContextSends.append(ContextSend(
+            date: now,
+            method: method,
+            complicationEnabled: session.isComplicationEnabled,
+            remainingComplicationTransfers: session.remainingComplicationUserInfoTransfers,
+            glucoseDate: context.glucoseDate,
+            loopLastRunDate: context.loopLastRunDate
+        ))
     }
 
     @MainActor
@@ -689,6 +719,11 @@ extension WatchDataManager {
                 "watchSession: nil"
             ])
         }
+
+        items.append("recentContextSends (sent, method, complicationEnabled, remainingComplicationTransfers, glucoseDate, loopLastRunDate):")
+        items.append(contentsOf: recentContextSends.reversed().map {
+            "* \($0.date), \($0.method), \($0.complicationEnabled), \($0.remainingComplicationTransfers), \(String(describing: $0.glucoseDate)), \(String(describing: $0.loopLastRunDate))"
+        })
 
         return items.joined(separator: "\n")
     }
