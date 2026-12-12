@@ -56,6 +56,7 @@ final class WatchDataManager: NSObject {
         super.init()
 
         NotificationCenter.default.addObserver(self, selector: #selector(updateWatch(_:)), name: .LoopDataUpdated, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(loopCycleCompleted), name: .LoopCycleCompleted, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(pumpManagerChanged), name: .PumpManagerChanged, object: deviceManager)
 
         watchSession?.delegate = self
@@ -148,7 +149,15 @@ final class WatchDataManager: NSObject {
         }
     }
 
+    @objc private func loopCycleCompleted() {
+        lastCycleGlucoseDate = loopDataManager.latestGlucose?.startDate
+        sendWatchContextIfNeeded()
+    }
+
     private var lastComplicationContext: WatchContext?
+
+    /// The glucose the last loop cycle ran on.
+    private var lastCycleGlucoseDate: Date?
 
     private let minTrendDrift: Double = 20
     private lazy var minTrendUnit = LoopUnit.milligramsPerDeciliter
@@ -280,7 +289,10 @@ final class WatchDataManager: NSObject {
             complicationShouldUpdate = true
         }
 
-        if session.isComplicationEnabled && complicationShouldUpdate {
+        // Until the loop has run on this reading, the context carries the previous loop's time; the complication waits for the one sent after the cycle.
+        let awaitingCycle = context.isClosedLoop == true && (context.glucoseDate ?? .distantPast) > (lastCycleGlucoseDate ?? .distantPast)
+
+        if session.isComplicationEnabled && complicationShouldUpdate && !awaitingCycle {
             log.default("transferCurrentComplicationUserInfo")
             session.transferCurrentComplicationUserInfo(context.rawValue)
             lastComplicationContext = context
