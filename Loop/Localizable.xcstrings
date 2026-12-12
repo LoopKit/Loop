@@ -13,6 +13,46 @@
     " -" : {
 
     },
+    "Ask for confirmation above this amount." : {
+      "comment" : "Carb warning threshold description",
+      "extractionState" : "manual"
+    },
+    "Authenticate to save carb entry limits" : {
+      "comment" : "Authentication prompt for saving carb entry limits",
+      "extractionState" : "manual"
+    },
+    "Block entries above this amount." : {
+      "comment" : "Maximum carb amount description",
+      "extractionState" : "manual"
+    },
+    "Carb Alerts" : {
+      "comment" : "Link from Alert Management to carb settings",
+      "extractionState" : "manual"
+    },
+    "Carb Entry Limits" : {
+      "comment" : "Carb entry limits title",
+      "extractionState" : "manual"
+    },
+    "Carbs" : {
+      "comment" : "Carb settings navigation title",
+      "extractionState" : "manual"
+    },
+    "Entry Limits and Meal Notifications" : {
+      "comment" : "Carb settings description",
+      "extractionState" : "manual"
+    },
+    "Large Meal Warning" : {
+      "comment" : "Carb entry warning threshold",
+      "extractionState" : "manual"
+    },
+    "Maximum Carb Entry" : {
+      "comment" : "Maximum allowed amount in one carb entry",
+      "extractionState" : "manual"
+    },
+    "The large meal warning must be below the maximum carb entry." : {
+      "comment" : "Carb limits validation message",
+      "extractionState" : "manual"
+    },
     " - " : {
 
     },

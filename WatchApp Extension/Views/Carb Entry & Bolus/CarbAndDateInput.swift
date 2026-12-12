@@ -17,7 +17,8 @@ struct CarbAndDateInput: View {
     @Binding var inputMode: CarbEntryInputMode
 
     private let carbIncrement = 5
-    private let validCarbAmountRange = 0...100
+    var maximumCarbs: Int
+    private var validCarbAmountRange: ClosedRange<Int> { 0...maximumCarbs }
     private let dateIncrement = TimeInterval(minutes: 15)
     private let validDateDeltaRange = TimeInterval(hours: -8)...TimeInterval(hours: 4)
     private var validDateRange: ClosedRange<Date> {

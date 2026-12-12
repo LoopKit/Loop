@@ -15,14 +15,16 @@ public struct SetBolusUserInfo {
     public let startDate: Date
     public let contextDate: Date?
     public let carbEntry: NewCarbEntry?
+    public let confirmedCarbWarningGrams: Double?
     public let activationType: BolusActivationType
 
-    public init(value: Double, startDate: Date, contextDate: Date?, carbEntry: NewCarbEntry?, activationType: BolusActivationType) {
+    public init(value: Double, startDate: Date, contextDate: Date?, carbEntry: NewCarbEntry?, activationType: BolusActivationType, confirmedCarbWarningGrams: Double? = nil) {
         self.value = value
         self.startDate = startDate
         self.contextDate = contextDate
         self.carbEntry = carbEntry
         self.activationType = activationType
+        self.confirmedCarbWarningGrams = confirmedCarbWarningGrams
     }
 }
 
@@ -47,6 +49,7 @@ extension SetBolusUserInfo: RawRepresentable {
         self.value = value
         self.startDate = startDate
         self.contextDate = rawValue["cd"] as? Date
+        self.confirmedCarbWarningGrams = rawValue["cw"] as? Double
         if let rawCarbEntry = rawValue["ce"] {
             guard let carbEntry = (rawCarbEntry as? NewCarbEntry.RawValue).flatMap(NewCarbEntry.init(rawValue:)) else {
                 return nil
@@ -66,6 +69,7 @@ extension SetBolusUserInfo: RawRepresentable {
             "sd": startDate
         ]
 
+        raw["cw"] = confirmedCarbWarningGrams
         raw["cd"] = contextDate
         raw["ce"] = carbEntry?.rawValue
         raw["at"] = activationType.rawValue
