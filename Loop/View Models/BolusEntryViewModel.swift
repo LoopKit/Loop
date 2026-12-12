@@ -449,12 +449,11 @@ final class BolusEntryViewModel: ObservableObject {
     }
 
     var carbEntryAmountAndEmojiString: String? {
-        guard
-            let carbEntryChange,
-            let carbAmountString = QuantityFormatter(for: .gram).string(from: carbEntryChange.quantity)
-        else {
-            return nil
-        }
+        guard let carbEntryChange else { return nil }
+
+        let formatter = QuantityFormatter(for: .gram)
+        formatter.numberFormatter.maximumFractionDigits = 1
+        guard let carbAmountString = formatter.string(from: carbEntryChange.quantity) else { return nil }
 
         if let emoji = carbEntryChange.foodType ?? selectedCarbAbsorptionTimeEmoji {
             return String(format: NSLocalizedString("%1$@ %2$@", comment: "Format string combining carb entry quantity and absorption time emoji"), carbAmountString, emoji)

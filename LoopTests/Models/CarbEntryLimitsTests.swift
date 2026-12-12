@@ -1,4 +1,5 @@
 import XCTest
+import Testing
 import LoopKit
 import LoopCore
 
@@ -74,5 +75,16 @@ final class CarbEntryLimitsTests: XCTestCase {
         var older = request.rawValue
         older["cw"] = nil
         XCTAssertNil(try XCTUnwrap(SetBolusUserInfo(rawValue: older)).confirmedCarbWarningGrams)
+    }
+}
+
+struct CarbEntrySaveAmountTests {
+    @Test(arguments: [true, false])
+    func rawMaximumAppliesRegardlessOfWarningPolicy(warnForLargeAmounts: Bool) throws {
+        let limits = try #require(CarbEntryLimits(warningGrams: 30.1, maximumGrams: 60.4))
+
+        #expect(throws: CarbEntryAmountError.maximumExceeded) {
+            try limits.quantityForSaving(enteredGrams: 60.41, originalGrams: nil, warnForLargeAmounts: warnForLargeAmounts)
+        }
     }
 }

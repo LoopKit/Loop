@@ -12,19 +12,10 @@ import LoopCore
 import LoopAlgorithm
 
 final class FavoriteFoodAddEditViewModel: ObservableObject {
-    enum Alert: Identifiable {
-        var id: Self {
-            return self
-        }
-        
-        case maxQuantityExceded
-        case warningQuantityValidation
-    }
-    
     @Published var name = ""
     
     @Published var carbsQuantity: Double? = nil
-    var preferredCarbUnit = LoopUnit.gram
+    let preferredCarbUnit = LoopUnit.gram
     var maxCarbEntryQuantity: LoopQuantity { UserDefaults.standard.carbEntryLimits.maximumQuantity }
     
     @Published var foodType = ""
@@ -36,7 +27,7 @@ final class FavoriteFoodAddEditViewModel: ObservableObject {
         return minAbsorptionTime...maxAbsorptionTime
     }
     
-    @Published var alert: FavoriteFoodAddEditViewModel.Alert?
+    @Published var alert: CarbEntryAmountError?
     
     private let onSave: (NewFavoriteFood) -> ()
     
@@ -68,22 +59,16 @@ final class FavoriteFoodAddEditViewModel: ObservableObject {
     }
     
     var originalFavoriteFood: StoredFavoriteFood?
-    var updatedFavoriteFood: NewFavoriteFood? {
-        if let quantity = carbsQuantity, quantity != 0, name != "", foodType != "" {
-            if let o = originalFavoriteFood, o.name == name, o.carbsQuantity.doubleValue(for: preferredCarbUnit) == carbsQuantity && o.foodType == foodType && o.absorptionTime == absorptionTime {
-                return nil  // No changes were made
-            }
-            
-            return NewFavoriteFood(
-                name: name,
-                carbsQuantity: LoopQuantity(unit: preferredCarbUnit, doubleValue: quantity),
-                foodType: foodType,
-                absorptionTime: absorptionTime
-            )
-        }
-        else {
-            return nil
-        }
+    private var originalGrams: Double? {
+        originalFavoriteFood?.carbsQuantity.doubleValue(for: preferredCarbUnit)
+    }
+
+    var hasSavableChanges: Bool {
+        guard !name.isEmpty, !foodType.isEmpty,
+              CarbEntryLimits.hasPositiveSavedAmount(enteredGrams: carbsQuantity, originalGrams: originalGrams) else { return false }
+        guard let original = originalFavoriteFood else { return true }
+        return originalGrams != carbsQuantity || original.name != name || original.foodType != foodType
+            || original.absorptionTime != absorptionTime
     }
     
     func save() {
@@ -91,21 +76,22 @@ final class FavoriteFoodAddEditViewModel: ObservableObject {
     }
 
     private func save(confirmedLargeQuantity: Bool) {
-        guard let updatedFavoriteFood, absorptionTime <= maxAbsorptionTime else { return }
+        guard absorptionTime <= maxAbsorptionTime, hasSavableChanges, let carbsQuantity else { return }
 
-        guard let carbsQuantity, carbsQuantity > 0 else { return }
-        let quantity = LoopQuantity(unit: preferredCarbUnit, doubleValue: carbsQuantity)
-        let limits = UserDefaults.standard.carbEntryLimits
-        if quantity > limits.maximumQuantity {
-            self.alert = .maxQuantityExceded
+        let quantity: LoopQuantity
+        do {
+            guard let savedQuantity = try UserDefaults.standard.carbEntryLimits.quantityForSaving(
+                enteredGrams: carbsQuantity,
+                originalGrams: originalGrams,
+                warnForLargeAmounts: !confirmedLargeQuantity
+            ) else { return }
+            quantity = savedQuantity
+        } catch {
+            alert = error
             return
         }
-        else if !confirmedLargeQuantity, quantity > limits.warningQuantity {
-            self.alert = .warningQuantityValidation
-            return
-        }
-        
-        onSave(updatedFavoriteFood)
+
+        onSave(NewFavoriteFood(name: name, carbsQuantity: quantity, foodType: foodType, absorptionTime: absorptionTime))
     }
     
     func clearAlertAndSave() {

@@ -124,7 +124,6 @@ struct SimpleBolusView: View {
                     placeholder: viewModel.carbPlaceholder,
                     textAlignment: .right,
                     keyboardType: .decimalPad,
-                    maxLength: 5,
                     doneButtonColor: .loopAccent
                 )
                 carbUnitsLabel

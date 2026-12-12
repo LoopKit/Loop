@@ -9,6 +9,7 @@
 import SwiftUI
 import LoopKit
 import LoopKitUI
+import LoopCore
 
 struct CarbEntryView: View, HorizontalSizeClassOverride {
     @EnvironmentObject private var displayGlucosePreference: DisplayGlucosePreference
@@ -211,9 +212,9 @@ extension CarbEntryView {
         }
     }
     
-    private func alert(for alert: CarbEntryViewModel.Alert) -> SwiftUI.Alert {
+    private func alert(for alert: CarbEntryAmountError) -> SwiftUI.Alert {
         switch alert {
-        case .maxQuantityExceded:
+        case .maximumExceeded:
             let message = String(
                 format: NSLocalizedString("The maximum allowed amount is %@ grams.", comment: "Alert body displayed for quantity greater than max (1: maximum quantity in grams)"),
                 viewModel.maxCarbEntryQuantity.doubleValue(for: viewModel.preferredCarbUnit).formatted(.number.precision(.fractionLength(0...1)))
@@ -224,10 +225,10 @@ extension CarbEntryView {
                 message: Text(message),
                 dismissButton: .cancel(Text(okMessage), action: viewModel.clearAlert)
             )
-        case .warningQuantityValidation:
+        case .confirmationRequired:
             let message = String(
                 format: NSLocalizedString("Did you intend to enter %1$@ grams as the amount of carbohydrates for this meal?", comment: "Alert body when entered carbohydrates is greater than threshold (1: entered quantity in grams)"),
-                NumberFormatter.localizedString(from: NSNumber(value: viewModel.carbsQuantity ?? 0), number: .none)
+                CarbAmountFormatStyle().format(viewModel.carbsQuantity ?? 0)
             )
             return SwiftUI.Alert(
                 title: Text("Large Meal Entered", comment: "Title of the warning shown when a large meal was entered"),
