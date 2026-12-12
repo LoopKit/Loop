@@ -8,6 +8,7 @@
 
 import SwiftUI
 import LoopKit
+import LoopCore
 import WatchKit
 
 
@@ -24,6 +25,7 @@ struct CarbAndBolusFlow: View {
     }
 
     fileprivate enum AlertState {
+        case largeMeal(warningGrams: Double, grams: Int)
         case bolusRecommendationChanged
         case communicationError(CarbAndBolusFlowViewModel.Error)
     }
@@ -38,7 +40,7 @@ struct CarbAndBolusFlow: View {
     // MARK: - State: Carb Entry
     // Date the user last changed the carb entry with the UI
     @State private var carbLastEntryDate = Date()
-    @State private var carbAmount = 15
+    @State private var carbAmount: Int
     // Date of the carb entry
     @State private var carbEntryDate = Date()
     @State private var carbAbsorptionTime: CarbAbsorptionTime = .medium
@@ -57,20 +59,22 @@ struct CarbAndBolusFlow: View {
     private var configuration: Configuration { viewModel.configuration }
 
     init(viewModel: CarbAndBolusFlowViewModel) {
+        let initialAmount: Int
         switch viewModel.configuration {
         case .carbEntry(let entry):
             _flowState = State(initialValue: .carbEntry)
-            
             if let entry = entry {
                 _carbEntryDate = State(initialValue: entry.startDate)
-                
-                let initialCarbAmount = entry.quantity.doubleValue(for: .gram)
-                _carbAmount = State(initialValue: Int(initialCarbAmount))                
+                initialAmount = Int(entry.quantity.doubleValue(for: .gram))
+            } else {
+                initialAmount = min(15, viewModel.carbEntryLimits.maximumWholeGrams)
             }
         case .manualBolus:
             _flowState = State(initialValue: .bolusEntry)
+            initialAmount = 15
         }
 
+        _carbAmount = State(initialValue: initialAmount)
         self.viewModel = viewModel
     }
 
@@ -90,7 +94,10 @@ struct CarbAndBolusFlow: View {
         .onReceive(viewModel.$recommendedBolusAmount, perform: handleNewBolusRecommendation)
 
         // Handle error states.
-        .onReceive(viewModel.$error) { self.activeAlert = $0.map(AlertState.communicationError) }
+        .onReceive(viewModel.$error) { error in
+            if case .carbEntryAmountFailure? = error { returnToCarbEntry() }
+            self.activeAlert = error.map(AlertState.communicationError)
+        }
         .alert(item: $activeAlert, content: alert(for:))
 
         // Handoff
@@ -116,7 +123,8 @@ extension CarbAndBolusFlow {
                     amount: $carbAmount,
                     date: $carbEntryDate,
                     initialDate: viewModel.interactionStartDate,
-                    inputMode: $inputMode
+                    inputMode: $inputMode,
+                    maximumCarbs: viewModel.carbEntryLimits.maximumWholeGrams
                 )
                 .transition(.shrinkDownAndFade)
             } else {
@@ -153,6 +161,7 @@ extension CarbAndBolusFlow {
             flowState = .carbEntry
         }
         receivedInitialBolusRecommendation = false
+        bolusConfirmationProgress = 0
         viewModel.discardCarbEntryUnderConsideration()
 
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(300)) {
@@ -160,13 +169,18 @@ extension CarbAndBolusFlow {
         }
     }
 
-    private func transitionToBolusEntry() {
+    private func transitionToBolusEntry(confirmedWarningGrams: Double? = nil) {
+        guard carbAmount > 0, carbAmount <= viewModel.carbEntryLimits.maximumWholeGrams else { return }
+        if viewModel.carbEntryLimits.requiresConfirmation(grams: Double(carbAmount), confirmedWarningGrams: confirmedWarningGrams) {
+            activeAlert = .largeMeal(warningGrams: viewModel.carbEntryLimits.warningGrams, grams: carbAmount)
+            return
+        }
         withAnimation {
             flowState = .bolusEntry
             inputMode = .carbs
         }
         Task { @MainActor in
-            await viewModel.recommendBolus(forGrams: carbAmount, eatenAt: carbEntryDate, absorptionTime: carbAbsorptionTime, lastEntryDate: carbLastEntryDate)
+            await viewModel.recommendBolus(forGrams: carbAmount, eatenAt: carbEntryDate, absorptionTime: carbAbsorptionTime, lastEntryDate: carbLastEntryDate, confirmedWarningGrams: confirmedWarningGrams)
         }
     }
 
@@ -199,6 +213,13 @@ extension CarbAndBolusFlow {
     private var actionView: some View {
         Group {
             if flowState == .carbEntry {
+                if viewModel.carbEntryLimits.maximumWholeGrams == 0 {
+                    Text("The carb limit is below 1 g. Change it on iPhone to enter carbs on Apple Watch.")
+                        .font(.footnote)
+                } else if carbAmount > viewModel.carbEntryLimits.maximumWholeGrams {
+                    Text("This amount exceeds the carb limit. Reduce it or change the limit on iPhone.")
+                        .font(.footnote)
+                }
                 continueToBolusEntryButton
             }
 
@@ -219,6 +240,7 @@ extension CarbAndBolusFlow {
         ) {
             self.transitionToBolusEntry()
         }
+        .disabled(carbAmount <= 0 || carbAmount > viewModel.carbEntryLimits.maximumWholeGrams)
         .offset(y: actionButtonOffsetY)
         .transition(.fadeIn(after: 0.175))
     }
@@ -237,6 +259,8 @@ extension CarbAndBolusFlow {
                     do {
                         try await self.viewModel.addCarbsWithoutBolusing()
                         dismiss()
+                    } catch is CarbEntryAmountError {
+                        viewModel.error = .carbEntryAmountFailure
                     } catch {
                         viewModel.error = .bolusMessageSendFailure
                     }
@@ -275,6 +299,8 @@ extension CarbAndBolusFlow {
                 do {
                     try await self.viewModel.addCarbsAndDeliverBolus(self.bolusAmount)
                     dismiss()
+                } catch is CarbEntryAmountError {
+                    viewModel.error = .carbEntryAmountFailure
                 } catch {
                     viewModel.error = .bolusMessageSendFailure
                 }
@@ -367,6 +393,11 @@ extension CarbAndBolusFlow {
 
     private func alert(for activeAlert: AlertState) -> SwiftUI.Alert {
         switch activeAlert {
+        case .largeMeal(let warningGrams, let grams):
+            return SwiftUI.Alert(title: Text("Large Meal"), message: Text("Confirm that this carb amount is correct."), primaryButton: .default(Text("Continue"), action: {
+                guard carbAmount == grams else { return }
+                transitionToBolusEntry(confirmedWarningGrams: warningGrams)
+            }), secondaryButton: .cancel())
         case .bolusRecommendationChanged:
             return recommendedBolusUpdatedAlert
         case .communicationError(let error):
@@ -385,6 +416,8 @@ extension CarbAndBolusFlow {
     private func communicationErrorAlert(for error: CarbAndBolusFlowViewModel.Error) -> SwiftUI.Alert {
         let dismissAction: () -> Void
         switch error {
+        case .carbEntryAmountFailure:
+            dismissAction = { self.returnToCarbEntry() }
         case .potentialCarbEntryMessageSendFailure:
             dismissAction = {}
         case .bolusMessageSendFailure:

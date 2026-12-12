@@ -17,6 +17,7 @@ import LoopCore
 final class CarbAndBolusFlowViewModel: ObservableObject {
     enum Error: Swift.Error {
         case potentialCarbEntryMessageSendFailure
+        case carbEntryAmountFailure
         case bolusMessageSendFailure
     }
 
@@ -25,6 +26,9 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
     @Published var recommendedBolusAmount: Double?
     @Published var bolusPickerValues: BolusPickerValues
     @Published var error: Error?
+    @Published private(set) var carbEntryLimits: CarbEntryLimits
+    private var confirmedCarbWarningGrams: Double?
+
 
     // MARK: - Other state
     let interactionStartDate = Date()
@@ -44,6 +48,7 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
     ) {
         let loopManager = LoopDataManager.shared
         self.configuration = configuration
+        self.carbEntryLimits = loopManager.activeContext?.effectiveCarbEntryLimits ?? .defaults
 
         self._bolusPickerValues = Published(
             initialValue: BolusPickerValues(
@@ -74,6 +79,16 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
     }
 
     func handleContextUpdate(loopManager: LoopDataManager) {
+        let updatedLimits = loopManager.activeContext?.effectiveCarbEntryLimits ?? .defaults
+        if updatedLimits != carbEntryLimits {
+            let hadPendingEntry = carbEntryUnderConsideration != nil
+            carbEntryLimits = updatedLimits
+            if hadPendingEntry {
+                discardCarbEntryUnderConsideration()
+                error = .carbEntryAmountFailure
+                return
+            }
+        }
 
         self.bolusPickerValues = BolusPickerValues(
             supportedVolumes: loopManager.supportedBolusVolumes ?? Self.defaultSupportedBolusVolumes,
@@ -108,9 +123,11 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
     func discardCarbEntryUnderConsideration() {
         carbEntryUnderConsideration = nil
         recommendedBolusAmount = nil
+        confirmedCarbWarningGrams = nil
     }
 
-    func recommendBolus(forGrams grams: Int, eatenAt carbEntryDate: Date, absorptionTime carbAbsorptionTime: CarbAbsorptionTime, lastEntryDate: Date) async {
+    func recommendBolus(forGrams grams: Int, eatenAt carbEntryDate: Date, absorptionTime carbAbsorptionTime: CarbAbsorptionTime, lastEntryDate: Date, confirmedWarningGrams: Double? = nil) async {
+        confirmedCarbWarningGrams = confirmedWarningGrams
         let entry = NewCarbEntry(
             date: lastEntryDate,
             syncIdentifier: UUID().uuidString,
@@ -131,15 +148,14 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
     private func recommendBolus(with entry: NewCarbEntry? = nil) async {
         do {
             isComputingRecommendedBolus = true
-            let context = try await WCSession.default.fetchBolusRecommendation(entry)
+            let context = try await WCSession.default.fetchBolusRecommendation(entry, confirmedCarbWarningGrams: confirmedCarbWarningGrams)
+            LoopDataManager.shared.updateContext(context)
+
+            defer { self.isComputingRecommendedBolus = false }
 
             // Only update if this recommendation corresponds to the current carb entry under consideration.
             guard context.potentialCarbEntry == self.carbEntryUnderConsideration else {
                 return
-            }
-
-            defer {
-                self.isComputingRecommendedBolus = false
             }
 
             self.contextDate = context.creationDate
@@ -151,9 +167,15 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
 
             self.recommendedBolusAmount = context.recommendedBolusDose
         } catch {
+            guard entry == carbEntryUnderConsideration else { return }
             isComputingRecommendedBolus = false
             WKInterfaceDevice.current().play(.failure)
-            self.error = .potentialCarbEntryMessageSendFailure
+            if error is CarbEntryAmountError {
+                self.confirmedCarbWarningGrams = nil
+                self.error = .carbEntryAmountFailure
+            } else {
+                self.error = .potentialCarbEntryMessageSendFailure
+            }
         }
     }
 
@@ -172,19 +194,21 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
 
     func addCarbsWithoutBolusing() async throws {
         guard let carbEntry = carbEntryUnderConsideration else {
-            assertionFailure("Attempting to add carbs without a carb entry")
-            return
+            throw CarbEntryAmountError.confirmationRequired
         }
 
         try await sendSetBolusUserInfo(carbEntry: carbEntry, bolus: 0)
     }
 
     func addCarbsAndDeliverBolus(_ bolusAmount: Double) async throws {
+        if case .carbEntry = configuration, carbEntryUnderConsideration == nil {
+            throw CarbEntryAmountError.confirmationRequired
+        }
         try await sendSetBolusUserInfo(carbEntry: carbEntryUnderConsideration, bolus: bolusAmount)
     }
 
     private func sendSetBolusUserInfo(carbEntry: NewCarbEntry?, bolus: Double) async throws {
-        let bolus = SetBolusUserInfo(value: bolus, startDate: Date(), contextDate: self.contextDate, carbEntry: carbEntry, activationType: .activationTypeFor(recommendedAmount: recommendedBolusAmount, bolusAmount: bolus))
+        let bolus = SetBolusUserInfo(value: bolus, startDate: Date(), contextDate: self.contextDate, carbEntry: carbEntry, activationType: .activationTypeFor(recommendedAmount: recommendedBolusAmount, bolusAmount: bolus), confirmedCarbWarningGrams: confirmedCarbWarningGrams)
         // The phone saves the entry and pushes a context with it in COB before
         // it replies, so stop treating it as pending before sending.
         let pendingCarbEntry = carbEntryUnderConsideration
@@ -209,6 +233,8 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
 extension CarbAndBolusFlowViewModel.Error: LocalizedError {
     var failureReason: String? {
         switch self {
+        case .carbEntryAmountFailure:
+            return NSLocalizedString("Check Carb Amount", comment: "Watch carb limits error title")
         case .potentialCarbEntryMessageSendFailure:
             return NSLocalizedString("Unable to Reach iPhone", comment: "The title of the alert controller displayed after a potential carb entry send attempt fails")
         case .bolusMessageSendFailure:
@@ -218,6 +244,8 @@ extension CarbAndBolusFlowViewModel.Error: LocalizedError {
 
     var recoverySuggestion: String? {
         switch self {
+        case .carbEntryAmountFailure:
+            return NSLocalizedString("Review the amount and continue again. Carb entry limits may have changed on iPhone. No carbs were saved and no bolus was delivered.", comment: "Watch carb limits error recovery")
         case .potentialCarbEntryMessageSendFailure:
             return NSLocalizedString("Make sure your iPhone is nearby and try again.", comment: "The recovery message displayed after a potential carb entry send attempt fails")
         case .bolusMessageSendFailure:

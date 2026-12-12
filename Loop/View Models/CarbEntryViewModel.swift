@@ -21,15 +21,6 @@ protocol CarbEntryViewModelDelegate: AnyObject, BolusEntryViewModelDelegate, Fav
 
 @MainActor
 final class CarbEntryViewModel: ObservableObject {
-    enum Alert: Identifiable {
-        var id: Self {
-            return self
-        }
-        
-        case maxQuantityExceded
-        case warningQuantityValidation
-    }
-    
     enum Warning: Identifiable {
         var id: Self {
             return self
@@ -48,7 +39,7 @@ final class CarbEntryViewModel: ObservableObject {
         case glucoseRisingRapidly
     }
     
-    @Published var alert: CarbEntryViewModel.Alert?
+    @Published var alert: CarbEntryAmountError?
     @Published var warnings: Set<Warning> = []
 
     @Published var bolusViewModel: BolusEntryViewModel?
@@ -56,9 +47,8 @@ final class CarbEntryViewModel: ObservableObject {
     let shouldBeginEditingQuantity: Bool
     
     @Published var carbsQuantity: Double? = nil
-    var preferredCarbUnit = LoopUnit.gram
-    var maxCarbEntryQuantity = LoopConstants.maxCarbEntryQuantity
-    var warningCarbEntryQuantity = LoopConstants.warningCarbEntryQuantity
+    let preferredCarbUnit = LoopUnit.gram
+    var maxCarbEntryQuantity: LoopQuantity { userDefaults.carbEntryLimits.maximumQuantity }
     
     @Published var time = Date()
     private var date = Date()
@@ -83,7 +73,7 @@ final class CarbEntryViewModel: ObservableObject {
         return minAbsorptionTime...maxAbsorptionTime
     }
     
-    @Published var favoriteFoods = UserDefaults.standard.favoriteFoods
+    @Published var favoriteFoods: [StoredFavoriteFood]
     @Published var selectedFavoriteFoodIndex = -1 {
         willSet {
             self.selectedFavoriteFoodLastEaten = nil
@@ -102,6 +92,7 @@ final class CarbEntryViewModel: ObservableObject {
     }()
     
     private let log = OSLog(category: "CarbEntryViewModel")
+    private let userDefaults: UserDefaults
     
     weak var delegate: CarbEntryViewModelDelegate?
     weak var analyticsServicesManager: AnalyticsServicesManager?
@@ -110,8 +101,10 @@ final class CarbEntryViewModel: ObservableObject {
     private lazy var cancellables = Set<AnyCancellable>()
     
     /// Initalizer for when`CarbEntryView` is presented from the home screen
-    init(delegate: CarbEntryViewModelDelegate) {
+    init(delegate: CarbEntryViewModelDelegate, userDefaults: UserDefaults = .standard) {
         self.delegate = delegate
+        self.userDefaults = userDefaults
+        self.favoriteFoods = userDefaults.favoriteFoods
         self.absorptionTime = delegate.defaultAbsorptionTimes.medium
         self.defaultAbsorptionTimes = delegate.defaultAbsorptionTimes
         self.shouldBeginEditingQuantity = true
@@ -123,8 +116,10 @@ final class CarbEntryViewModel: ObservableObject {
     }
     
     /// Initalizer for when`CarbEntryView` has an entry to edit
-    init(delegate: CarbEntryViewModelDelegate, originalCarbEntry: StoredCarbEntry) {
+    init(delegate: CarbEntryViewModelDelegate, originalCarbEntry: StoredCarbEntry, userDefaults: UserDefaults = .standard) {
         self.delegate = delegate
+        self.userDefaults = userDefaults
+        self.favoriteFoods = userDefaults.favoriteFoods
         self.originalCarbEntry = originalCarbEntry
         self.defaultAbsorptionTimes = delegate.defaultAbsorptionTimes
 
@@ -148,41 +143,40 @@ final class CarbEntryViewModel: ObservableObject {
     var originalCarbEntry: StoredCarbEntry? = nil
     private let newEntrySyncIdentifier = UUID().uuidString
 
-    private var carbEntryChange: CarbEntryChange? {
-        if let quantity = carbsQuantity, quantity != 0 {
-            let favoriteFoodID = selectedFavoriteFoodIndex == -1 ? nil : favoriteFoods[selectedFavoriteFoodIndex].id
+    private var originalGrams: Double? {
+        originalCarbEntry?.quantity.doubleValue(for: preferredCarbUnit)
+    }
 
-            if let o = originalCarbEntry, o.quantity.doubleValue(for: preferredCarbUnit) == quantity && o.startDate == time && o.foodType == foodType && o.absorptionTime == absorptionTime, o.favoriteFoodID == favoriteFoodID {
-                return nil  // No changes were made
-            }
+    private var hasChanges: Bool {
+        guard let original = originalCarbEntry else { return true }
+        return originalGrams != carbsQuantity || original.startDate != time || original.foodType != foodType
+            || original.absorptionTime != absorptionTime || original.favoriteFoodID != selectedFavoriteFood?.id
+    }
 
-            let carbsQuantity = LoopQuantity(unit: preferredCarbUnit, doubleValue: quantity)
-            let entryFoodType = usesCustomFoodType ? foodType : selectedDefaultAbsorptionTimeEmoji
+    private func carbEntryChange(quantity: LoopQuantity) -> CarbEntryChange {
+        let favoriteFoodID = selectedFavoriteFood?.id
+        let entryFoodType = usesCustomFoodType ? foodType : selectedDefaultAbsorptionTimeEmoji
 
-            guard let originalCarbEntry else {
-                return .add(NewCarbEntry(
-                    date: date,
-                    syncIdentifier: newEntrySyncIdentifier,
-                    quantity: carbsQuantity,
-                    startDate: time,
-                    foodType: entryFoodType,
-                    absorptionTime: absorptionTime,
-                    favoriteFoodID: favoriteFoodID
-                ))
-            }
-
-            return .edit(originalCarbEntry, CarbEntryUpdate(
+        guard let originalCarbEntry else {
+            return .add(NewCarbEntry(
                 date: date,
-                quantity: carbsQuantity,
+                syncIdentifier: newEntrySyncIdentifier,
+                quantity: quantity,
                 startDate: time,
                 foodType: entryFoodType,
                 absorptionTime: absorptionTime,
                 favoriteFoodID: favoriteFoodID
             ))
         }
-        else {
-            return nil
-        }
+
+        return .edit(originalCarbEntry, CarbEntryUpdate(
+            date: date,
+            quantity: quantity,
+            startDate: time,
+            foodType: entryFoodType,
+            absorptionTime: absorptionTime,
+            favoriteFoodID: favoriteFoodID
+        ))
     }
     
     var saveFavoriteFoodButtonDisabled: Bool {
@@ -195,40 +189,31 @@ final class CarbEntryViewModel: ObservableObject {
     }
     
     var continueButtonDisabled: Bool {
-        get { carbEntryChange == nil }
+        !hasChanges || !CarbEntryLimits.hasPositiveSavedAmount(enteredGrams: carbsQuantity, originalGrams: originalGrams)
     }
     
     // MARK: - Continue to Bolus and Carb Quantity Warnings
     func continueToBolus() {
-        guard carbEntryChange != nil else {
-            return
-        }
-        
         validateInputAndContinue()
     }
     
-    private func validateInputAndContinue() {
-        guard absorptionTime <= maxAbsorptionTime else {
+    private func validateInputAndContinue(confirmedLargeQuantity: Bool = false) {
+        guard absorptionTime <= maxAbsorptionTime, hasChanges, let carbsQuantity else { return }
+
+        let favoriteFoodGrams = selectedFavoriteFood?.carbsQuantity.doubleValue(for: preferredCarbUnit)
+        let carbEntryChange: CarbEntryChange
+        do {
+            guard let quantity = try userDefaults.carbEntryLimits.quantityForSaving(
+                enteredGrams: carbsQuantity,
+                originalGrams: originalGrams,
+                warnForLargeAmounts: !confirmedLargeQuantity && favoriteFoodGrams != carbsQuantity
+            ) else { return }
+            carbEntryChange = self.carbEntryChange(quantity: quantity)
+        } catch {
+            alert = error
             return
         }
-        
-        guard let carbsQuantity, carbsQuantity > 0 else { return }
-        let quantity = LoopQuantity(unit: preferredCarbUnit, doubleValue: carbsQuantity)
-        if quantity.compare(maxCarbEntryQuantity) == .orderedDescending {
-            self.alert = .maxQuantityExceded
-            return
-        }
-        else if quantity.compare(warningCarbEntryQuantity) == .orderedDescending, selectedFavoriteFoodIndex == -1 {
-            self.alert = .warningQuantityValidation
-            return
-        }
-        
-        Task { @MainActor in
-            setBolusViewModel()
-        }
-    }
-        
-    @MainActor private func setBolusViewModel() {
+
         let viewModel = BolusEntryViewModel(
             delegate: delegate,
             screenWidth: UIScreen.main.bounds.width,
@@ -249,9 +234,7 @@ final class CarbEntryViewModel: ObservableObject {
     
     func clearAlertAndContinueToBolus() {
         self.alert = nil
-        Task { @MainActor in
-            setBolusViewModel()
-        }
+        validateInputAndContinue(confirmedLargeQuantity: true)
     }
     
     // MARK: - Favorite Foods
@@ -275,8 +258,8 @@ final class CarbEntryViewModel: ObservableObject {
         $favoriteFoods
             .dropFirst()
             .removeDuplicates()
-            .sink { newValue in
-                UserDefaults.standard.favoriteFoods = newValue
+            .sink { [userDefaults] newValue in
+                userDefaults.favoriteFoods = newValue
             }
             .store(in: &cancellables)
     }

@@ -724,21 +724,21 @@ class BolusEntryViewModelTests: XCTestCase {
     func testCarbEntryAmountAndEmojiString() async throws {
         await setUpViewModel(carbEntryChange: mockCarbEntryEdit)
 
-        XCTAssertEqual("234 g foodType", bolusEntryViewModel.carbEntryAmountAndEmojiString)
+        XCTAssertEqual("234.5 g foodType", bolusEntryViewModel.carbEntryAmountAndEmojiString)
     }
     
     func testCarbEntryAmountAndEmojiStringNoFoodType() async throws {
         let potentialCarbEntry = CarbEntryUpdate(quantity: BolusEntryViewModelTests.exampleCarbQuantity, startDate: Self.exampleStartDate, foodType: nil, absorptionTime: 1)
         await setUpViewModel(carbEntryChange: .edit(mockOriginalCarbEntry, potentialCarbEntry))
 
-        XCTAssertEqual("234 g", bolusEntryViewModel.carbEntryAmountAndEmojiString)
+        XCTAssertEqual("234.5 g", bolusEntryViewModel.carbEntryAmountAndEmojiString)
     }
     
     func testCarbEntryAmountAndEmojiStringWithEmoji() async throws {
         let potentialCarbEntry = CarbEntryUpdate(quantity: BolusEntryViewModelTests.exampleCarbQuantity, startDate: Self.exampleStartDate, foodType: nil, absorptionTime: 1)
         await setUpViewModel(carbEntryChange: .edit(mockOriginalCarbEntry, potentialCarbEntry), selectedCarbAbsorptionTimeEmoji: "😀")
 
-        XCTAssertEqual("234 g 😀", bolusEntryViewModel.carbEntryAmountAndEmojiString)
+        XCTAssertEqual("234.5 g 😀", bolusEntryViewModel.carbEntryAmountAndEmojiString)
     }
     
     func testCarbEntryDateAndAbsorptionTimeStringNil() throws {
@@ -852,7 +852,7 @@ public enum BolusEntryViewTestError: Error {
     case responseUndefined
 }
 
-fileprivate class MockBolusEntryViewModelDelegate: BolusEntryViewModelDelegate {
+class MockBolusEntryViewModelDelegate: BolusEntryViewModelDelegate {
     func insulinModel(for type: LoopKit.InsulinType?) -> InsulinModel {
         return ExponentialInsulinModelPreset.rapidActingAdult
     }
