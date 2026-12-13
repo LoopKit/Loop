@@ -24553,6 +24553,10 @@
     "Let’s walk through some examples to show how presets might be used in these situations." : {
 
     },
+    "Level" : {
+      "comment" : "Label for a glucose alert threshold",
+      "extractionState" : "manual"
+    },
     "Light Intensity (Aerobic)" : {
 
     },
