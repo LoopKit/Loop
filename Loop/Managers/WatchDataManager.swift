@@ -151,6 +151,9 @@ final class WatchDataManager: NSObject {
 
     @objc private func loopCycleCompleted() {
         lastCycleGlucoseDate = loopDataManager.latestGlucose?.startDate
+        if let session = watchSession, session.isComplicationEnabled, session.remainingComplicationUserInfoTransfers == 0 {
+            analyticsServicesManager?.watchComplicationTransfersExhaustedAtLoopCycle()
+        }
         sendWatchContextIfNeeded()
     }
 
