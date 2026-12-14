@@ -46,7 +46,7 @@ extension WatchLoopManager {
         contextDosingDecisions.append((date: now, potentialCarbEntry: potentialCarbEntry, decision: dosingDecision))
     }
 
-    /// Stock `WatchDataManager.addCarbEntryAndBolusFromWatchMessage`: the decision built with the
+    /// Stock `WatchDataManager.addCarbEntryAndBolus`: the decision built with the
     /// recommendation shown for this carb entry (a bare one if the user saved without waiting for
     /// one), with the carb entry as stored and the amount requested, stamped by the cycle as the
     /// phone stamps a manual bolus's, and stored before the command. Only while the pod is held:
