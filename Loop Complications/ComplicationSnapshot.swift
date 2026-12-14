@@ -148,7 +148,9 @@ enum LoopComplicationKind {
 /// requested only when the snapshot changed and at most every `minimumInterval`; a change inside the
 /// window is not lost — the owed reload is paid on the next offer once the window has passed.
 struct ComplicationReloadThrottle<Snapshot: Equatable> {
-    var minimumInterval: TimeInterval = 5 * 60
+    /// Under the 5 minutes between readings: the watch offers one reload per reading (LoopKit/Loop#2735),
+    /// sometimes a little less than 5 minutes after the last, and each one should get through.
+    var minimumInterval: TimeInterval = 4 * 60
     private(set) var lastPublished: Snapshot?
     private(set) var lastReloadAt = Date.distantPast
     private(set) var reloadOwed = false
