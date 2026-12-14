@@ -8,6 +8,7 @@
 
 import SwiftUI
 import LoopKit
+import LoopCore
 import WatchKit
 
 
@@ -238,6 +239,8 @@ extension CarbAndBolusFlow {
                     do {
                         try await self.viewModel.addCarbsWithoutBolusing()
                         dismiss()
+                    } catch is CarbEntryTimeError {
+                        viewModel.error = .carbEntryTimeFailure
                     } catch {
                         viewModel.error = .bolusMessageSendFailure
                     }
@@ -284,6 +287,8 @@ extension CarbAndBolusFlow {
                     try await self.viewModel.addCarbsAndDeliverBolus(self.bolusAmount)
                     NotificationCenter.default.post(name: .carbAndBolusFlowDidComplete, object: nil)
                     dismiss()
+                } catch is CarbEntryTimeError {
+                    viewModel.error = .carbEntryTimeFailure
                 } catch {
                     viewModel.error = .bolusMessageSendFailure
                 }
@@ -394,6 +399,8 @@ extension CarbAndBolusFlow {
     private func communicationErrorAlert(for error: CarbAndBolusFlowViewModel.Error) -> SwiftUI.Alert {
         let dismissAction: () -> Void
         switch error {
+        case .carbEntryTimeFailure:
+            dismissAction = { self.returnToCarbEntry() }
         case .potentialCarbEntryMessageSendFailure:
             dismissAction = {}
         case .bolusMessageSendFailure:
