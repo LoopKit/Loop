@@ -67,13 +67,17 @@ struct PodLoanPhoneState: RawRepresentable {
         var last: Reading?
 
         /// A bolus standing in for insulin the records could not explain over `window`; retired by
-        /// late records of that window.
+        /// late records of that window that this phone did not hold at the verdict: records of another
+        /// loan, or of loan `heldEpoch` past `heldCursor`. The records it held are the ones it was
+        /// computed from, so they explain none of it. As the overstated verdict below.
         struct Booking: Equatable {
             let sync: String
             let units: Double
             let bookedAt: Date
             let window: DateInterval
             var deleteFailed = false
+            var heldEpoch: Int?
+            var heldCursor = 0
         }
         var bookings: [Booking] = []
 
@@ -138,8 +142,10 @@ struct PodLoanPhoneState: RawRepresentable {
             ["epoch": $0.epoch, "atStart": $0.deliveredAtStart, "from": $0.from, "expected": $0.expected, "loanMinutes": $0.loanMinutes]
         }
         var l: [String: Any] = ["bookings": ledger.bookings.map { b -> [String: Any] in
-            ["sync": b.sync, "units": b.units, "bookedAt": b.bookedAt, "from": b.window.start, "to": b.window.end,
-             "deleteFailed": b.deleteFailed]
+            var d: [String: Any] = ["sync": b.sync, "units": b.units, "bookedAt": b.bookedAt, "from": b.window.start,
+                                    "to": b.window.end, "deleteFailed": b.deleteFailed, "heldCursor": b.heldCursor]
+            d["heldEpoch"] = b.heldEpoch
+            return d
         }]
         l["lastUnits"] = ledger.last?.units
         l["lastAt"] = ledger.last?.at
@@ -167,7 +173,8 @@ struct PodLoanPhoneState: RawRepresentable {
         guard let sync = d["sync"] as? String, let units = d["units"] as? Double, let bookedAt = d["bookedAt"] as? Date,
               let from = d["from"] as? Date, let to = d["to"] as? Date, to >= from else { return nil }
         return Ledger.Booking(sync: sync, units: units, bookedAt: bookedAt, window: DateInterval(start: from, end: to),
-                              deleteFailed: d["deleteFailed"] as? Bool ?? false)
+                              deleteFailed: d["deleteFailed"] as? Bool ?? false,
+                              heldEpoch: d["heldEpoch"] as? Int, heldCursor: d["heldCursor"] as? Int ?? 0)
     }
 }
 
