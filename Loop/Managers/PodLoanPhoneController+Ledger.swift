@@ -307,14 +307,16 @@ extension PodLoanPhoneController {
         String(format: NSLocalizedString("Insulin on board may be %.2f U high until the watch's records arrive. Loop will dose cautiously meanwhile.", comment: "Phone notice body: insulin on board may be high until the watch's records arrive (1: units)"), units)
     }
 
+    /// The newest record of the current loan this phone holds, saved or not: what a verdict now counts,
+    /// so only later records, or another loan's, can change it.
+    var heldCursor: Int { max(committedCursor, staged.values.map(\.seq).max() ?? 0) }
+
     // MARK: - Insulin on board overstated
 
     /// Insulin on board is high until the watch's records over `window` arrive (the schedule stands in for
-    /// them): remembered, so their arrival can say it is exact again. The last record this phone holds,
-    /// saved or not, marks what is already counted.
+    /// them): remembered, so their arrival can say it is exact again.
     func noteOverstated(units: Double, window: DateInterval, epoch: Int) {
-        let held = max(committedCursor, staged.values.map(\.seq).max() ?? 0)
-        let verdict = PodLoanPhoneState.Ledger.Overstated(units: units, at: deps.now(), window: window, epoch: epoch, cursor: held)
+        let verdict = PodLoanPhoneState.Ledger.Overstated(units: units, at: deps.now(), window: window, epoch: epoch, cursor: heldCursor)
         updateState { $0.ledger.overstated = verdict }
     }
 
@@ -348,6 +350,7 @@ extension PodLoanPhoneController {
     /// `completion` fires once the store has answered, either way.
     func bookEstimate(units: Double, window: DateInterval, epoch: Int, notice: String, completion: @escaping () -> Void = {}) {
         let now = deps.now()
+        let held = heldCursor
         let sync = "\(Self.estimateSyncPrefix)-e\(epoch)-\(Int(now.timeIntervalSince1970))"
         let entry = DoseEntry(type: .bolus, startDate: now, endDate: now,
                               value: units, unit: .units, doseId: nil, deliveredUnits: units,
@@ -363,7 +366,8 @@ extension PodLoanPhoneController {
                 }
                 self.updateState {
                     $0.ledger.bookings.removeAll { Self.isAged($0, now: now) }
-                    $0.ledger.bookings.append(.init(sync: sync, units: units, bookedAt: now, window: window))
+                    $0.ledger.bookings.append(.init(sync: sync, units: units, bookedAt: now, window: window,
+                                                    heldEpoch: epoch, heldCursor: held))
                 }
                 self.armPlaceholderReminders(units: units, bookedAt: now)
                 let iso = ISO8601DateFormatter()
@@ -374,11 +378,20 @@ extension PodLoanPhoneController {
     }
 
     /// Late records retire every estimate whose window they cover, after the records are written.
-    func retireEstimates(coveredBy doses: [DoseEntry], carbs: Int, epoch: Int) {
+    /// `newestSeq`: the newest record of loan `epoch` in this save.
+    func retireEstimates(coveredBy doses: [DoseEntry], newestSeq: Int?, carbs: Int, epoch: Int) {
         let bookings = persisted.ledger.bookings
         // An empty drain proves nothing.
         guard !bookings.isEmpty, !doses.isEmpty else { return }
-        let covered = bookings.filter { booking in
+        let unheld = bookings.filter { booking in
+            guard let heldEpoch = booking.heldEpoch else { return true }
+            return epoch != heldEpoch || (newestSeq ?? 0) > booking.heldCursor
+        }
+        guard !unheld.isEmpty else {
+            handbackDiag(epoch, "estimate stands: these are the records it was computed from")
+            return
+        }
+        let covered = unheld.filter { booking in
             doses.contains { $0.endDate > booking.window.start && $0.startDate < booking.window.end }
         }
         guard !covered.isEmpty else {
