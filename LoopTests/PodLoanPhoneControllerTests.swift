@@ -2763,6 +2763,47 @@ extension PodLoanPhoneControllerTests {
         XCTAssertFalse(controller.persisted.ledger.bookings.isEmpty)
     }
 
+    /// The take-back saves the records the phone holds while it reads the pod. When the read is the
+    /// faster of the two, the estimate is booked before that save lands; the save carries the very
+    /// records the estimate was computed from, so it explains nothing new and the estimate stands. Only
+    /// the watch's own records, when it is back, replace it.
+    func testTheTakeBacksOwnSaveDoesNotRetireItsEstimate() throws {
+        let controller = makeController()
+        let grant = establishLoan(controller)
+
+        // Streamed, not yet saved: the take-back saves it.
+        let streamed = tempEvent(seq: 1, rate: 0.0, start: Date().addingTimeInterval(-.minutes(1)), durationMinutes: 30)
+        controller.handleIncoming(userInfo: try LoanMessage.doseRecordBatch(
+            DoseRecordBatch(epoch: grant.epoch, events: [streamed], tombstones: [])).transportDictionary())
+        settle()
+
+        let bolusAt = Date()                     // inside the window: after the takeover reading
+        MockPumpManager.testOdometer = 12.5      // a bolus the phone has no record of
+        holdPumpEventWrites = true
+        controller.forceReclaimToOwner(reason: "test: watch off")
+        waitForState(controller, .owner)
+        waitUntil(timeout: 5, "estimate booked while the save is held") {
+            self.lock.lock(); defer { self.lock.unlock() }; return !self.bookedGapDoses.isEmpty && self.heldPumpEventWrite != nil
+        }
+        waitUntil(timeout: 5, "estimate on the ledger") { !controller.persisted.ledger.bookings.isEmpty }
+
+        lock.lock(); let release = heldPumpEventWrite; heldPumpEventWrite = nil; holdPumpEventWrites = false; lock.unlock()
+        release?(nil)
+        waitUntil(timeout: 5, "the take-back's save is acknowledged") { self.diagMatching("records saved in") != nil }
+        settle()
+
+        lock.lock(); let deletedEarly = deletedGapSyncs; lock.unlock()
+        XCTAssertTrue(deletedEarly.isEmpty, "the records the estimate was computed from do not retire it")
+        XCTAssertFalse(controller.persisted.ledger.bookings.isEmpty)
+
+        // The watch is back with the bolus.
+        let bolus = makeEvent(seq: 2, units: 0.5, at: bolusAt)
+        controller.handleIncoming(userInfo: try LoanMessage.handbackOffer(
+            HandbackOffer(epoch: grant.epoch, handedBackAt: Date(), finalStatus: nil, odometer: nil,
+                          events: [streamed, bolus], tombstones: [], recovered: true)).transportDictionary())
+        waitUntil(timeout: 5, "the watch's records retire it") { self.lock.lock(); defer { self.lock.unlock() }; return !self.deletedGapSyncs.isEmpty }
+    }
+
     /// A take-back that finds less insulin than the phone counts says insulin on board is high until the
     /// watch's records arrive. Streams one 1 U bolus the pod never gave, then dies.
     private func takeBackWithInsulinOnBoardOverstated(_ controller: PodLoanPhoneController) throws -> (LoanGrant, LoanEvent) {
