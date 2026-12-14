@@ -19,6 +19,7 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
         case potentialCarbEntryMessageSendFailure
         case carbEntryTimeFailure
         case bolusMessageSendFailure
+        case bolusSinceRecommendation
     }
 
     // MARK: - Published state
@@ -32,6 +33,7 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
     private var carbEntryUnderConsideration: NewCarbEntry?
     private var contextUpdateObservation: AnyObject?
     private var contextDate: Date?
+    private var staleRecommendationTask: Task<Void, Never>?
 
     // MARK: - Constants
     private static let defaultSupportedBolusVolumes = (0...600).map { 0.05 * Double($0) } // U
@@ -92,11 +94,7 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
                 }
             }
         case .manualBolus:
-            let activeContext = loopManager.activeContext
-            self.contextDate = activeContext?.creationDate
-            if self.recommendedBolusAmount != activeContext?.recommendedBolusDose {
-                self.recommendedBolusAmount = activeContext?.recommendedBolusDose
-            }
+            showRecommendation(from: loopManager.activeContext)
         }
     }
 
@@ -143,18 +141,40 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
                 self.isComputingRecommendedBolus = false
             }
 
-            self.contextDate = context.creationDate
-
-            // Don't publish a new value if the recommendation has not changed.
-            guard self.recommendedBolusAmount != context.recommendedBolusDose else {
-                return
-            }
-
-            self.recommendedBolusAmount = context.recommendedBolusDose
+            showRecommendation(from: context)
         } catch {
             isComputingRecommendedBolus = false
             WKInterfaceDevice.current().play(.failure)
             self.error = error is CarbEntryTimeError ? .carbEntryTimeFailure : .potentialCarbEntryMessageSendFailure
+        }
+    }
+
+    func refreshRecommendation() {
+        Task { @MainActor in
+            await recommendBolus(with: carbEntryUnderConsideration)
+        }
+    }
+
+    private func showRecommendation(from context: WatchContext?) {
+        contextDate = context?.creationDate
+        staleRecommendationTask?.cancel()
+
+        var recommendation: Double?
+        if let context {
+            let remaining = LoopCoreConstants.watchBolusRecommendationMaxAge + context.creationDate.timeIntervalSinceNow
+            if remaining > 0 {
+                recommendation = context.recommendedBolusDose
+                staleRecommendationTask = Task { @MainActor [weak self] in
+                    try? await Task.sleep(nanoseconds: UInt64(remaining * 1_000_000_000))
+                    guard !Task.isCancelled else { return }
+                    self?.recommendedBolusAmount = nil
+                }
+            }
+        }
+
+        // Don't publish a new value if the recommendation has not changed.
+        if recommendedBolusAmount != recommendation {
+            recommendedBolusAmount = recommendation
         }
     }
 
@@ -216,6 +236,8 @@ extension CarbAndBolusFlowViewModel.Error: LocalizedError {
             return NSLocalizedString("Unable to Reach iPhone", comment: "The title of the alert controller displayed after a potential carb entry send attempt fails")
         case .bolusMessageSendFailure:
             return NSLocalizedString("Bolus Failed", comment: "The title of the alert controller displayed after a bolus attempt fails")
+        case .bolusSinceRecommendation:
+            return NSLocalizedString("Recommendation Out of Date", comment: "Watch alert title when the phone refuses a bolus because another bolus was given after its recommendation")
         }
     }
 
@@ -227,6 +249,8 @@ extension CarbAndBolusFlowViewModel.Error: LocalizedError {
             return NSLocalizedString("Make sure your iPhone is nearby and try again.", comment: "The recovery message displayed after a potential carb entry send attempt fails")
         case .bolusMessageSendFailure:
             return NSLocalizedString("Make sure your iPhone is nearby and try again.", comment: "The recovery message displayed after a bolus attempt fails")
+        case .bolusSinceRecommendation:
+            return NSLocalizedString("A bolus was given after this recommendation. Nothing was delivered or saved. Check the new recommendation and try again.", comment: "Watch recovery message when the phone refuses a bolus because another bolus was given after its recommendation")
         }
     }
 }
