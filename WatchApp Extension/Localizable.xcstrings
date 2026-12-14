@@ -1,6 +1,30 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Carb Entry Time Not Allowed" : {
+      "comment" : "Watch alert title for a meal time beyond the future-entry limit",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carb Entry Time Not Allowed"
+          }
+        }
+      }
+    },
+    "Choose an earlier meal time and try again. No carbs were saved and no bolus was delivered." : {
+      "comment" : "Watch recovery instruction after rejecting a future carb entry",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose an earlier meal time and try again. No carbs were saved and no bolus was delivered."
+          }
+        }
+      }
+    },
     "\n" : {
 
     },
