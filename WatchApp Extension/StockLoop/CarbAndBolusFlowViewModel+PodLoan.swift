@@ -179,7 +179,7 @@ extension CarbAndBolusFlowViewModel {
         Self.podLoanDeliver(carbEntry: carbEntry, bolus: bolus, activationType: activationType, session: session)
     }
 
-    /// As stock's `WatchDataManager.addCarbEntryAndBolusFromWatchMessage`: the carbs are saved
+    /// As stock's `WatchDataManager.addCarbEntryAndBolus`: the carbs are saved
     /// first, and the bolus is sent from the save's completion only once they are, with the stored
     /// entry in its decision.
     private static func podLoanDeliver(carbEntry: NewCarbEntry?, bolus: Double,
