@@ -167,6 +167,11 @@ final class AnalyticsServicesManager {
         updateDailySummary { $0.usage.watchPresetCount += 1 }
     }
 
+    @MainActor
+    func watchComplicationTransfersExhaustedAtLoopCycle() {
+        updateDailySummary { $0.usage.watchComplicationTransfersExhaustedCycleCount = ($0.usage.watchComplicationTransfersExhaustedCycleCount ?? 0) + 1 }
+    }
+
     func didReceiveWatchUsage(_ summary: WatchUsageSummary) {
         logEvent("Watch daily summary", withProperties: summary.properties, outOfSession: true)
     }
@@ -508,6 +513,7 @@ struct AnalyticsUsage: Codable, Equatable {
     var watchContextRequestCount = 0
     var watchAlertAcknowledgementCount = 0
     var watchPresetCount = 0
+    var watchComplicationTransfersExhaustedCycleCount: Int?
 
     var properties: [AnyHashable: Any] {
         var properties: [AnyHashable: Any] = [
@@ -524,7 +530,8 @@ struct AnalyticsUsage: Codable, Equatable {
             "overrideCounts": overrideCounts,
             "watchContextRequestCount": watchContextRequestCount,
             "watchAlertAcknowledgementCount": watchAlertAcknowledgementCount,
-            "watchPresetCount": watchPresetCount
+            "watchPresetCount": watchPresetCount,
+            "watchComplicationTransfersExhaustedCycleCount": watchComplicationTransfersExhaustedCycleCount ?? 0
         ]
         for (key, value) in foreground.properties(prefix: "foreground") {
             properties[key] = value

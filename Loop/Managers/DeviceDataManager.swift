@@ -900,8 +900,11 @@ extension DeviceDataManager {
 extension DeviceDataManager: DeviceManagerDelegate {
 
     nonisolated func deviceManager(_ manager: DeviceManager, logEventForDeviceIdentifier deviceIdentifier: String?, type: DeviceLogEntryType, message: String, completion: ((Error?) -> Void)?) {
+        let loggedAt = Date()
         Task { @MainActor in
-            deviceLog.log(managerIdentifier: manager.pluginIdentifier, deviceIdentifier: deviceIdentifier, type: type, message: message, completion: completion)
+            let delay = Date().timeIntervalSince(loggedAt)
+            let line = delay >= 2 ? message + String(format: " [written %.1f s later]", delay) : message
+            deviceLog.log(managerIdentifier: manager.pluginIdentifier, deviceIdentifier: deviceIdentifier, type: type, message: line, at: loggedAt, completion: completion)
         }
     }
 
