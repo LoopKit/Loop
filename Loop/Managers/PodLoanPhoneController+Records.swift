@@ -403,7 +403,8 @@ extension PodLoanPhoneController {
                     self.deps.insulinHistoryRewritten(earliest)
                 }
 
-                self.retireEstimates(coveredBy: sane, carbs: isStale ? 0 : outcome.carbs.count, epoch: offer.epoch)
+                self.retireEstimates(coveredBy: sane, newestSeq: events.map(\.seq).max(),
+                                     carbs: isStale ? 0 : outcome.carbs.count, epoch: offer.epoch)
                 if !isStale { self.settleOverstated(epoch: offer.epoch) }
                 self.drainAfterCommit()
             }
