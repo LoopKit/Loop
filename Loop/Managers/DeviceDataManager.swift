@@ -824,7 +824,7 @@ extension DeviceDataManager {
         do {
             try await pumpManager.enactBolus(doseId: doseId, units: units, activationType: activationType)
         } catch PumpManagerError.uncertainDelivery {
-            // Do not generate notification on uncertain delivery error
+            // Treated as delivered: no failure notification, and callers record the bolus.
         } catch {
             if !activationType.isAutomatic, let error = error as? PumpManagerError {
                 do {
@@ -833,6 +833,7 @@ extension DeviceDataManager {
                     log.error("Error sending bolus failure notification %{public}@", String(describing: error))
                 }
             }
+            throw error
         }
     }
 

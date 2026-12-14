@@ -1116,12 +1116,12 @@ final class StatusTableViewController: LoopChartsTableViewController {
                 clearChartFooter(cell)
             }
 
+            cell.setSubtitleTextColor(color: UIColor.secondaryLabel)
+
             self.tableView(tableView, updateSubtitleFor: cell, at: indexPath)
 
             let alpha: CGFloat = charts.gestureRecognizer?.state == .possible ? 1 : 0
             cell.setAlpha(alpha: alpha)
-
-            cell.setSubtitleTextColor(color: UIColor.secondaryLabel)
 
             return cell
         case .status:
@@ -1262,7 +1262,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
             switch ChartRow(rawValue: indexPath.row)! {
             case .glucose:
                 if let eventualGlucose = eventualGlucoseDescription {
-                    let subtitle = NSMutableAttributedString(string: NSLocalizedString("Eventually", comment: ""), attributes: [.font: UIFont.systemFont(ofSize: 15, weight: .regular)])
+                    let subtitle = NSMutableAttributedString(string: NSLocalizedString("Eventually", comment: ""), attributes: [.font: UIFont.systemFont(ofSize: 15, weight: .regular), .foregroundColor: UIColor.secondaryLabel])
                     let spacer = NSAttributedString(string: "\u{00a0}")
                     
                     subtitle.append(spacer)
