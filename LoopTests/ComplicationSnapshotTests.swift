@@ -82,4 +82,11 @@ final class ComplicationSnapshotTests: XCTestCase {
         XCTAssertTrue(throttle.offer(b, now: now.addingTimeInterval(301)).reload, "the owed reload is paid once the window passes")
         XCTAssertFalse(throttle.offer(b, now: now.addingTimeInterval(700)).reload, "nothing owed, nothing reloaded")
     }
+
+    /// One reload per reading gets through, though a reading's may come a little under 5 minutes after the last.
+    func testEachReadingsReloadGetsThrough() {
+        var throttle = ComplicationReloadThrottle<ComplicationSnapshot>()
+        XCTAssertTrue(throttle.offer(snapshot(), now: now).reload)
+        XCTAssertTrue(throttle.offer(snapshot(glucoseAge: 0), now: now.addingTimeInterval(4 * 60 + 30)).reload)
+    }
 }
