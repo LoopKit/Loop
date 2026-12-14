@@ -493,6 +493,78 @@ class LoopDataManagerTests: XCTestCase {
         }
     }
 
+    private func staleRisingCGMHistory() -> [StoredGlucoseSample] {
+        [
+            StoredGlucoseSample(startDate: d(.minutes(-30)), quantity: .glucose(value: 110)),
+            StoredGlucoseSample(startDate: d(.minutes(-25)), quantity: .glucose(value: 125)),
+            StoredGlucoseSample(startDate: d(.minutes(-20)), quantity: .glucose(value: 140)),
+        ]
+    }
+
+    func testLoopWithOnlyStaleCGMDataDoesNotDose() async {
+        glucoseStore.storedGlucose = staleRisingCGMHistory()
+        settingsProvider.settings.automaticDosingStrategy = .tempBasalOnly
+
+        await loopDataManager.loop()
+
+        XCTAssertNil(deliveryDelegate.lastEnact.tempBasal)
+        XCTAssertEqual(dosingDecisionStore.dosingDecisions.first?.errors.first?.id, "glucoseTooOld")
+    }
+
+    func testLoopDosesOnAManualGlucoseWithoutTheStaleCGMTrend() async {
+        glucoseStore.storedGlucose = staleRisingCGMHistory() + [
+            StoredGlucoseSample(startDate: d(.minutes(-1)), quantity: .glucose(value: 150), wasUserEntered: true),
+        ]
+        settingsProvider.settings.automaticDosingStrategy = .tempBasalOnly
+
+        await loopDataManager.loop()
+
+        // The same temp basal as a lone 150 mg/dL reading: no momentum or RC from the CGM trend.
+        XCTAssertEqual(deliveryDelegate.lastEnact.tempBasal, TempBasalRecommendation(unitsPerHour: 3.0, duration: .minutes(30)))
+        XCTAssertEqual(dosingDecisionStore.dosingDecisions.first?.reason, "loop")
+        XCTAssertEqual(dosingDecisionStore.dosingDecisions.first?.errors, [])
+        XCTAssertEqual(loopDataManager.displayState.output?.effects.momentum, [])
+        XCTAssertEqual(loopDataManager.displayState.output?.effects.totalRetrospectiveCorrectionEffect ?? 0, 0)
+    }
+
+    func testSecondManualGlucoseSoonAfterDoesNotRepeatTheCorrection() async throws {
+        settingsProvider.settings.automaticDosingStrategy = .automaticBolus
+        glucoseStore.storedGlucose = [
+            StoredGlucoseSample(startDate: d(.minutes(-6)), quantity: .glucose(value: 250), wasUserEntered: true),
+        ]
+
+        let recommendation = try await loopDataManager.recommendManualBolus()
+        let fullCorrection = try XCTUnwrap(recommendation).amount
+
+        await loopDataManager.loop()
+        let firstBolus = try XCTUnwrap(deliveryDelegate.lastEnact.bolus)
+        XCTAssertGreaterThan(firstBolus, 0)
+
+        doseStore.doseHistory = [
+            DoseEntry(type: .bolus, startDate: d(.minutes(-5)), endDate: d(.minutes(-4)), value: firstBolus, unit: .units, deliveredUnits: firstBolus)
+        ]
+        glucoseStore.storedGlucose = [
+            StoredGlucoseSample(startDate: d(.minutes(-6)), quantity: .glucose(value: 250), wasUserEntered: true),
+            StoredGlucoseSample(startDate: d(.minutes(-1)), quantity: .glucose(value: 250), wasUserEntered: true),
+        ]
+        deliveryDelegate.lastEnact = (nil, nil)
+
+        await loopDataManager.loop()
+
+        let secondBolus = deliveryDelegate.lastEnact.bolus ?? 0
+        XCTAssertLessThan(secondBolus, firstBolus)
+        XCTAssertLessThanOrEqual(firstBolus + secondBolus, fullCorrection)
+    }
+
+    func testLoopAfterManualGlucoseRunsTheLoopTrigger() async {
+        var triggered = 0
+        loopDataManager.loopTrigger = { triggered += 1 }
+
+        await loopDataManager.loopAfterManualGlucose()
+
+        XCTAssertEqual(triggered, 1)
+    }
+
     func testOngoingTempBasalIsSufficient() async {
         // LoopDataManager should trim future temp basals when running the algorithm.
         // and should not include effects from future delivery of the temp basal in its prediction.
