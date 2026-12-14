@@ -57,7 +57,7 @@ final class WatchCGMHost {
     /// in place; a manager is built when the watch has none, or has one for a different kind of CGM. Lets
     /// go of the sensor when the phone stopped sharing.
     func update(from context: WatchContext) {
-        guard let raw = context.cgmConfiguration, let configuration = SharedDeviceConfiguration(rawValue: raw) else {
+        guard let raw = context.cgmConfiguration, let configuration = SharedPluginConfiguration(rawValue: raw) else {
             if cgmManager != nil {
                 log.default("The phone stopped sharing its CGM; letting go of the sensor")
                 remove()

@@ -19,7 +19,7 @@ private func watchCGMManagerType(_ identifier: String) -> WatchCGMManager.Type? 
 }
 
 /// A CGM manager built from another controller's export and this watch's saved `localState`.
-func watchCGMManager(adopting configuration: SharedDeviceConfiguration, localState: [String: Any]?) -> WatchCGMManager? {
+func watchCGMManager(adopting configuration: SharedPluginConfiguration, localState: [String: Any]?) -> WatchCGMManager? {
     watchCGMManagerType(configuration.managerIdentifier)?.init(adopting: configuration, localState: localState)
 }
 
