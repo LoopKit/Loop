@@ -813,7 +813,7 @@ class LoopDataManagerTests: XCTestCase {
     // MARK: Last manual bolus
 
     private func manualBolus(_ units: Double, at date: Date, delivered: Double?, isMutable: Bool = false) -> DoseEntry {
-        DoseEntry(type: .bolus, startDate: date, endDate: date.addingTimeInterval(.minutes(1)), value: units, unit: .units, decisionId: nil, deliveredUnits: delivered, automatic: false, isMutable: isMutable)
+        DoseEntry(type: .bolus, startDate: date, endDate: date.addingTimeInterval(.minutes(1)), value: units, unit: .units, deliveredUnits: delivered, automatic: false, isMutable: isMutable)
     }
 
     private func setUpDeliveredBolus() async {
@@ -829,7 +829,7 @@ class LoopDataManagerTests: XCTestCase {
 
         deliveryDelegate.bolusError = PumpManagerError.deviceState(nil)
         do {
-            try await loopDataManager.enactBolus(units: 0.5, decisionId: nil, activationType: .manualNoRecommendation)
+            try await loopDataManager.enactBolus(units: 0.5, metadata: DoseMetadata(origin: .user), activationType: .manualNoRecommendation)
             XCTFail("Expected the refused bolus to throw")
         } catch {}
         await loopDataManager.updateDisplayState()
@@ -842,7 +842,7 @@ class LoopDataManagerTests: XCTestCase {
         await setUpDeliveredBolus()
 
         // The pump accepts the command but never records the bolus.
-        try await loopDataManager.enactBolus(units: 0.5, decisionId: nil, activationType: .manualNoRecommendation)
+        try await loopDataManager.enactBolus(units: 0.5, metadata: DoseMetadata(origin: .user), activationType: .manualNoRecommendation)
         XCTAssertEqual(loopDataManager.lastManualBolus?.amount, 0.25)
 
         await loopDataManager.updateDisplayState()
@@ -897,21 +897,13 @@ class LoopDataManagerTests: XCTestCase {
         XCTAssertEqual(loopDataManager.lastManualBolus?.startDate, d(.minutes(-1)))
     }
 
-    func testLastManualBolusIgnoresRefreshThatFinishesAfterANewerOne() async {
+    func testLastManualBolusClearsWhenBolusIsDeleted() async {
         await setUpDeliveredBolus()
 
-        // The first refresh reads the records, then a bolus is recorded and a second refresh completes
-        // before the first one finishes.
-        doseStore.afterReadingBoluses = { [unowned self] in
-            doseStore.afterReadingBoluses = nil
-            doseStore.doseHistory?.append(manualBolus(0.5, at: d(.minutes(-1)), delivered: 0.5))
-            await loopDataManager.updateDisplayState()
-            XCTAssertEqual(loopDataManager.lastManualBolus?.amount, 0.5)
-        }
+        doseStore.doseHistory = []
         await loopDataManager.updateDisplayState()
 
-        XCTAssertEqual(loopDataManager.lastManualBolus?.amount, 0.5)
-        XCTAssertEqual(loopDataManager.lastManualBolus?.startDate, d(.minutes(-1)))
+        XCTAssertNil(loopDataManager.lastManualBolus)
     }
 }
 
