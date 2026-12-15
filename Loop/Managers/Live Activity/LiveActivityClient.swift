@@ -103,7 +103,7 @@ final class ActivityKitLiveActivityClient: LiveActivityClient {
     func publish(_ state: GlucoseActivityAttributes.ContentState, settings: LiveActivitySettings) async throws {
         var staleDate = Date.now.addingTimeInterval(.hours(1))
         if state.watchLooping == true {
-            // PODLOAN: while the watch loops, the reading goes stale at 15 minutes, and iOS redraws it as
+            // While the watch loops, the reading goes stale at 15 minutes, and iOS redraws it as
             // dashes then without the phone running.
             staleDate = state.date.addingTimeInterval(LoopCoreConstants.inputDataRecencyInterval)
         }
