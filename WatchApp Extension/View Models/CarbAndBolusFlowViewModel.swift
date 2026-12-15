@@ -196,6 +196,9 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
         let updatedContext: WatchContext
         do {
             updatedContext = try await WCSession.default.sendBolusMessage(bolus)
+        } catch MessageError.carbsNotSavedAfterBolus {
+            // The bolus went out, so there is nothing left to recommend against.
+            throw MessageError.carbsNotSavedAfterBolus
         } catch {
             carbEntryUnderConsideration = pendingCarbEntry
             throw error
