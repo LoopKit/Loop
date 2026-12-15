@@ -50,6 +50,7 @@ class SimpleBolusViewModel: ObservableObject {
         case manualGlucoseEntryPersistenceFailure
         case bolusNotDelivered
         case entryNotSavedAfterBolus
+        case carbsNotSavedAfterBolus
         case infoPopup
     }
     
@@ -455,7 +456,8 @@ class SimpleBolusViewModel: ObservableObject {
     private func presentSaveFailure(_ alert: Alert) {
         if let bolusVolume = bolus?.doubleValue(for: .internationalUnit), bolusVolume > 0 {
             enteredBolusString = Self.doseAmountFormatter.string(from: 0.0)!
-            presentAlert(.entryNotSavedAfterBolus)
+            // Glucose is saved first, so a carb failure leaves only the carbs to re-enter.
+            presentAlert(alert == .carbEntryPersistenceFailure ? .carbsNotSavedAfterBolus : .entryNotSavedAfterBolus)
         } else {
             presentAlert(alert)
         }
