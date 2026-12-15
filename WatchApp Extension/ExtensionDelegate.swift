@@ -309,7 +309,7 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
     private var pendingComplicationReload: DispatchWorkItem?
 
     private var isAwaitingLoopCycle: Bool {
-        // PODLOAN: while the watch holds a lent pod, the loop to wait for is the watch's own, not the phone's.
+        // While the watch holds a lent pod, the loop to wait for is the watch's own, not the phone's.
         guard let context = loopManager.wristState ?? loopManager.activeContext, context.isClosedLoop == true,
               let glucoseDate = loopManager.displayContext?.glucoseDate else {
             return false
