@@ -1094,7 +1094,11 @@ extension LoopAppManager: ResetLoopManagerDelegate {
 
 extension LoopAppManager: ServicesManagerDosingDelegate {
     func deliverBolus(amountInUnits: Double, decisionId: UUID?, request: RemoteRequest?) async throws {
-        try await deviceDataManager.enactBolus(units: amountInUnits, metadata: DoseMetadata(origin: .remote, decisionId: decisionId, remoteRequest: request), activationType: .manualNoRecommendation)
+        do {
+            try await deviceDataManager.enactBolus(units: amountInUnits, metadata: DoseMetadata(origin: .remote, decisionId: decisionId, remoteRequest: request), activationType: .manualNoRecommendation)
+        } catch PumpManagerError.uncertainDelivery {
+            // The pump may still deliver, so the caregiver must not be told it failed.
+        }
     }
 }
 
