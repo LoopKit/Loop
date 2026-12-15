@@ -240,6 +240,8 @@ extension CarbAndBolusFlow {
                         dismiss()
                     } catch is CarbEntryTimeError {
                         viewModel.error = .carbEntryTimeFailure
+                    } catch MessageError.bolusNotDelivered(let message) {
+                        viewModel.error = .bolusNotDelivered(message)
                     } catch {
                         viewModel.error = .bolusMessageSendFailure
                     }
@@ -280,6 +282,8 @@ extension CarbAndBolusFlow {
                     dismiss()
                 } catch is CarbEntryTimeError {
                     viewModel.error = .carbEntryTimeFailure
+                } catch MessageError.bolusNotDelivered(let message) {
+                    viewModel.error = .bolusNotDelivered(message)
                 } catch {
                     viewModel.error = .bolusMessageSendFailure
                 }
@@ -394,7 +398,8 @@ extension CarbAndBolusFlow {
             dismissAction = { self.returnToCarbEntry() }
         case .potentialCarbEntryMessageSendFailure:
             dismissAction = {}
-        case .bolusMessageSendFailure:
+        case .bolusMessageSendFailure, .bolusNotDelivered:
+            // Back to the confirmation dial, so the user can try the same bolus again.
             dismissAction = { self.bolusConfirmationProgress = 0 }
         }
 

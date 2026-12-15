@@ -453,6 +453,11 @@ struct BolusEntryView: View {
                 title: Text("Unable to Save Carb Entry", comment: "Alert title for a carb entry persistence error"),
                 message: Text("An error occurred while trying to save your carb entry.", comment: "Alert message for a carb entry persistence error")
             )
+        case .bolusNotDelivered:
+            return SwiftUI.Alert(
+                title: Text("Bolus Not Delivered", comment: "Alert title when the pump reported that a bolus was not delivered"),
+                message: Text(viewModel.bolusNotDeliveredMessage ?? "")
+            )
         case .manualGlucoseEntryOutOfAcceptableRange:
             let acceptableLowerBound = displayGlucosePreference.format(LoopConstants.validManualGlucoseEntryRange.lowerBound)
             let acceptableUpperBound = displayGlucosePreference.format(LoopConstants.validManualGlucoseEntryRange.upperBound)

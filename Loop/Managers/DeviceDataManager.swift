@@ -821,20 +821,10 @@ extension DeviceDataManager {
         metadata.activationType = activationType
         let doseId = await newDoseId(for: metadata)
 
-        do {
-            try await pumpManager.enactBolus(doseId: doseId, units: units, activationType: activationType)
-        } catch PumpManagerError.uncertainDelivery {
-            // Treated as delivered: no failure notification, and callers record the bolus.
-        } catch {
-            if !activationType.isAutomatic, let error = error as? PumpManagerError {
-                do {
-                    try await NotificationManager.sendBolusFailureNotification(for: error, units: units, at: Date(), decisionId: metadata.decisionId, activationType: activationType)
-                } catch {
-                    log.error("Error sending bolus failure notification %{public}@", String(describing: error))
-                }
-            }
-            throw error
-        }
+        // Nothing is reported here. Every caller knows what the user is looking at and
+        // tells them itself, which is also why `PumpManagerError.uncertainDelivery`
+        // gets no special treatment: a caller must not present it as a failure.
+        try await pumpManager.enactBolus(doseId: doseId, units: units, activationType: activationType)
     }
 
     func glucoseDisplay(for glucose: GlucoseSampleValue?) -> GlucoseDisplayable? {

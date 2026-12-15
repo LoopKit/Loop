@@ -15,10 +15,12 @@ import LoopCore
 
 @MainActor
 final class CarbAndBolusFlowViewModel: ObservableObject {
-    enum Error: Swift.Error {
+    enum Error: Swift.Error, Hashable {
         case potentialCarbEntryMessageSendFailure
         case carbEntryTimeFailure
         case bolusMessageSendFailure
+        /// The phone reached the pump and the pump said no.
+        case bolusNotDelivered(String)
     }
 
     // MARK: - Published state
@@ -216,6 +218,8 @@ extension CarbAndBolusFlowViewModel.Error: LocalizedError {
             return NSLocalizedString("Unable to Reach iPhone", comment: "The title of the alert controller displayed after a potential carb entry send attempt fails")
         case .bolusMessageSendFailure:
             return NSLocalizedString("Bolus Failed", comment: "The title of the alert controller displayed after a bolus attempt fails")
+        case .bolusNotDelivered:
+            return NSLocalizedString("Bolus Not Delivered", comment: "Watch alert title when the pump refused the bolus")
         }
     }
 
@@ -227,6 +231,8 @@ extension CarbAndBolusFlowViewModel.Error: LocalizedError {
             return NSLocalizedString("Make sure your iPhone is nearby and try again.", comment: "The recovery message displayed after a potential carb entry send attempt fails")
         case .bolusMessageSendFailure:
             return NSLocalizedString("Make sure your iPhone is nearby and try again.", comment: "The recovery message displayed after a bolus attempt fails")
+        case .bolusNotDelivered(let message):
+            return message
         }
     }
 }
