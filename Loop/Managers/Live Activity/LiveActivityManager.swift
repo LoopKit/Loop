@@ -35,7 +35,7 @@ final class LiveActivityManager: LiveActivityManagerProxy {
     private var revision: UInt = 0
     private var needsInitialAdoption = true
 
-    /// PODLOAN: whether the watch loops the pod, and since when; set by the pod-loan wiring.
+    /// Whether the watch loops the pod, and since when; set by the pod-loan wiring.
     static var watchLoop: (@MainActor () -> (looping: Bool, since: Date?))?
 
     private let cobFormatter: NumberFormatter =  {
@@ -84,7 +84,7 @@ final class LiveActivityManager: LiveActivityManagerProxy {
             (GlucoseStore.glucoseSamplesDidChange, glucoseStore as AnyObject?),
             (.StatusExtensionContextChanged, nil),
             (.LiveActivitySettingsChanged, nil),
-            // PODLOAN: a loan's start and end change the Live Activity at once, while the phone runs.
+            // A loan's start and end change the Live Activity at once, while the phone runs.
             (.PumpManagerChanged, nil),
             (UIApplication.didBecomeActiveNotification, nil)
         ] {
@@ -186,7 +186,7 @@ final class LiveActivityManager: LiveActivityManagerProxy {
         let current = currentGlucose?.quantity.doubleValue(for: unit)
         let trend = currentGlucose?.trend ?? (currentGlucose == nil ? nil : statusContext?.glucoseDisplay?.trendType)
 
-        // PODLOAN: while the watch loops, the Live Activity follows the phone's status screen: the
+        // While the watch loops, the Live Activity follows the phone's status screen: the
         // reading with its time, dashes once it is 15 minutes old, no prediction, no insulin or carbs.
         let watchLoop = Self.watchLoop?()
         let watchLooping = watchLoop?.looping == true
@@ -429,7 +429,7 @@ final class LiveActivityManager: LiveActivityManagerProxy {
     }
     
     private func getBottomRow(currentGlucose: Double?, trend: GlucoseTrend?, settings: LiveActivitySettings, now: Date, delta: String, statusContext: StatusExtensionContext?, glucoseFormatter: NumberFormatter, watchLooping: Bool = false, readingDate: Date? = nil) -> [BottomRowItem] {
-        // PODLOAN: the watch's loop decides insulin, carbs, basal and the prediction; the phone shows none of
+        // The watch's loop decides insulin, carbs, basal and the prediction; the phone shows none of
         // them, nor a delta that would outlive its reading.
         let types = watchLooping ? settings.bottomRowConfiguration.filter { type in
             switch type {
@@ -470,7 +470,7 @@ final class LiveActivityManager: LiveActivityManagerProxy {
                 return BottomRowItem.generic(label: type.name(), value: delta, unit: "")
                 
             case .updatedAt:
-                // PODLOAN: while the watch loops, the reading's time, as under the phone's glucose figure.
+                // While the watch loops, the reading's time, as under the phone's glucose figure.
                 return BottomRowItem.generic(label: type.name(), value: timeFormatter.string(from: watchLooping ? (readingDate ?? now) : now), unit: "")
             }
        }

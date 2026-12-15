@@ -370,7 +370,7 @@ struct GlucoseLiveActivityConfiguration: Widget {
         _ context: ActivityViewContext<GlucoseActivityAttributes>,
         size: CGFloat = 36
     ) -> some View {
-        // PODLOAN: while the watch loops, a grey watch in place of the ring: the phone knows who loops,
+        // While the watch loops, a grey watch in place of the ring: the phone knows who loops,
         // not how the loop is going.
         if context.state.watchLooping == true {
             Image(systemName: "applewatch")
@@ -387,7 +387,7 @@ struct GlucoseLiveActivityConfiguration: Widget {
         }
     }
 
-    /// PODLOAN: while the watch loops, a reading 15 minutes old shows as dashes, as on the phone's status
+    /// While the watch loops, a reading 15 minutes old shows as dashes, as on the phone's status
     /// screen. The phone sets the stale date to that moment and iOS redraws then, without the phone running.
     private func readingGone(_ context: ActivityViewContext<GlucoseActivityAttributes>) -> Bool {
         context.state.watchLooping == true && context.isStale
