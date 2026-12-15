@@ -49,6 +49,7 @@ class SimpleBolusViewModel: ObservableObject {
         case carbEntryPersistenceFailure
         case manualGlucoseEntryPersistenceFailure
         case bolusNotDelivered
+        case entryNotSavedAfterBolus
         case infoPopup
     }
     
@@ -420,7 +421,7 @@ class SimpleBolusViewModel: ObservableObject {
                 let storedManualGlucoseSample = try await delegate.saveGlucose(sample: manualGlucoseSample)
                 self.dosingDecision?.manualGlucoseSample = storedManualGlucoseSample
             } catch {
-                self.presentAlert(.manualGlucoseEntryPersistenceFailure)
+                presentSaveFailure(.manualGlucoseEntryPersistenceFailure)
                 self.log.error("Failed to add manual glucose entry: %{public}@", String(describing: error))
                 return false
             }
@@ -439,7 +440,7 @@ class SimpleBolusViewModel: ObservableObject {
             do {
                 self.dosingDecision?.carbEntry = try await delegate.addCarbEntry(carbEntry)
             } catch {
-                self.presentAlert(.carbEntryPersistenceFailure)
+                presentSaveFailure(.carbEntryPersistenceFailure)
                 self.log.error("Failed to add carb entry: %{public}@", String(describing: error))
                 return false
             }
@@ -450,7 +451,16 @@ class SimpleBolusViewModel: ObservableObject {
         }
         return true
     }
-    
+
+    private func presentSaveFailure(_ alert: Alert) {
+        if let bolusVolume = bolus?.doubleValue(for: .internationalUnit), bolusVolume > 0 {
+            enteredBolusString = Self.doseAmountFormatter.string(from: 0.0)!
+            presentAlert(.entryNotSavedAfterBolus)
+        } else {
+            presentAlert(alert)
+        }
+    }
+
     private func presentAlert(_ alert: Alert) {
         dispatchPrecondition(condition: .onQueue(.main))
 
