@@ -294,6 +294,11 @@ struct SimpleBolusView: View {
                 title: Text("Unable to Save Manual Glucose Entry", comment: "Alert title for a manual glucose entry persistence error"),
                 message: Text("An error occurred while trying to save your manual glucose entry.", comment: "Alert message for a manual glucose entry persistence error")
             )
+        case .bolusNotDelivered:
+            return SwiftUI.Alert(
+                title: Text("Bolus Not Delivered", comment: "Alert title when the pump refused the bolus and nothing was saved"),
+                message: Text(viewModel.bolusNotDeliveredMessage ?? "")
+            )
         case .infoPopup:
             return closedLoopOffInformationalModal()
         }

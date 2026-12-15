@@ -48,10 +48,17 @@ class SimpleBolusViewModel: ObservableObject {
     enum Alert: Int {
         case carbEntryPersistenceFailure
         case manualGlucoseEntryPersistenceFailure
+        case bolusNotDelivered
         case infoPopup
     }
     
     @Published var activeAlert: Alert?
+    private(set) var bolusNotDeliveredMessage: String?
+
+    /// Overridden in tests, like `authenticate`.
+    var notifyBolusNotDelivered: (Error, Double) async throws -> Void = { error, units in
+        try await NotificationManager.sendBolusFailureNotification(for: error, units: units)
+    }
     
     enum Notice: Int {
         case carbohydrateEntryTooLarge
@@ -363,6 +370,43 @@ class SimpleBolusViewModel: ObservableObject {
             }
         }
 
+        // Deliver before saving anything. A pump that refuses the bolus leaves the
+        // screen as the user left it, with nothing written to re-enter or undo.
+        var certainBolusFailure: Error?
+        if let bolusVolume = bolus?.doubleValue(for: .internationalUnit), bolusVolume > 0 {
+            do {
+                try await delegate.enactBolus(units: bolusVolume, metadata: DoseMetadata(origin: .user, device: .phone, decisionId: dosingDecision?.id), activationType: .activationTypeFor(recommendedAmount: recommendation, bolusAmount: bolusVolume))
+                dosingDecision?.manualBolusRequested = bolusVolume
+            } catch PumpManagerError.uncertainDelivery {
+                // The pump may still deliver. Treat it as delivered here; Loop reconciles
+                // the dose at a higher level, and telling the user it failed would be worse
+                // than the reverse.
+                log.error("Bolus delivery uncertain; saving the entry as delivered")
+                dosingDecision?.manualBolusRequested = bolusVolume
+            } catch {
+                log.error("Unable to enact bolus: %{public}@", String(describing: error))
+                certainBolusFailure = error
+            }
+        }
+
+        if let certainBolusFailure {
+            let reason = (certainBolusFailure as? LocalizedError)?.errorDescription ?? certainBolusFailure.localizedDescription
+            let nothingSaved = carbQuantity == nil && manualGlucoseQuantity == nil
+                ? NSLocalizedString("Nothing has been saved.", comment: "Reassurance in the bolus-not-delivered alert when there was nothing to save")
+                : NSLocalizedString("Your entry has not been saved, so you do not need to enter it again.", comment: "Reassurance in the bolus-not-delivered alert that the carb and glucose entries were not saved")
+            let retry = NSLocalizedString("You can try again from this screen.", comment: "Instruction in the bolus-not-delivered alert")
+            bolusNotDeliveredMessage = reason + "\n\n" + nothingSaved + " " + retry
+            presentAlert(.bolusNotDelivered)
+            // As on the main bolus screen: the alert is for whoever is still watching,
+            // the notification for whoever has walked away.
+            do {
+                try await notifyBolusNotDelivered(certainBolusFailure, bolus?.doubleValue(for: .internationalUnit) ?? 0)
+            } catch {
+                log.error("Error sending bolus failure notification %{public}@", String(describing: error))
+            }
+            return false
+        }
+
         if let manualGlucoseQuantity = manualGlucoseQuantity {
             let manualGlucoseSample = NewGlucoseSample(date: saveDate,
                                                        quantity: manualGlucoseQuantity,
@@ -397,16 +441,6 @@ class SimpleBolusViewModel: ObservableObject {
             } catch {
                 self.presentAlert(.carbEntryPersistenceFailure)
                 self.log.error("Failed to add carb entry: %{public}@", String(describing: error))
-                return false
-            }
-        }
-
-        if let bolusVolume = bolus?.doubleValue(for: .internationalUnit), bolusVolume > 0 {
-            do {
-                try await delegate.enactBolus(units: bolusVolume, metadata: DoseMetadata(origin: .user, device: .phone, decisionId: dosingDecision?.id), activationType: .activationTypeFor(recommendedAmount: recommendation, bolusAmount: bolusVolume))
-                dosingDecision?.manualBolusRequested = bolusVolume
-            } catch {
-                log.error("Unable to enact bolus: %{public}@", String(describing: error))
                 return false
             }
         }

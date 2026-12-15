@@ -966,8 +966,7 @@ extension LoopAppManager: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         switch notification.request.identifier {
         // TODO: Until these notifications are converted to use the new alert system, they shall still show in the foreground
-        case LoopNotificationCategory.bolusFailure.rawValue,
-             LoopNotificationCategory.pumpBatteryLow.rawValue,
+        case LoopNotificationCategory.pumpBatteryLow.rawValue,
              LoopNotificationCategory.pumpExpired.rawValue,
              LoopNotificationCategory.pumpFault.rawValue,
              LoopNotificationCategory.remoteBolus.rawValue,
@@ -987,17 +986,6 @@ extension LoopAppManager: UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         log.default("didReceive UNNotificationResponse: %{public}@", String(describing: response))
         switch response.actionIdentifier {
-        case NotificationManager.Action.retryBolus.rawValue:
-            if  let units = response.notification.request.content.userInfo[LoopNotificationUserInfoKey.bolusAmount.rawValue] as? Double,
-                let startDate = response.notification.request.content.userInfo[LoopNotificationUserInfoKey.bolusStartDate.rawValue] as? Date,
-                let activationTypeRawValue = response.notification.request.content.userInfo[LoopNotificationUserInfoKey.bolusActivationType.rawValue] as? BolusActivationType.RawValue,
-                let activationType = BolusActivationType(rawValue: activationTypeRawValue),
-                startDate.timeIntervalSinceNow >= TimeInterval(minutes: -5)
-            {
-                analyticsServicesManager.didRetryBolus()
-                let decisionId = UUID(uuidString: response.notification.request.content.userInfo[LoopNotificationUserInfoKey.decisionId.rawValue] as? String ?? "")
-                try? await deviceDataManager?.enactBolus(units: units, metadata: DoseMetadata(origin: .user, device: .phone, decisionId: decisionId), activationType: activationType)
-            }
         case NotificationManager.Action.acknowledgeAlert.rawValue:
             let userInfo = response.notification.request.content.userInfo
             if let alertIdentifier = userInfo[LoopNotificationUserInfoKey.alertTypeID.rawValue] as? LoopKit.Alert.AlertIdentifier,
