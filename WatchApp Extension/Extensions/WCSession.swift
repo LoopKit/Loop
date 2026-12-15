@@ -19,6 +19,7 @@ enum MessageError: Error {
     case send(Error)
     /// The pump refused the bolus. The message is the phone's, ready to show.
     case bolusNotDelivered(String)
+    case carbsNotSavedAfterBolus
 }
 
 enum WCSessionMessageResult<T> {
@@ -67,6 +68,9 @@ extension WCSession {
         }
         if reply["bolusNotDelivered"] as? Bool == true {
             throw MessageError.bolusNotDelivered(reply["error"] as? String ?? "")
+        }
+        if reply["carbsNotSavedAfterBolus"] as? Bool == true {
+            throw MessageError.carbsNotSavedAfterBolus
         }
         guard let context = WatchContext(rawValue: reply as WatchContext.RawValue) else {
             log.error("sendBolusMessage: could not decode reply: %{public}@", reply)

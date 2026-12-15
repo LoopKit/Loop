@@ -284,6 +284,8 @@ extension CarbAndBolusFlow {
                     viewModel.error = .carbEntryTimeFailure
                 } catch MessageError.bolusNotDelivered(let message) {
                     viewModel.error = .bolusNotDelivered(message)
+                } catch MessageError.carbsNotSavedAfterBolus {
+                    viewModel.error = .carbsNotSavedAfterBolus
                 } catch {
                     viewModel.error = .bolusMessageSendFailure
                 }
@@ -401,6 +403,8 @@ extension CarbAndBolusFlow {
         case .bolusMessageSendFailure, .bolusNotDelivered:
             // Back to the confirmation dial, so the user can try the same bolus again.
             dismissAction = { self.bolusConfirmationProgress = 0 }
+        case .carbsNotSavedAfterBolus:
+            dismissAction = { dismiss() }
         }
 
         return SwiftUI.Alert(

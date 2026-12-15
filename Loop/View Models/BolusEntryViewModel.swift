@@ -68,6 +68,7 @@ final class BolusEntryViewModel: ObservableObject {
         case manualGlucoseEntryPersistenceFailure
         case forecastInfo
         case bolusNotDelivered
+        case carbsNotSavedAfterBolus
     }
 
     enum Notice: Equatable {
@@ -448,7 +449,12 @@ final class BolusEntryViewModel: ObservableObject {
                 self.analyticsServicesManager?.didAddCarbs(source: "Phone", isFavoriteFood: storedCarbEntry.favoriteFoodID != nil)
             } else {
                 await delegate.storeManualBolusDosingDecision(dosingDecision, withDate: now)
-                self.presentAlert(.carbEntryPersistenceFailure)
+                if amountToDeliver > 0 {
+                    enteredBolus = LoopQuantity(unit: .internationalUnit, doubleValue: 0)
+                    self.presentAlert(.carbsNotSavedAfterBolus)
+                } else {
+                    self.presentAlert(.carbEntryPersistenceFailure)
+                }
                 return false
             }
         }

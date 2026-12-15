@@ -21,6 +21,7 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
         case bolusMessageSendFailure
         /// The phone reached the pump and the pump said no.
         case bolusNotDelivered(String)
+        case carbsNotSavedAfterBolus
     }
 
     // MARK: - Published state
@@ -220,6 +221,8 @@ extension CarbAndBolusFlowViewModel.Error: LocalizedError {
             return NSLocalizedString("Bolus Failed", comment: "The title of the alert controller displayed after a bolus attempt fails")
         case .bolusNotDelivered:
             return NSLocalizedString("Bolus Not Delivered", comment: "Watch alert title when the pump refused the bolus")
+        case .carbsNotSavedAfterBolus:
+            return NSLocalizedString("Carbs Not Saved", comment: "Watch alert title when the bolus went to the pump but the carb entry could not be saved")
         }
     }
 
@@ -233,6 +236,8 @@ extension CarbAndBolusFlowViewModel.Error: LocalizedError {
             return NSLocalizedString("Make sure your iPhone is nearby and try again.", comment: "The recovery message displayed after a bolus attempt fails")
         case .bolusNotDelivered(let message):
             return message
+        case .carbsNotSavedAfterBolus:
+            return NSLocalizedString("Your bolus was sent to the pump, but your carb entry could not be saved. Add the carbs again without a bolus.", comment: "Watch alert message when the bolus went to the pump but the carb entry could not be saved")
         }
     }
 }

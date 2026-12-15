@@ -32,6 +32,8 @@ struct WatchBolusNotDeliveredError: Error {
     }
 }
 
+struct WatchCarbsNotSavedAfterBolusError: Error {}
+
 @MainActor
 final class WatchDataManager: NSObject {
 
@@ -511,7 +513,16 @@ final class WatchDataManager: NSObject {
         }
 
         if let carbEntry = bolus.carbEntry {
-            let storedCarbEntry = try await loopDataManager.addCarbEntry(carbEntry)
+            let storedCarbEntry: StoredCarbEntry
+            do {
+                storedCarbEntry = try await loopDataManager.addCarbEntry(carbEntry)
+            } catch where bolus.value > 0 {
+                log.error("Watch bolus sent but carb entry not saved: %{public}@", String(describing: error))
+                dosingDecision.carbEntry = nil
+                dosingDecision.manualBolusRequested = bolus.value
+                await loopDataManager.storeManualBolusDosingDecision(dosingDecision, withDate: bolus.startDate)
+                throw WatchCarbsNotSavedAfterBolusError()
+            }
             dosingDecision.carbEntry = storedCarbEntry
             self.analyticsServicesManager?.didAddCarbs(source: "Watch")
         } else {
@@ -638,6 +649,8 @@ extension WatchDataManager: WCSessionDelegate {
                 replyHandler(["error": "Carb entry exceeds the future-time limit", "carbEntryTimeError": true])
             } catch let error as WatchBolusNotDeliveredError {
                 replyHandler(["error": error.watchMessage, "bolusNotDelivered": true])
+            } catch is WatchCarbsNotSavedAfterBolusError {
+                replyHandler(["error": "Carb entry not saved after bolus", "carbsNotSavedAfterBolus": true])
             } catch {
                 replyHandler(["error":String(describing: error)])
             }

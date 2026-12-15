@@ -458,6 +458,12 @@ struct BolusEntryView: View {
                 title: Text("Bolus Not Delivered", comment: "Alert title when the pump reported that a bolus was not delivered"),
                 message: Text(viewModel.bolusNotDeliveredMessage ?? "")
             )
+        case .carbsNotSavedAfterBolus:
+            return SwiftUI.Alert(
+                title: Text("Carbs Not Saved", comment: "Alert title when the bolus went to the pump but the carb entry could not be saved"),
+                message: Text("Your bolus was sent to the pump, but your carb entry could not be saved. Add the carbs again without a bolus.", comment: "Alert message when the bolus went to the pump but the carb entry could not be saved"),
+                dismissButton: .default(Text("OK", comment: "Button to dismiss an alert")) { dismiss() }
+            )
         case .manualGlucoseEntryOutOfAcceptableRange:
             let acceptableLowerBound = displayGlucosePreference.format(LoopConstants.validManualGlucoseEntryRange.lowerBound)
             let acceptableUpperBound = displayGlucosePreference.format(LoopConstants.validManualGlucoseEntryRange.upperBound)
