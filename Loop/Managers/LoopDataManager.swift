@@ -941,7 +941,12 @@ extension LoopDataManager: SimpleBolusViewModelDelegate {
     
     func enactBolus(units: Double, metadata: DoseMetadata, activationType: BolusActivationType) async throws {
         let startDate = now
-        try await deliveryDelegate?.enactBolus(units: units, metadata: metadata, activationType: activationType)
+        do {
+            try await deliveryDelegate?.enactBolus(units: units, metadata: metadata, activationType: activationType)
+        } catch PumpManagerError.uncertainDelivery {
+            lastManualBolus = LastManualBolus(amount: units, startDate: startDate)
+            throw PumpManagerError.uncertainDelivery
+        }
         lastManualBolus = LastManualBolus(amount: units, startDate: startDate)
     }
     
