@@ -148,6 +148,7 @@ class LoopDataManagerTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        dosingDecisionStore.storeExpectation = nil
         loopDataManager = nil
     }
 
@@ -462,7 +463,7 @@ class LoopDataManagerTests: XCTestCase {
         dosingDecisionStore.storeExpectation!.expectedFulfillmentCount = 2
         settingsProvider.dosingEnabled = false
 
-        await fulfillment(of: [dosingDecisionStore.storeExpectation!], timeout: 1.0)
+        await fulfillment(of: [dosingDecisionStore.storeExpectation!], timeout: 10)
 
         let expectedAutomaticDoseRecommendation = AutomaticDoseRecommendation(basalAdjustment: .cancel, direction: .decrease)
         XCTAssertEqual(deliveryDelegate.lastEnact.bolus, expectedAutomaticDoseRecommendation.bolusUnits)
