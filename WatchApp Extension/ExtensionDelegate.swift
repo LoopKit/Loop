@@ -303,6 +303,13 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
             }
         }
 
+        // When only the phone feeds the face, the glance complications are saved and asked for now: the wait below
+        // is a timer, and watchOS suspends the app before it ends.
+        if GlanceComplicationPublisher.phoneFeedsTheFace(self) {
+            ComplicationPublisher.publish(from: loopManager)
+            GlanceComplicationPublisher.publish(from: self)
+        }
+
         // A reading the phone hasn't looped on yet waits briefly for the phone's context, so each reading costs one reload.
         if isAwaitingLoopCycle {
             if pendingComplicationReload == nil {

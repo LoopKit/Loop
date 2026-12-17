@@ -171,8 +171,18 @@ final class WatchDataManager: NSObject {
     /// The glucose the last loop cycle ran on.
     private var lastCycleGlucoseDate: Date?
 
-    private let minTrendDrift: Double = 20
+    /// The watch complication's urgent push goes when the glucose has moved this far from the last one pushed.
+    /// Apple allows about 50 a day; 15 mg/dL gave 31 a day while awake (median, 39 at the 90th percentile).
+    private let minTrendDrift: Double = 15
     private lazy var minTrendUnit = LoopUnit.milligramsPerDeciliter
+
+    /// The night the complication rests in: the window of a scheduled glucose alert profile that runs past
+    /// midnight, whatever its name; without one, 23:00–07:00.
+    private var complicationNight: GlucoseAlertScheduleSettings {
+        deviceManager.glucoseAlertManager.profiles.dropFirst().map(\.scheduleSettings).first {
+            $0.enabled && !$0.activeDays.isEmpty && $0.stopMinuteOfDay < $0.startMinuteOfDay
+        } ?? GlucoseAlertScheduleSettings(enabled: true, activeDays: Set(0...6), startMinuteOfDay: 23 * 60, stopMinuteOfDay: 7 * 60)
+    }
 
     private func sendSettingsIfNeeded() {
         let userInfo = LoopSettingsUserInfo(
@@ -289,16 +299,19 @@ final class WatchDataManager: NSObject {
         let complicationShouldUpdate: Bool
         updateBedtimeIfNeeded()
 
-        if let lastContext = lastComplicationContext,
-            let lastGlucose = lastContext.glucose, let lastGlucoseDate = lastContext.glucoseDate,
-            let newGlucose = context.glucose, let newGlucoseDate = context.glucoseDate
-        {
-            let enoughTimePassed = newGlucoseDate.timeIntervalSince(lastGlucoseDate) >= session.complicationUserInfoTransferInterval(bedtime: bedtime)
-            let enoughTrendDrift = abs(newGlucose.doubleValue(for: minTrendUnit) - lastGlucose.doubleValue(for: minTrendUnit)) >= minTrendDrift
-
-            complicationShouldUpdate = enoughTimePassed || enoughTrendDrift
+        // The urgent push wakes the watch app at once. The ordinary update keeps it current; the push is kept
+        // for a glucose that moved, and none goes at night.
+        if complicationNight.isActive(at: Date()) {
+            complicationShouldUpdate = false
+        } else if let newGlucose = context.glucose {
+            if let lastGlucose = lastComplicationContext?.glucose {
+                complicationShouldUpdate = abs(newGlucose.doubleValue(for: minTrendUnit) - lastGlucose.doubleValue(for: minTrendUnit)) >= minTrendDrift
+            } else {
+                complicationShouldUpdate = true
+            }
         } else {
-            complicationShouldUpdate = true
+            // No reading: nothing for the face to show sooner.
+            complicationShouldUpdate = false
         }
 
         // Until the loop has run on this reading, the context carries the previous loop's time; the complication waits for the one sent after the cycle.
@@ -380,6 +393,10 @@ final class WatchDataManager: NSObject {
 
         context.isClosedLoop = deviceManager.isAutomaticDosingActive
         context.isOnboardingCompleted = deviceManager.cgmManager?.isOnboarded == true && deviceManager.pumpManager?.isOnboarded == true
+        let night = complicationNight
+        context.complicationNightStart = night.startMinuteOfDay
+        context.complicationNightStop = night.stopMinuteOfDay
+        context.complicationNightDays = night.activeDays.sorted()
         context.deviceIssue = deviceManager.cgmManager == nil || deviceManager.cgmManager?.isInoperable == true || deviceManager.cgmManager?.inSignalLoss == true || deviceManager.pumpManager == nil || deviceManager.pumpManager?.isInoperable == true || deviceManager.pumpManager?.inSignalLoss == true || deviceManager.hasBluetoothIssue
 
         context.potentialCarbEntry = potentialCarbEntry

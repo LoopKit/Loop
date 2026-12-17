@@ -75,6 +75,12 @@ public final class WatchContext: RawRepresentable {
     public var deviceIssue: Bool?
     public var isOnboardingCompleted: Bool?
 
+    /// The night the watch complication rests in, set on the phone: minutes from midnight, and the weekdays
+    /// (0 = Sunday) a night starts on.
+    public var complicationNightStart: Int?
+    public var complicationNightStop: Int?
+    public var complicationNightDays: [Int]?
+
     public init(
         creationDate: Date = Date(),
         glucose: LoopQuantity? = nil,
@@ -142,6 +148,9 @@ public final class WatchContext: RawRepresentable {
         isClosedLoop = rawValue["cl"] as? Bool
         deviceIssue = rawValue["di"] as? Bool
         isOnboardingCompleted = rawValue["oc"] as? Bool
+        complicationNightStart = rawValue["cns"] as? Int
+        complicationNightStop = rawValue["cne"] as? Int
+        complicationNightDays = rawValue["cnd"] as? [Int]
 
         if let unitString = rawValue["gu"] as? String {
             displayGlucoseUnit = LoopUnit(from: unitString)
@@ -212,6 +221,9 @@ public final class WatchContext: RawRepresentable {
         raw["cl"] = isClosedLoop
         raw["di"] = deviceIssue
         raw["oc"] = isOnboardingCompleted
+        raw["cns"] = complicationNightStart
+        raw["cne"] = complicationNightStop
+        raw["cnd"] = complicationNightDays
 
         raw["cgmManagerState"] = cgmManagerState
         raw["cgmConfiguration"] = cgmConfiguration
@@ -257,6 +269,11 @@ public final class WatchContext: RawRepresentable {
 extension WatchContext {
     public func shouldReplace(_ other: WatchContext) -> Bool {
         if let date = self.glucoseDate, let otherDate = other.glucoseDate {
+            // For the same reading, a context from before the loop ran does not replace the one from after: the
+            // phone sends both, and they can arrive in either order.
+            if date == otherDate, let loop = loopLastRunDate, let otherLoop = other.loopLastRunDate, loop < otherLoop {
+                return false
+            }
             return date >= otherDate
         } else {
             return true

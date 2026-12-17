@@ -42,6 +42,9 @@ struct GlanceComplicationSnapshot: Codable, Equatable {
     var freshUntil: Date?
     var agingUntil: Date?
 
+    /// The night the complication rests in, from the phone; nil before the phone has sent one.
+    var night: ComplicationNight?
+
     enum BGRange: String, Codable { case low, inRange, high }
 
     static let dash = "—"
@@ -272,4 +275,26 @@ extension GlanceComplicationSnapshot {
 enum GlanceComplicationKind {
     static func kind(_ shape: GlanceOption.Shape) -> String { "LoopGlance." + shape.rawValue }
     static let all = GlanceOption.Shape.allCases.map(kind)
+}
+
+/// The hours the person sleeps, as the phone sets them: minutes from midnight, and the weekdays (0 = Sunday) a
+/// night starts on. A night may run past midnight.
+struct ComplicationNight: Codable, Equatable {
+    var startMinute: Int
+    var stopMinute: Int
+    var days: [Int]
+
+    static let fallback = ComplicationNight(startMinute: 23 * 60, stopMinute: 7 * 60, days: Array(0...6))
+
+    func contains(_ date: Date, calendar: Calendar = .current) -> Bool {
+        guard !days.isEmpty else { return false }
+        let parts = calendar.dateComponents([.weekday, .hour, .minute], from: date)
+        let weekday = (parts.weekday ?? 1) - 1
+        let minute = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+        if startMinute < stopMinute {
+            return days.contains(weekday) && minute >= startMinute && minute < stopMinute
+        }
+        if minute >= startMinute { return days.contains(weekday) }
+        return days.contains((weekday + 6) % 7) && minute < stopMinute
+    }
 }

@@ -89,6 +89,20 @@ final class LoanContextPrecedenceTests: XCTestCase {
         XCTAssertFalse(older.shouldReplace(newer))
     }
 
+    /// The phone sends one context before its loop runs on a reading and one after, and they can arrive in either
+    /// order: the one from before the loop does not replace the one from after.
+    func testForTheSameReadingTheNewerLoopTimeIsKept() {
+        let t = Date()
+        let beforeTheLoop = context(glucose: 143, at: t)
+        beforeTheLoop.loopLastRunDate = t.addingTimeInterval(-.minutes(5))
+        let afterTheLoop = context(glucose: 143, at: t)
+        afterTheLoop.loopLastRunDate = t.addingTimeInterval(2)
+
+        XCTAssertFalse(beforeTheLoop.shouldReplace(afterTheLoop))
+        XCTAssertTrue(afterTheLoop.shouldReplace(beforeTheLoop))
+        XCTAssertTrue(afterTheLoop.shouldReplace(afterTheLoop), "a later context with the same loop time replaces")
+    }
+
     private func override(needs scale: Double) -> TemporaryScheduleOverride {
         TemporaryScheduleOverride(context: .custom,
                                   settings: TemporaryPresetSettings(unit: unit, targetRange: nil, insulinNeedsScaleFactor: scale),

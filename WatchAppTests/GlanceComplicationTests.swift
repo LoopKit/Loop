@@ -358,4 +358,75 @@ final class GlanceComplicationTests: XCTestCase {
         XCTAssertTrue(GlanceReloadPolicy.attached(at: now.addingTimeInterval(9), sensorLinkUp: now, inLoan: true))
         XCTAssertFalse(GlanceReloadPolicy.attached(at: now.addingTimeInterval(36), sensorLinkUp: now, inLoan: true))
     }
+
+    // MARK: - Fed by the phone (no sensor link on the watch)
+
+    /// With no link of its own the app runs only when the phone's data arrives, and a request made then is free:
+    /// any saved change the face has not drawn is asked for at once.
+    func testFedByThePhoneAnUnbuiltChangeIsAskedAtOnce() {
+        var policy = GlanceReloadPolicy()
+        _ = policy.save(reading(140), at: now)
+        let plan = policy.plan(now: now, inFront: false, opened: false, sensorLinkUp: nil, inLoan: false,
+                               lastRenderAt: now.addingTimeInterval(-300))
+        XCTAssertEqual(plan?.reason, "phone")
+        XCTAssertEqual(offset(plan?.at, from: now), 0, accuracy: 0.001)
+        XCTAssertNil(policy.plan(now: now.addingTimeInterval(3), inFront: false, opened: false, sensorLinkUp: nil,
+                                 inLoan: false, lastRenderAt: now.addingTimeInterval(0.5)), "drawn since it was saved")
+    }
+
+    /// The phone's updates arrive two or three within a second. One that lands while a request is out is asked for
+    /// at that request's check, unless the build already drew it.
+    func testAChangeDuringARequestIsAskedAtItsCheck() {
+        var policy = GlanceReloadPolicy()
+        _ = policy.save(reading(140), at: now)
+        policy.asked(at: now)
+        _ = policy.save(reading(140, iob: "2.0"), at: now.addingTimeInterval(1.0))
+        XCTAssertNil(policy.plan(now: now.addingTimeInterval(1.0), inFront: false, opened: false, sensorLinkUp: nil,
+                                 inLoan: false, lastRenderAt: now.addingTimeInterval(0.4)), "the first is still out")
+        let check = now.addingTimeInterval(GlanceReloadPolicy.renderCheck)
+        XCTAssertEqual(policy.plan(now: check, inFront: false, opened: false, sensorLinkUp: nil, inLoan: false,
+                                   lastRenderAt: now.addingTimeInterval(0.4))?.reason, "phone", "built before the change")
+        XCTAssertNil(policy.plan(now: check, inFront: false, opened: false, sensorLinkUp: nil, inLoan: false,
+                                 lastRenderAt: now.addingTimeInterval(1.2)), "built after it")
+    }
+
+    /// Nothing is asked at night, in a loan, or while the watch's own sensor link is recent.
+    func testThePhoneFeedAsksNothingAtNightInALoanOrWithARecentLink() {
+        var policy = GlanceReloadPolicy()
+        _ = policy.save(reading(140), at: now)
+        let last = now.addingTimeInterval(-300)
+        XCTAssertNil(policy.plan(now: now, inFront: false, opened: false, sensorLinkUp: nil, inLoan: false,
+                                 lastRenderAt: last, night: true))
+        XCTAssertNil(policy.plan(now: now, inFront: false, opened: false, sensorLinkUp: nil, inLoan: true,
+                                 lastRenderAt: last))
+        XCTAssertNil(policy.plan(now: now, inFront: false, opened: false, sensorLinkUp: now.addingTimeInterval(-120),
+                                 inLoan: false, lastRenderAt: last))
+        XCTAssertEqual(policy.plan(now: now, inFront: false, opened: false, sensorLinkUp: now.addingTimeInterval(-900),
+                                   inLoan: false, lastRenderAt: last)?.reason, "phone")
+    }
+
+    // MARK: - The night
+
+    private var utc: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }
+
+    /// 2026-12-16 was a Wednesday.
+    private func at(_ hour: Int, _ minute: Int = 0, day: Int = 16) -> Date {
+        utc.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
+    }
+
+    func testTheNightRunsPastMidnight() {
+        let night = ComplicationNight.fallback
+        XCTAssertFalse(night.contains(at(22, 59), calendar: utc))
+        XCTAssertTrue(night.contains(at(23), calendar: utc))
+        XCTAssertTrue(night.contains(at(3, day: 17), calendar: utc))
+        XCTAssertFalse(night.contains(at(7, day: 17), calendar: utc))
+        // A night set for Wednesdays only covers Thursday's early hours, not Wednesday's.
+        let wednesdays = ComplicationNight(startMinute: 22 * 60, stopMinute: 6 * 60, days: [3])
+        XCTAssertTrue(wednesdays.contains(at(2, day: 17), calendar: utc))
+        XCTAssertFalse(wednesdays.contains(at(2), calendar: utc))
+    }
 }

@@ -7,8 +7,9 @@
 //  `glanceData`; otherwise the phone's context, which on next-dev carries the watch's own G7 reading. So a
 //  complication never disagrees with the Start screen. Published at every wake — each landed cycle
 //  during a loan, each context update otherwise. Every change is saved; WidgetKit is asked to redraw
-//  by GlanceReloadPolicy, which spends watchOS's one free refresh per 300 s on the reading. Each request
-//  reloads the Glucose Graph and Loop Status complications too, which then ask for nothing of their own.
+//  by GlanceReloadPolicy: with a sensor or pod link of the watch's own, watchOS's one free refresh per 300 s
+//  goes on the reading; when only the phone feeds the face, every saved change is asked for at once. Each
+//  request reloads the Glucose Graph and Loop Status complications too, which then ask for nothing of their own.
 //
 
 import Foundation
@@ -31,10 +32,12 @@ enum GlanceComplicationPublisher {
 
         if let session = delegate.stockLoopSession, session.loanController.isLoanActive,
            let data = session.stack.loopManager.glanceData {
+            let loanNight = night(context)
             session.stack.loopManager.glanceCarbsOnBoard { cob in
                 Task { @MainActor in
-                    store(snapshot(loan: data, cob: cob, unit: unit, now: Date()), source: "watch loop", onOpen: onOpen,
-                          sensorLinkUp: sensorLinkUp(delegate))
+                    var loanSnapshot = snapshot(loan: data, cob: cob, unit: unit, now: Date())
+                    loanSnapshot.night = loanNight
+                    store(loanSnapshot, source: "watch loop", onOpen: onOpen, sensorLinkUp: sensorLinkUp(delegate))
                 }
             }
             return
@@ -45,8 +48,14 @@ enum GlanceComplicationPublisher {
               source: "phone context", onOpen: onOpen, sensorLinkUp: sensorLinkUp(delegate))
     }
 
-    /// When the watch's G7 link last came up: a background reload is free only while the app holds a
-    /// Bluetooth connection, and not in its first moments (see GlanceReloadPolicy.linkSettle).
+    /// The phone feeds the face: the watch holds no loan and has had no sensor link of its own lately.
+    @MainActor static func phoneFeedsTheFace(_ delegate: ExtensionDelegate) -> Bool {
+        GlanceReloadPolicy.phoneFeeds(now: Date(), inLoan: delegate.stockLoopSession?.loanController.isLoanActive == true,
+                                      sensorLinkUp: sensorLinkUp(delegate))
+    }
+
+    /// When the watch's G7 link last came up: with a link of its own, a background reload is free only while the
+    /// app holds a Bluetooth connection, and not in its first moments (see GlanceReloadPolicy.linkSettle).
     @MainActor static func sensorLinkUp(_ delegate: ExtensionDelegate) -> Date? {
         watchCGMLastConnection(delegate.stockLoopSession?.stack.loopManager.cgmManager)
     }
@@ -98,7 +107,15 @@ enum GlanceComplicationPublisher {
         s.tempText = context.lastNetTempBasalDose.map { String(format: "%+.2f", $0) }
         s.overrideLabel = WatchLoopManager.overrideLabel(for: override)
         s.overrideSymbol = WatchLoopManager.overrideSymbol(for: override)
+        s.night = night(context)
         return s
+    }
+
+    /// The night the phone set for the complication.
+    static func night(_ context: WatchContext?) -> ComplicationNight? {
+        guard let context, let start = context.complicationNightStart, let stop = context.complicationNightStop,
+              let days = context.complicationNightDays else { return nil }
+        return ComplicationNight(startMinute: start, stopMinute: stop, days: days)
     }
 
     /// The glance's colour rule (GlanceViewModel.activeState): low below the suspend threshold (70 if
@@ -130,9 +147,10 @@ enum GlanceComplicationPublisher {
         let changed = policy.save(snapshot, at: now)
         if changed { snapshot.save() }
         let lastRender = GlanceComplicationSnapshot.lastServed()
+        let night = (snapshot.night ?? .fallback).contains(now)
         let plan = policy.plan(now: now, inFront: inFront, opened: onOpen && inFront, sensorLinkUp: sensorLinkUp,
-                               inLoan: inLoan, lastRenderAt: lastRender)
-        if let plan { schedule(plan.at, sensorLinkUp: sensorLinkUp, inLoan: inLoan, retry: false) }
+                               inLoan: inLoan, lastRenderAt: lastRender, night: night)
+        if let plan { schedule(plan.at, sensorLinkUp: sensorLinkUp, inLoan: inLoan, night: night, retry: false) }
 
         // Requested vs served redraws, and how old the shown values are. Only when something happened:
         // the glance republishes on every 2 s repaint while it is on screen, and a wake publishes many
@@ -154,27 +172,28 @@ enum GlanceComplicationPublisher {
 
     /// Asks WidgetKit at `at`, keeping the process up until then (a few seconds at most: the windows are the
     /// sensor link and, in a loan, the pod exchange right after it).
-    @MainActor private static func schedule(_ at: Date, sensorLinkUp: Date?, inLoan: Bool, retry: Bool) {
+    @MainActor private static func schedule(_ at: Date, sensorLinkUp: Date?, inLoan: Bool, night: Bool, retry: Bool) {
         let wait = at.timeIntervalSinceNow
-        guard wait > 0.05 else { fire(sensorLinkUp: sensorLinkUp, inLoan: inLoan, retry: retry); return }
+        guard wait > 0.05 else { fire(sensorLinkUp: sensorLinkUp, inLoan: inLoan, night: night, retry: retry); return }
         if let pending = pendingAt, pending <= at { return }
         pendingAt = at
         let release = holdProcess(reason: "glance complication request", upTo: wait + 1)
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
             pendingAt = nil
-            fire(sensorLinkUp: sensorLinkUp, inLoan: inLoan, retry: retry)
+            fire(sensorLinkUp: sensorLinkUp, inLoan: inLoan, night: night, retry: retry)
             release()
         }
     }
 
     /// Plans again at the moment (the widget may have built meanwhile), asks, and looks again a moment later:
     /// a build confirms the request and starts the daemon's 300-s period from it; no build means refused, and the
-    /// cycle's next window gets one more try.
-    @MainActor private static func fire(sensorLinkUp: Date?, inLoan: Bool, retry: Bool) {
+    /// cycle's next window gets one more try. A change saved after the build is planned again then: the phone's
+    /// updates arrive two or three within a second, and only one request can be out at a time.
+    @MainActor private static func fire(sensorLinkUp: Date?, inLoan: Bool, night: Bool, retry: Bool) {
         let now = Date()
         let inFront = WKApplication.shared().applicationState == .active
         guard let plan = policy.plan(now: now, inFront: inFront, opened: false, sensorLinkUp: sensorLinkUp,
-                                     inLoan: inLoan, lastRenderAt: GlanceComplicationSnapshot.lastServed()),
+                                     inLoan: inLoan, lastRenderAt: GlanceComplicationSnapshot.lastServed(), night: night),
               plan.at.timeIntervalSince(now) <= 0.05 else { return }
         (GlanceComplicationKind.all + LoopComplicationKind.all).forEach { WidgetCenter.shared.reloadTimelines(ofKind: $0) }
         policy.asked(at: now)
@@ -183,19 +202,20 @@ enum GlanceComplicationPublisher {
         DispatchQueue.main.asyncAfter(deadline: .now() + GlanceReloadPolicy.renderCheck) {
             defer { release() }
             let lastRender = GlanceComplicationSnapshot.lastServed()
+            let later = Date()
+            let again = inFront ? nil : policy.plan(now: later, inFront: false, opened: false, sensorLinkUp: sensorLinkUp,
+                                                    inLoan: inLoan, lastRenderAt: lastRender, night: night)
             if let lastRender, lastRender >= now {
                 policy.confirmed(at: now, attached: attached)
+                if let again { schedule(again.at, sensorLinkUp: sensorLinkUp, inLoan: inLoan, night: night, retry: false) }
                 return
             }
-            let later = Date()
-            guard !inFront, !retry,
-                  let again = policy.plan(now: later, inFront: false, opened: false, sensorLinkUp: sensorLinkUp,
-                                          inLoan: inLoan, lastRenderAt: lastRender) else {
+            guard !retry, let again else {
                 SportLog.event("complication", "glance request not built — waits for the next reading")
                 return
             }
             SportLog.event("complication", String(format: "glance request not built — one more try in %.1f s", again.at.timeIntervalSince(later)))
-            schedule(again.at, sensorLinkUp: sensorLinkUp, inLoan: inLoan, retry: true)
+            schedule(again.at, sensorLinkUp: sensorLinkUp, inLoan: inLoan, night: night, retry: true)
         }
     }
 
@@ -229,6 +249,11 @@ enum GlanceComplicationPublisher {
 /// In the background, a change goes at the first connected moment 300.1 s after our last confirmed request; a
 /// refused one gets one more try in the cycle's next window, then waits for the next reading. In front, a request
 /// goes only when the face is behind on the reading, so opening the app does not spend the next reading's slot.
+///
+/// When only the phone feeds the face (the phone has the sensor, no loan), the app runs when the phone's data
+/// arrives: its urgent push, or an ordinary update when watchOS hands one over. A request made in that moment was
+/// free every time on 2026-12-17 (watchOS build 24S132, about 40 requests, the daemon's "containerApp" exemption),
+/// so any unbuilt change is asked for at once. Not at night.
 struct GlanceReloadPolicy {
     /// The daemon's 300-s period, plus a margin.
     static let minimumSpacing: TimeInterval = 300.1
@@ -242,6 +267,8 @@ struct GlanceReloadPolicy {
     static let podEnd: TimeInterval = 15.0
     /// A granted reload builds within about a second; after this, no build means refused.
     static let renderCheck: TimeInterval = 2.5
+    /// The watch's own sensor link counts as gone after this long without one: the phone feeds the face.
+    static let ownLinkQuiet: TimeInterval = 10 * 60
 
     private(set) var lastSaved: GlanceComplicationSnapshot?
     /// When the saved snapshot last changed.
@@ -284,8 +311,14 @@ struct GlanceReloadPolicy {
         return (s >= 0 && s <= linkEnd + 0.3) || (inLoan && s >= podStart && s <= podEnd)
     }
 
+    /// The phone feeds the face: the watch holds no loan and has had no sensor link of its own for `ownLinkQuiet`.
+    static func phoneFeeds(now: Date, inLoan: Bool, sensorLinkUp: Date?) -> Bool {
+        !inLoan && (sensorLinkUp.map { now.timeIntervalSince($0) > ownLinkQuiet } ?? true)
+    }
+
     /// When to ask, and why; nil = not now and not in this cycle's windows.
-    func plan(now: Date, inFront: Bool, opened: Bool, sensorLinkUp: Date?, inLoan: Bool, lastRenderAt: Date?) -> (at: Date, reason: String)? {
+    func plan(now: Date, inFront: Bool, opened: Bool, sensorLinkUp: Date?, inLoan: Bool, lastRenderAt: Date?,
+              night: Bool = false) -> (at: Date, reason: String)? {
         // One request at a time: the last one's build check decides what follows it.
         if let askedAt, now.timeIntervalSince(askedAt) < Self.renderCheck - 0.2 { return nil }
         // In front a reload is free and has its own allowance (a foreground grant does not delay the next
@@ -294,13 +327,16 @@ struct GlanceReloadPolicy {
             guard behind(lastRenderAt: lastRenderAt) else { return nil }
             return (now, opened ? "opened" : "free")
         }
-        guard behind(lastRenderAt: lastRenderAt), let linkUp = sensorLinkUp else { return nil }
-        let reason = lastRenderAt == nil ? "first" : "changed"
-        let earliest = max(now, lastConfirmedAt.map { $0.addingTimeInterval(Self.minimumSpacing) } ?? now)
-        for (a, b) in Self.windows(inLoan: inLoan) {
-            let t = max(earliest, linkUp.addingTimeInterval(a))
-            if t <= linkUp.addingTimeInterval(b) { return (t, reason) }
+        guard behind(lastRenderAt: lastRenderAt) else { return nil }
+        if let linkUp = sensorLinkUp {
+            let reason = lastRenderAt == nil ? "first" : "changed"
+            let earliest = max(now, lastConfirmedAt.map { $0.addingTimeInterval(Self.minimumSpacing) } ?? now)
+            for (a, b) in Self.windows(inLoan: inLoan) {
+                let t = max(earliest, linkUp.addingTimeInterval(a))
+                if t <= linkUp.addingTimeInterval(b) { return (t, reason) }
+            }
         }
-        return nil
+        guard Self.phoneFeeds(now: now, inLoan: inLoan, sensorLinkUp: sensorLinkUp), !night else { return nil }
+        return (now, "phone")
     }
 }
