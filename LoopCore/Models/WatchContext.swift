@@ -37,6 +37,8 @@ public final class WatchContext: RawRepresentable {
     public var glucoseIsDisplayOnly: Bool?
     public var glucoseWasUserEntered: Bool?
     public var glucoseSyncIdentifier: String?
+    /// The name of the device the reading came from, such as its sensor.
+    public var glucoseDeviceName: String?
 
     public var predictedGlucose: WatchPredictedGlucose?
     public var eventualGlucose: LoopQuantity? {
@@ -63,9 +65,21 @@ public final class WatchContext: RawRepresentable {
     /// The CGM's `SharedPluginConfiguration`, for a watch that reads the sensor itself.
     public var cgmConfiguration: SharedPluginConfiguration.RawValue?
 
+    /// Sport Mode: whether the phone's pump has a device to lend (false after a pod is deactivated,
+    /// until a new one is paired). nil from a phone that does not say.
+    public var pumpHasDevice: Bool?
+    /// The pump manager's title, for the watch's words about it. Sent with `pumpHasDevice`.
+    public var pumpTitle: String?
+
     public var isClosedLoop: Bool?
     public var deviceIssue: Bool?
     public var isOnboardingCompleted: Bool?
+
+    /// The night the watch complication rests in, set on the phone: minutes from midnight, and the weekdays
+    /// (0 = Sunday) a night starts on.
+    public var complicationNightStart: Int?
+    public var complicationNightStop: Int?
+    public var complicationNightDays: [Int]?
 
     public init(
         creationDate: Date = Date(),
@@ -134,6 +148,9 @@ public final class WatchContext: RawRepresentable {
         isClosedLoop = rawValue["cl"] as? Bool
         deviceIssue = rawValue["di"] as? Bool
         isOnboardingCompleted = rawValue["oc"] as? Bool
+        complicationNightStart = rawValue["cns"] as? Int
+        complicationNightStop = rawValue["cne"] as? Int
+        complicationNightDays = rawValue["cnd"] as? [Int]
 
         if let unitString = rawValue["gu"] as? String {
             displayGlucoseUnit = LoopUnit(from: unitString)
@@ -156,6 +173,7 @@ public final class WatchContext: RawRepresentable {
         glucoseIsDisplayOnly = rawValue["gdo"] as? Bool
         glucoseWasUserEntered = rawValue["gue"] as? Bool
         glucoseSyncIdentifier = rawValue["gs"] as? String
+        glucoseDeviceName = rawValue["gdn"] as? String
         iob = rawValue["iob"] as? Double
         if let data = rawValue["rl"] as? Data {
             reservoirLevel = try? JSONDecoder().decode(ReservoirLevel.self, from: data)
@@ -183,6 +201,8 @@ public final class WatchContext: RawRepresentable {
 
         cgmManagerState = rawValue["cgmManagerState"] as? CGMManager.RawStateValue
         cgmConfiguration = rawValue["cgmConfiguration"] as? SharedPluginConfiguration.RawValue
+        pumpHasDevice = rawValue["phd"] as? Bool
+        pumpTitle = rawValue["ptl"] as? String
 
         if let rawValue = rawValue["pg"] as? WatchPredictedGlucose.RawValue {
             predictedGlucose = WatchPredictedGlucose(rawValue: rawValue)
@@ -201,9 +221,14 @@ public final class WatchContext: RawRepresentable {
         raw["cl"] = isClosedLoop
         raw["di"] = deviceIssue
         raw["oc"] = isOnboardingCompleted
+        raw["cns"] = complicationNightStart
+        raw["cne"] = complicationNightStop
+        raw["cnd"] = complicationNightDays
 
         raw["cgmManagerState"] = cgmManagerState
         raw["cgmConfiguration"] = cgmConfiguration
+        raw["phd"] = pumpHasDevice
+        raw["ptl"] = pumpTitle
 
         raw["cob"] = cob
 
@@ -222,6 +247,7 @@ public final class WatchContext: RawRepresentable {
         raw["gdo"] = glucoseIsDisplayOnly
         raw["gue"] = glucoseWasUserEntered
         raw["gs"] = glucoseSyncIdentifier
+        raw["gdn"] = glucoseDeviceName
         raw["iob"] = iob
         raw["ld"] = loopLastRunDate
         raw["rl"] = reservoirLevel.flatMap { try? JSONEncoder().encode($0) }
@@ -243,6 +269,11 @@ public final class WatchContext: RawRepresentable {
 extension WatchContext {
     public func shouldReplace(_ other: WatchContext) -> Bool {
         if let date = self.glucoseDate, let otherDate = other.glucoseDate {
+            // For the same reading, a context from before the loop ran does not replace the one from after: the
+            // phone sends both, and they can arrive in either order.
+            if date == otherDate, let loop = loopLastRunDate, let otherLoop = other.loopLastRunDate, loop < otherLoop {
+                return false
+            }
             return date >= otherDate
         } else {
             return true

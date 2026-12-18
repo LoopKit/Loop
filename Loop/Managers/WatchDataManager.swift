@@ -21,14 +21,19 @@ enum WatchDataManagerError: Error {
 @MainActor
 final class WatchDataManager: NSObject {
 
-    private unowned let deviceManager: DeviceDataManager
-    private unowned let settingsManager: SettingsManager
-    private unowned let loopDataManager: LoopDataManager
+    unowned let deviceManager: DeviceDataManager   // read by the pod-loan wiring extension
+    unowned let settingsManager: SettingsManager   // read by the pod-loan wiring extension
+    unowned let loopDataManager: LoopDataManager   // read by the pod-loan wiring extension
     private unowned let carbStore: CarbStore
     private unowned let glucoseStore: GlucoseStore
     private unowned let analyticsServicesManager: AnalyticsServicesManager?
-    private unowned let temporaryPresetsManager: TemporaryPresetsManager
+    unowned let temporaryPresetsManager: TemporaryPresetsManager   // read by the pod-loan wiring extension
     private unowned let alertManager: AlertManager
+
+    // MARK: - Pod loan (stored state only — the behaviour is in WatchDataManager+PodLoan.swift)
+
+    var reclaimBackgroundTask: UIBackgroundTaskIdentifier = .invalid   // held across a pod-loan take-back and its settle
+    private(set) lazy var podLoanController: PodLoanPhoneController = makePodLoanController()   // pod-loan dependency wiring in PodLoanPhoneController+Wiring.swift
 
     init(
         deviceManager: DeviceDataManager,
@@ -59,9 +64,11 @@ final class WatchDataManager: NSObject {
         NotificationCenter.default.addObserver(self, selector: #selector(loopCycleCompleted), name: .LoopCycleCompleted, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(pumpManagerChanged), name: .PumpManagerChanged, object: deviceManager)
 
+        wireLoopFailureSuppressionGate()
         watchSession?.delegate = self
         watchSession?.activate()
 
+        podLoanStartup()
         pumpManagerChanged()
     }
 
@@ -141,6 +148,8 @@ final class WatchDataManager: NSObject {
             return
         }
 
+        podLoanConsiderRefresh(for: updateContext)
+
         // Any update context should trigger a watch update
         sendWatchContextIfNeeded()
 
@@ -162,8 +171,18 @@ final class WatchDataManager: NSObject {
     /// The glucose the last loop cycle ran on.
     private var lastCycleGlucoseDate: Date?
 
-    private let minTrendDrift: Double = 20
+    /// The watch complication's urgent push goes when the glucose has moved this far from the last one pushed.
+    /// Apple allows about 50 a day; 15 mg/dL gave 31 a day while awake (median, 39 at the 90th percentile).
+    private let minTrendDrift: Double = 15
     private lazy var minTrendUnit = LoopUnit.milligramsPerDeciliter
+
+    /// The night the complication rests in: the window of a scheduled glucose alert profile that runs past
+    /// midnight, whatever its name; without one, 23:00–07:00.
+    private var complicationNight: GlucoseAlertScheduleSettings {
+        deviceManager.glucoseAlertManager.profiles.dropFirst().map(\.scheduleSettings).first {
+            $0.enabled && !$0.activeDays.isEmpty && $0.stopMinuteOfDay < $0.startMinuteOfDay
+        } ?? GlucoseAlertScheduleSettings(enabled: true, activeDays: Set(0...6), startMinuteOfDay: 23 * 60, stopMinuteOfDay: 7 * 60)
+    }
 
     private func sendSettingsIfNeeded() {
         let userInfo = LoopSettingsUserInfo(
@@ -280,16 +299,19 @@ final class WatchDataManager: NSObject {
         let complicationShouldUpdate: Bool
         updateBedtimeIfNeeded()
 
-        if let lastContext = lastComplicationContext,
-            let lastGlucose = lastContext.glucose, let lastGlucoseDate = lastContext.glucoseDate,
-            let newGlucose = context.glucose, let newGlucoseDate = context.glucoseDate
-        {
-            let enoughTimePassed = newGlucoseDate.timeIntervalSince(lastGlucoseDate) >= session.complicationUserInfoTransferInterval(bedtime: bedtime)
-            let enoughTrendDrift = abs(newGlucose.doubleValue(for: minTrendUnit) - lastGlucose.doubleValue(for: minTrendUnit)) >= minTrendDrift
-
-            complicationShouldUpdate = enoughTimePassed || enoughTrendDrift
+        // The urgent push wakes the watch app at once. The ordinary update keeps it current; the push is kept
+        // for a glucose that moved, and none goes at night.
+        if complicationNight.isActive(at: Date()) {
+            complicationShouldUpdate = false
+        } else if let newGlucose = context.glucose {
+            if let lastGlucose = lastComplicationContext?.glucose {
+                complicationShouldUpdate = abs(newGlucose.doubleValue(for: minTrendUnit) - lastGlucose.doubleValue(for: minTrendUnit)) >= minTrendDrift
+            } else {
+                complicationShouldUpdate = true
+            }
         } else {
-            complicationShouldUpdate = true
+            // No reading: nothing for the face to show sooner.
+            complicationShouldUpdate = false
         }
 
         // Until the loop has run on this reading, the context carries the previous loop's time; the complication waits for the one sent after the cycle.
@@ -364,11 +386,17 @@ final class WatchDataManager: NSObject {
         if let sharing = self.deviceManager.cgmManager as? PluginConfigurationSharing, sharing.isConfigurationSharingEnabled {
             context.cgmConfiguration = sharing.exportConfiguration().rawValue
         }
+        context.pumpHasDevice = podLoanPumpHasDevice
+        context.pumpTitle = context.pumpHasDevice == nil ? nil : self.deviceManager.pumpManager?.localizedTitle
 
         let settings = self.settingsManager.loopSettings
 
         context.isClosedLoop = deviceManager.isAutomaticDosingActive
         context.isOnboardingCompleted = deviceManager.cgmManager?.isOnboarded == true && deviceManager.pumpManager?.isOnboarded == true
+        let night = complicationNight
+        context.complicationNightStart = night.startMinuteOfDay
+        context.complicationNightStop = night.stopMinuteOfDay
+        context.complicationNightDays = night.activeDays.sorted()
         context.deviceIssue = deviceManager.cgmManager == nil || deviceManager.cgmManager?.isInoperable == true || deviceManager.cgmManager?.inSignalLoss == true || deviceManager.pumpManager == nil || deviceManager.pumpManager?.isInoperable == true || deviceManager.pumpManager?.inSignalLoss == true || deviceManager.hasBluetoothIssue
 
         context.potentialCarbEntry = potentialCarbEntry
@@ -405,6 +433,8 @@ final class WatchDataManager: NSObject {
             context.glucoseIsDisplayOnly = sample?.isDisplayOnly
             context.glucoseWasUserEntered = sample?.wasUserEntered
             context.glucoseSyncIdentifier = sample?.syncIdentifier
+            // Read only by Sport Mode's main screen.
+            context.glucoseDeviceName = FeatureFlags.sportModeEnabled ? sample?.device?.name : nil
         }
 
         context.iob = loopDataManager.activeInsulin?.value
@@ -470,6 +500,8 @@ final class WatchDataManager: NSObject {
     }
 
     private func addCarbEntryAndBolus(_ bolus: SetBolusUserInfo) async throws {
+        let deliveryRefusedForLoan = podLoanRefusesWatchBolus(bolus)
+
         var dosingDecision: BolusDosingDecision
         if let contextDate = bolus.contextDate, let contextDosingDecision = contextDosingDecisions[contextDate] {
             dosingDecision = contextDosingDecision
@@ -487,6 +519,9 @@ final class WatchDataManager: NSObject {
 
         dosingDecision.manualBolusRequested = bolus.value
         await loopDataManager.storeManualBolusDosingDecision(dosingDecision, withDate: bolus.startDate)
+
+        // Loan-time refusal: the decision and any carbs are stored above; delivery is not attempted.
+        guard !deliveryRefusedForLoan else { return }
 
         guard bolus.value > 0 else {
             return
@@ -606,6 +641,7 @@ extension WatchDataManager: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
         Task { @MainActor in
             self.log.default("Received message: %{public}@", message)
+            if podLoanHandlesMessage(message, replyHandler: replyHandler) { return }
             do {
                 replyHandler(try await handleWatchMessage(message))
             } catch is CarbEntryTimeError {
@@ -618,10 +654,8 @@ extension WatchDataManager: WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
         guard let summary = WatchUsageSummaryUserInfo(rawValue: userInfo)?.summary else {
-            let name = String(describing: userInfo["name"])
-            Task { @MainActor in
-                self.log.error("Unexpected userInfo from watch: %{public}@", name)
-            }
+            // Anything else is loan traffic, or logged there.
+            podLoanHandleReceivedUserInfo(userInfo)
             return
         }
         Task { @MainActor in
