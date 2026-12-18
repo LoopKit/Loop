@@ -200,6 +200,43 @@ final class DeviceDataManagerTests: XCTestCase {
         XCTAssertEqual(loopControlMock.lastCancelActiveTempBasalReason, .unreliableCGMData)
     }
 
+    /// One new reading, taken in as the CGM delivers it; the loop it may start runs on its own.
+    private func deliverReading() async {
+        let sample = NewGlucoseSample(date: Date(), quantity: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: 100),
+                                      condition: nil, trend: nil, trendRate: nil, isDisplayOnly: false, wasUserEntered: false,
+                                      syncIdentifier: UUID().uuidString)
+        await deviceDataManager.cgmManager(cgmManager, hasNew: .newData([sample]))
+        try? await Task.sleep(nanoseconds: 300_000_000)
+    }
+
+    /// The phone cannot loop while the pod is lent, so a try then does not hold back the first reading
+    /// after it comes home; a try that can loop holds back the next.
+    func testATryWhileThePodIsLentDoesNotHoldBackTheNextReading() async throws {
+        deviceDataManager.pumpManager = LendableMockPumpManager()
+        MockPumpManager.testConnectionReleased = true
+        defer { MockPumpManager.testConnectionReleased = false }
+        await deliverReading()
+        XCTAssertEqual(loopControlMock.loopCount, 1)
+
+        MockPumpManager.testConnectionReleased = false
+        await deliverReading()
+        XCTAssertEqual(loopControlMock.loopCount, 2, "the first reading with the pod home")
+        await deliverReading()
+        XCTAssertEqual(loopControlMock.loopCount, 2, "too soon after a loop of this phone's own")
+    }
+
+    /// The watch's last loop, brought home with the pod, counts as the phone's own.
+    func testTheWatchsLastLoopHoldsBackTheNextReading() async throws {
+        deviceDataManager.podLoanWatchDidLoop(at: Date().addingTimeInterval(-.minutes(2)))
+        await deliverReading()
+        XCTAssertEqual(loopControlMock.loopCount, 0)
+
+        deviceDataManager.lastCGMLoopTrigger = .distantPast
+        deviceDataManager.podLoanWatchDidLoop(at: Date().addingTimeInterval(-.minutes(5)))
+        await deliverReading()
+        XCTAssertEqual(loopControlMock.loopCount, 1)
+    }
+
     func testUploadEventListener() {
         let alertStore = AlertStore()
         deviceDataManager.alertStoreHasUpdatedAlertData(alertStore)
