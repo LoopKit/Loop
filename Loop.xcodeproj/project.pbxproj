@@ -768,6 +768,32 @@
 		8DC1CE32F39301122B550325 /* LoopKitTypeAliases.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35FAEFD820F50BFF211AC6D9 /* LoopKitTypeAliases.swift */; };
 		ABD9218EB98C9216FBB04382 /* LoopKitTypeAliases.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35FAEFD820F50BFF211AC6D9 /* LoopKitTypeAliases.swift */; };
 		AF79DFAB0F55143D66022668 /* LoopKitTypeAliases.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35FAEFD820F50BFF211AC6D9 /* LoopKitTypeAliases.swift */; };
+		27AC3BB1481F4D14DC322331 /* CommonSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDE7A5CBD5F61069D7C1379C /* CommonSteps.swift */; };
+		2DA0F1C6FAECC88F46901EBA /* InsulinModelSensitivitySteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = F422095B69C79C1FECA429D3 /* InsulinModelSensitivitySteps.swift */; };
+		314B6A965A31F6C2B0FB26F5 /* SettingsSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCA61DC060C994A7733D7175 /* SettingsSteps.swift */; };
+		340CA4272FDBD9515605D893 /* PresetsSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = E790F1432FC7E91820F296AC /* PresetsSteps.swift */; };
+		3CF26EAC62799A87C27447F7 /* CucumberSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 950227A1E7684565E5E4C123 /* CucumberSwift */; };
+		460C147CFD8E6B21E544907E /* BolusSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 030D1D3492D682574909CCA5 /* BolusSteps.swift */; };
+		4ED698C9BA784675845A15EC /* AlertSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67FD9BE630B852419DE09B76 /* AlertSteps.swift */; };
+		513E6B6BDA341033568B095A /* InsulinDeliverySteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71D129BB2D2E95D45AD3553F /* InsulinDeliverySteps.swift */; };
+		59B5B7774882040FF08C034B /* CorrectionRangeCarbRatiosSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61017B3AADAE54C2064B7165 /* CorrectionRangeCarbRatiosSteps.swift */; };
+		5A2FD4A8C236D5C01D1EFAA6 /* TherapySettingsSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92AC656045345D39C9C15684 /* TherapySettingsSteps.swift */; };
+		5B9E3E51836C892FE7414F3C /* HomeSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = D990EEF3C6DD635E0C667EED /* HomeSteps.swift */; };
+		5D5A49D0F705783357621DA1 /* Cucumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = F77F655A2083C2DD55A6E85C /* Cucumber.swift */; };
+		8072BE6122003D7AE24D9C8B /* Features in Resources */ = {isa = PBXBuildFile; fileRef = 5DCE629D49885F98982B896A /* Features */; };
+		84160ED5FA7C34BC1D33CC10 /* BasalRatesSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94CC49599262EA7745FFE6BA /* BasalRatesSteps.swift */; };
+		921B7FAE002E40EFAB3F50C6 /* G7SensorKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F8760AF31E3C43F6AFBA1BE7 /* G7SensorKit.framework */; };
+		94328A2D4063C616BE73BC85 /* OnboardingSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C9B3B9FA9A7BF62E8639D3 /* OnboardingSteps.swift */; };
+		9CCD02ECD4D3ECF037E00E0B /* PumpManagerSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11477E4B550CD5D0397B86FA /* PumpManagerSteps.swift */; };
+		A4037FD64102D30D7E79FDB5 /* DIYSetupSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9527C00197B06E33A384CD1 /* DIYSetupSteps.swift */; };
+		AD59B7D657041BD0882FB8FD /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0BC6DC94DFDEC1989967B543 /* Foundation.framework */; };
+		D01A7F98979D7A5493A2CDB7 /* CGMManagerSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAEC067DA638337A040F85FB /* CGMManagerSteps.swift */; };
+		D2272640B883CD59220AF388 /* CarbRatiosSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD733AA00D77F8E5FFB324C3 /* CarbRatiosSteps.swift */; };
+		DA8A20111D0FDF84B501BC1F /* CarbsEntrySteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B2B635DBE916CB59D3EF8DE /* CarbsEntrySteps.swift */; };
+		E1E4C77C33629A463359E24D /* SystemSettingsSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A267BCBCE42398D1FF438E /* SystemSettingsSteps.swift */; };
+		ED49E9FCF8AB984C61D609E1 /* GlucoseSafetyLimitSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3212CB37713625A01AF9805 /* GlucoseSafetyLimitSteps.swift */; };
+		F00C86AF4A71D8601E91F41F /* LoopUITestingKit in Frameworks */ = {isa = PBXBuildFile; productRef = 03CBE8F3DF20CB12736740C0 /* LoopUITestingKit */; };
+		FBB294734599629F2A4EB756 /* NotificationSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93513403661E09ECE62656D2 /* NotificationSteps.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1656,6 +1682,31 @@
 		35FAEFD820F50BFF211AC6D9 /* LoopKitTypeAliases.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LoopKitTypeAliases.swift; sourceTree = "<group>"; };
 		36421A4B9676EF68CDDC4ECD /* AlgorithmBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlgorithmBridge.swift; sourceTree = "<group>"; };
 		6C372374D3D3D9C5F8E3AD93 /* TemporaryScheduleOverrideAlgorithmTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemporaryScheduleOverrideAlgorithmTests.swift; sourceTree = "<group>"; };
+		030D1D3492D682574909CCA5 /* BolusSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BolusSteps.swift; path = Steps/BolusSteps.swift; sourceTree = "<group>"; };
+		0BC6DC94DFDEC1989967B543 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		11477E4B550CD5D0397B86FA /* PumpManagerSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PumpManagerSteps.swift; path = Steps/PumpManagerSteps.swift; sourceTree = "<group>"; };
+		2B2B635DBE916CB59D3EF8DE /* CarbsEntrySteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CarbsEntrySteps.swift; path = Steps/CarbsEntrySteps.swift; sourceTree = "<group>"; };
+		5DCE629D49885F98982B896A /* Features */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; path = Features; sourceTree = "<group>"; };
+		61017B3AADAE54C2064B7165 /* CorrectionRangeCarbRatiosSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CorrectionRangeCarbRatiosSteps.swift; path = Steps/TherapySettings/CorrectionRangeCarbRatiosSteps.swift; sourceTree = "<group>"; };
+		67FD9BE630B852419DE09B76 /* AlertSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AlertSteps.swift; path = Steps/AlertSteps.swift; sourceTree = "<group>"; };
+		71D129BB2D2E95D45AD3553F /* InsulinDeliverySteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = InsulinDeliverySteps.swift; path = Steps/InsulinDeliverySteps.swift; sourceTree = "<group>"; };
+		8AD7DD5B740736CFABC30E92 /* LoopUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LoopUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		92AC656045345D39C9C15684 /* TherapySettingsSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TherapySettingsSteps.swift; path = Steps/TherapySettings/TherapySettingsSteps.swift; sourceTree = "<group>"; };
+		93513403661E09ECE62656D2 /* NotificationSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NotificationSteps.swift; path = Steps/NotificationSteps.swift; sourceTree = "<group>"; };
+		94CC49599262EA7745FFE6BA /* BasalRatesSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BasalRatesSteps.swift; path = Steps/TherapySettings/BasalRatesSteps.swift; sourceTree = "<group>"; };
+		A3212CB37713625A01AF9805 /* GlucoseSafetyLimitSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GlucoseSafetyLimitSteps.swift; path = Steps/TherapySettings/GlucoseSafetyLimitSteps.swift; sourceTree = "<group>"; };
+		AA384FEF58FCC2D399623512 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BCA61DC060C994A7733D7175 /* SettingsSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SettingsSteps.swift; path = Steps/SettingsSteps.swift; sourceTree = "<group>"; };
+		BD733AA00D77F8E5FFB324C3 /* CarbRatiosSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CarbRatiosSteps.swift; path = Steps/TherapySettings/CarbRatiosSteps.swift; sourceTree = "<group>"; };
+		C9527C00197B06E33A384CD1 /* DIYSetupSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Steps/DIYSetupSteps.swift; sourceTree = "<group>"; };
+		D1A267BCBCE42398D1FF438E /* SystemSettingsSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SystemSettingsSteps.swift; path = Steps/SystemSettingsSteps.swift; sourceTree = "<group>"; };
+		D990EEF3C6DD635E0C667EED /* HomeSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HomeSteps.swift; path = Steps/HomeSteps.swift; sourceTree = "<group>"; };
+		E790F1432FC7E91820F296AC /* PresetsSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PresetsSteps.swift; path = Steps/TherapySettings/PresetsSteps.swift; sourceTree = "<group>"; };
+		EAEC067DA638337A040F85FB /* CGMManagerSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CGMManagerSteps.swift; path = Steps/CGMManagerSteps.swift; sourceTree = "<group>"; };
+		EDE7A5CBD5F61069D7C1379C /* CommonSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CommonSteps.swift; path = Steps/CommonSteps.swift; sourceTree = "<group>"; };
+		F0C9B3B9FA9A7BF62E8639D3 /* OnboardingSteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OnboardingSteps.swift; path = Steps/OnboardingSteps.swift; sourceTree = "<group>"; };
+		F422095B69C79C1FECA429D3 /* InsulinModelSensitivitySteps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = InsulinModelSensitivitySteps.swift; path = Steps/TherapySettings/InsulinModelSensitivitySteps.swift; sourceTree = "<group>"; };
+		F77F655A2083C2DD55A6E85C /* Cucumber.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Cucumber.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1743,6 +1794,16 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D5C7C7C3432402021844243B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AD59B7D657041BD0882FB8FD /* Foundation.framework in Frameworks */,
+				3CF26EAC62799A87C27447F7 /* CucumberSwift in Frameworks */,
+				F00C86AF4A71D8601E91F41F /* LoopUITestingKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1983,6 +2044,7 @@
 				437D9BA11D7B5203007245E8 /* Loop.xcconfig */,
 				A951C5FF23E8AB51003E26DC /* Version.xcconfig */,
 				84957A16300D5CDF0040E2EF /* Recovered References */,
+				EC46081A5B36184696EF2EF4 /* LoopUITests */,
 			);
 			sourceTree = "<group>";
 		};
@@ -1997,6 +2059,7 @@
 				43D9002A21EB209400AF44BF /* LoopCore.framework */,
 				E9B07F7C253BBA6500BAD8F8 /* Loop Intent Extension.appex */,
 				14B1735C28AED9EC006CCD7C /* Loop Widget Extension.appex */,
+				8AD7DD5B740736CFABC30E92 /* LoopUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -2884,6 +2947,7 @@
 				E9B07F86253BBA6500BAD8F8 /* IntentsUI.framework */,
 				14B1735D28AED9EC006CCD7C /* WidgetKit.framework */,
 				14B1735F28AED9EC006CCD7C /* SwiftUI.framework */,
+				9F15DD061CA9C8E46CC5530B /* iOS */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -3093,6 +3157,45 @@
 			path = Fixtures;
 			sourceTree = "<group>";
 		};
+		9F15DD061CA9C8E46CC5530B /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				0BC6DC94DFDEC1989967B543 /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		EC46081A5B36184696EF2EF4 /* LoopUITests */ = {
+			isa = PBXGroup;
+			children = (
+				F77F655A2083C2DD55A6E85C /* Cucumber.swift */,
+				67FD9BE630B852419DE09B76 /* AlertSteps.swift */,
+				030D1D3492D682574909CCA5 /* BolusSteps.swift */,
+				EAEC067DA638337A040F85FB /* CGMManagerSteps.swift */,
+				2B2B635DBE916CB59D3EF8DE /* CarbsEntrySteps.swift */,
+				EDE7A5CBD5F61069D7C1379C /* CommonSteps.swift */,
+				D990EEF3C6DD635E0C667EED /* HomeSteps.swift */,
+				71D129BB2D2E95D45AD3553F /* InsulinDeliverySteps.swift */,
+				93513403661E09ECE62656D2 /* NotificationSteps.swift */,
+				F0C9B3B9FA9A7BF62E8639D3 /* OnboardingSteps.swift */,
+				11477E4B550CD5D0397B86FA /* PumpManagerSteps.swift */,
+				BCA61DC060C994A7733D7175 /* SettingsSteps.swift */,
+				D1A267BCBCE42398D1FF438E /* SystemSettingsSteps.swift */,
+				94CC49599262EA7745FFE6BA /* BasalRatesSteps.swift */,
+				BD733AA00D77F8E5FFB324C3 /* CarbRatiosSteps.swift */,
+				61017B3AADAE54C2064B7165 /* CorrectionRangeCarbRatiosSteps.swift */,
+				A3212CB37713625A01AF9805 /* GlucoseSafetyLimitSteps.swift */,
+				F422095B69C79C1FECA429D3 /* InsulinModelSensitivitySteps.swift */,
+				E790F1432FC7E91820F296AC /* PresetsSteps.swift */,
+				92AC656045345D39C9C15684 /* TherapySettingsSteps.swift */,
+				AA384FEF58FCC2D399623512 /* Info.plist */,
+				5DCE629D49885F98982B896A /* Features */,
+				C9527C00197B06E33A384CD1 /* DIYSetupSteps.swift */,
+			);
+			name = LoopUITests;
+			path = LoopUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXHeadersBuildPhase section */
@@ -3299,6 +3402,27 @@
 			productReference = E9B07F7C253BBA6500BAD8F8 /* Loop Intent Extension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		84E54A2F22E010C79B19ACFC /* LoopUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FFE52EEDA2785EBAD16D9693 /* Build configuration list for PBXNativeTarget "LoopUITests" */;
+			buildPhases = (
+				C1B2380199DE5F6FF52A779C /* Sources */,
+				D5C7C7C3432402021844243B /* Frameworks */,
+				64C4FDD54E2FF9EBEAFEDD86 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LoopUITests;
+			packageProductDependencies = (
+				950227A1E7684565E5E4C123 /* CucumberSwift */,
+				03CBE8F3DF20CB12736740C0 /* LoopUITestingKit */,
+			);
+			productName = LoopUITests;
+			productReference = 8AD7DD5B740736CFABC30E92 /* LoopUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -3404,6 +3528,8 @@
 				C1CCF10B2858F4F70035389C /* XCRemoteSwiftPackageReference "SwiftCharts" */,
 				C1D6EE9E2A06C7270047DE5C /* XCRemoteSwiftPackageReference "MKRingProgressView" */,
 				C1735B1C2A0809830082BB8A /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
+				909EE572D218142F9C4BECD4 /* XCRemoteSwiftPackageReference "CucumberSwift" */,
+				1965BD0A91278637FA93ABD5 /* XCRemoteSwiftPackageReference "LoopUITestingKit" */,
 			);
 			productRefGroup = 43776F8D1B8022E90074EA36 /* Products */;
 			projectDirPath = "";
@@ -3417,6 +3543,7 @@
 				43D9001A21EB209400AF44BF /* LoopCore-watchOS */,
 				4F75288A1DFE1DC600C322D6 /* LoopUI */,
 				43E2D90A1D20C581004DA55F /* LoopTests */,
+				84E54A2F22E010C79B19ACFC /* LoopUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -3587,6 +3714,14 @@
 			files = (
 				B66D1F312E6A5D6600471149 /* InfoPlist.xcstrings in Resources */,
 				B66D1F2D2E6A5D6600471149 /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		64C4FDD54E2FF9EBEAFEDD86 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8072BE6122003D7AE24D9C8B /* Features in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -4360,6 +4495,34 @@
 				1D3F0F7726D59DCE004A5960 /* Debug.swift in Sources */,
 				E942DF34253BF87F00AC532D /* Intents.intentdefinition in Sources */,
 				E9B07F7F253BBA6500BAD8F8 /* IntentHandler.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C1B2380199DE5F6FF52A779C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5D5A49D0F705783357621DA1 /* Cucumber.swift in Sources */,
+				4ED698C9BA784675845A15EC /* AlertSteps.swift in Sources */,
+				460C147CFD8E6B21E544907E /* BolusSteps.swift in Sources */,
+				D01A7F98979D7A5493A2CDB7 /* CGMManagerSteps.swift in Sources */,
+				DA8A20111D0FDF84B501BC1F /* CarbsEntrySteps.swift in Sources */,
+				27AC3BB1481F4D14DC322331 /* CommonSteps.swift in Sources */,
+				5B9E3E51836C892FE7414F3C /* HomeSteps.swift in Sources */,
+				513E6B6BDA341033568B095A /* InsulinDeliverySteps.swift in Sources */,
+				FBB294734599629F2A4EB756 /* NotificationSteps.swift in Sources */,
+				94328A2D4063C616BE73BC85 /* OnboardingSteps.swift in Sources */,
+				9CCD02ECD4D3ECF037E00E0B /* PumpManagerSteps.swift in Sources */,
+				314B6A965A31F6C2B0FB26F5 /* SettingsSteps.swift in Sources */,
+				E1E4C77C33629A463359E24D /* SystemSettingsSteps.swift in Sources */,
+				84160ED5FA7C34BC1D33CC10 /* BasalRatesSteps.swift in Sources */,
+				D2272640B883CD59220AF388 /* CarbRatiosSteps.swift in Sources */,
+				59B5B7774882040FF08C034B /* CorrectionRangeCarbRatiosSteps.swift in Sources */,
+				ED49E9FCF8AB984C61D609E1 /* GlucoseSafetyLimitSteps.swift in Sources */,
+				2DA0F1C6FAECC88F46901EBA /* InsulinModelSensitivitySteps.swift in Sources */,
+				340CA4272FDBD9515605D893 /* PresetsSteps.swift in Sources */,
+				5A2FD4A8C236D5C01D1EFAA6 /* TherapySettingsSteps.swift in Sources */,
+				A4037FD64102D30D7E79FDB5 /* DIYSetupSteps.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5534,6 +5697,56 @@
 			};
 			name = Release;
 		};
+		13EE05828F663D4921759948 /* Testflight */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LoopUITests/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.$(DEVELOPMENT_TEAM).loopkit.LoopUITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Testflight;
+		};
+		51AE9F6B04BC7A80BF4F9607 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LoopUITests/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.$(DEVELOPMENT_TEAM).loopkit.LoopUITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C5E15403CE038645A9FEBEA5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LoopUITests/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.$(DEVELOPMENT_TEAM).loopkit.LoopUITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -5627,9 +5840,35 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		FFE52EEDA2785EBAD16D9693 /* Build configuration list for PBXNativeTarget "LoopUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				51AE9F6B04BC7A80BF4F9607 /* Release */,
+				C5E15403CE038645A9FEBEA5 /* Debug */,
+				13EE05828F663D4921759948 /* Testflight */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		1965BD0A91278637FA93ABD5 /* XCRemoteSwiftPackageReference "LoopUITestingKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/LoopKit/LoopUITestingKit";
+			requirement = {
+				kind = revision;
+				revision = 33d381973ec2f6dc54da5b863b59ec24ceaa3c8d;
+			};
+		};
+		909EE572D218142F9C4BECD4 /* XCRemoteSwiftPackageReference "CucumberSwift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Tyler-Keith-Thompson/CucumberSwift";
+			requirement = {
+				kind = exactVersion;
+				version = 5.0.2;
+			};
+		};
 		C1735B1C2A0809830082BB8A /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/LoopKit/ZIPFoundation.git";
@@ -5689,6 +5928,16 @@
 		C42F6B8A2B1B9E0142078BF9 /* LoopAlgorithm */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = LoopAlgorithm;
+		};
+		03CBE8F3DF20CB12736740C0 /* LoopUITestingKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1965BD0A91278637FA93ABD5 /* XCRemoteSwiftPackageReference "LoopUITestingKit" */;
+			productName = LoopUITestingKit;
+		};
+		950227A1E7684565E5E4C123 /* CucumberSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 909EE572D218142F9C4BECD4 /* XCRemoteSwiftPackageReference "CucumberSwift" */;
+			productName = CucumberSwift;
 		};
 /* End XCSwiftPackageProductDependency section */
 

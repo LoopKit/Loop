@@ -1,6 +1,32 @@
 {
-  "originHash" : "c4cada90348e9cd61ccdc1fdd95d021f037913f127c30ed5678702f19c1b75db",
+  "originHash" : "391b1f7446033ac0a7e0de4c0de92c2c1997dd0fca8d6187b2e69546e3bff70a",
   "pins" : [
+    {
+      "identity" : "cucumberswift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Tyler-Keith-Thompson/CucumberSwift",
+      "state" : {
+        "revision" : "36af016101f2e069ac1cc7d1cea4ad65d15121e6",
+        "version" : "5.0.2"
+      }
+    },
+    {
+      "identity" : "cucumberswiftexpressions",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Tyler-Keith-Thompson/CucumberSwiftExpressions.git",
+      "state" : {
+        "revision" : "4583829986b87d2e295dcf1004754130436a2226",
+        "version" : "0.0.11"
+      }
+    },
+    {
+      "identity" : "loopuitestingkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/LoopKit/LoopUITestingKit",
+      "state" : {
+        "revision" : "33d381973ec2f6dc54da5b863b59ec24ceaa3c8d"
+      }
+    },
     {
       "identity" : "mkringprogressview",
       "kind" : "remoteSourceControl",
