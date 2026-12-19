@@ -821,18 +821,12 @@ extension DeviceDataManager {
         metadata.activationType = activationType
         let doseId = await newDoseId(for: metadata)
 
+        // Nothing is reported here: every caller knows what the user is looking at and
+        // tells them itself. An uncertain delivery counts as delivered for every caller.
         do {
             try await pumpManager.enactBolus(doseId: doseId, units: units, activationType: activationType)
         } catch PumpManagerError.uncertainDelivery {
-            // Do not generate notification on uncertain delivery error
-        } catch {
-            if !activationType.isAutomatic, let error = error as? PumpManagerError {
-                do {
-                    try await NotificationManager.sendBolusFailureNotification(for: error, units: units, at: Date(), decisionId: metadata.decisionId, activationType: activationType)
-                } catch {
-                    log.error("Error sending bolus failure notification %{public}@", String(describing: error))
-                }
-            }
+            log.error("Bolus delivery uncertain; treating it as delivered")
         }
     }
 
