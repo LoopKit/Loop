@@ -93,6 +93,7 @@ class LoopAppManager: NSObject {
     private var mealDetectionManager: MealDetectionManager!
     private var statusExtensionManager: ExtensionDataManager!
     private var watchManager: WatchDataManager!
+    private var smartwatchManagerHost: SmartwatchManagerHost!
     private var crashRecoveryManager: CrashRecoveryManager!
     private var cgmEventStore: CgmEventStore!
     private var servicesManager: ServicesManager!
@@ -436,6 +437,51 @@ class LoopAppManager: NSObject {
             healthStore: healthStore
         )
 
+        smartwatchManagerHost = SmartwatchManagerHost(
+            deviceManager: deviceDataManager,
+            loopDataManager: loopDataManager,
+            settingsManager: settingsManager,
+            glucoseStore: glucoseStore,
+            healthStore: healthStore,
+            alertMuter: alertManager.alertMuter,
+            // The person on their own watch, as for the Apple Watch: recorded as the
+            // user's bolus from a watch, with the watch request in its metadata, and no
+            // remote command notification. The host has checked the maximum bolus. A
+            // pump error is thrown, so the watch isn't told a failed bolus was delivered.
+            deliverBolus: { [weak self] units, request in
+                guard let self else {
+                    throw SmartwatchActionError.notAllowed
+                }
+                try await self.deviceDataManager.enactBolus(units: units, metadata: DoseMetadata(origin: .user, device: .watch, remoteRequest: request), activationType: .manualNoRecommendation, throwingPumpErrors: true)
+                self.analyticsServicesManager.didBolus(source: "Watch")
+            },
+            // Loop's carb validation (amount, maximum, absorption time, date), as for the
+            // Apple Watch: no remote command notification.
+            deliverCarbs: { [weak self] grams, date, absorptionTime in
+                guard let self else {
+                    throw SmartwatchActionError.notAllowed
+                }
+                try await self.loopDataManager.deliverCarbs(amountInGrams: grams, absorptionTime: absorptionTime, foodType: nil, startDate: date)
+                self.analyticsServicesManager.didAddCarbs(source: "Watch")
+            },
+            // The same path as remote overrides: the preset's own duration, upload.
+            startOverride: { [weak servicesManager] name in
+                guard let servicesManager else {
+                    throw SmartwatchActionError.notAllowed
+                }
+                try await servicesManager.enactRemoteOverride(name: name, durationTime: nil, remoteAddress: "Watch")
+            },
+            cancelOverride: { [weak servicesManager] in
+                guard let servicesManager else {
+                    throw SmartwatchActionError.notAllowed
+                }
+                try await servicesManager.cancelRemoteOverride()
+            }
+        )
+        deviceDataManager.smartwatchManagerHost = smartwatchManagerHost
+        // Forward Loop's alerts to the watch plugin so it buzzes in step with the phone.
+        alertManager.addAlertForwarder(smartwatchManagerHost)
+
         self.mealDetectionManager = MealDetectionManager(
             algorithmStateProvider: loopDataManager,
             settingsProvider: temporaryPresetsManager,
@@ -616,6 +662,13 @@ class LoopAppManager: NSObject {
         )
         
         viewModel.favoriteFoodInsightsDelegate = loopDataManager
+        viewModel.smartwatchManagerSettingsViewModel = SmartwatchManagerViewModel(
+            image: {[weak self] in self?.deviceDataManager.smartwatchManager?.smallImage },
+            name: {[weak self] in self?.deviceDataManager.smartwatchManager?.localizedTitle ?? "" },
+            isSetUp: {[weak self] in self?.deviceDataManager.smartwatchManager?.isOnboarded == true },
+            availableDevices: deviceDataManager.availableSmartwatchManagers
+        )
+
         viewModel.exerciseDataSharing = exerciseDataSharing
         viewModel.insulinDeliveryHistory = { [weak loopDataManager] days in
             guard let loopDataManager else { throw CancellationError() }
@@ -763,7 +816,9 @@ class LoopAppManager: NSObject {
     
     func handle(_ url: URL) -> Bool {
         guard let deeplink = Deeplink(url: url) else {
-            return false
+            // Not one of Loop's own links: offer it to the watch plugin, for a
+            // companion app's callback such as a watch picker.
+            return deviceDataManager?.smartwatchManager?.hostDidReceiveURL(url) ?? false
         }
 
         analyticsServicesManager.didOpenFromLink()
