@@ -280,6 +280,8 @@ extension CarbAndBolusFlow {
                     dismiss()
                 } catch is CarbEntryTimeError {
                     viewModel.error = .carbEntryTimeFailure
+                } catch BolusMessageError.bolusSinceRecommendation {
+                    viewModel.error = .bolusSinceRecommendation
                 } catch {
                     viewModel.error = .bolusMessageSendFailure
                 }
@@ -396,6 +398,15 @@ extension CarbAndBolusFlow {
             dismissAction = {}
         case .bolusMessageSendFailure:
             dismissAction = { self.bolusConfirmationProgress = 0 }
+        case .bolusSinceRecommendation:
+            dismissAction = {
+                self.bolusConfirmationProgress = 0
+                withAnimation {
+                    self.flowState = .bolusEntry
+                }
+                self.bolusAmount = 0
+                self.viewModel.refreshRecommendation()
+            }
         }
 
         return SwiftUI.Alert(
