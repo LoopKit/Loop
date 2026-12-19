@@ -216,6 +216,16 @@ struct GlucoseLiveActivityConfiguration: Widget {
         let currentBG = context.state.formattedCurrentGlucose + getArrowImage(context.state.trendType)
         let eventualBG = formatEventualBG(value: context.state.eventualGlucose, formatter: glucoseFormatter)
         
+        // Follow the user's configured bottom row, so this card shows the same
+        // items as the Lock Screen. Only the generic items fit here: the glucose
+        // value is already on the left, and the basal plot needs more height
+        // than this layout has.
+        let trailingItems = Array(
+            context.state.bottomRow
+                .filter { $0.type == .generic }
+                .prefix(2)
+        )
+        
         HStack(spacing: 10) {
             loopIcon(context, size: 24)
             
@@ -224,21 +234,40 @@ struct GlucoseLiveActivityConfiguration: Widget {
                     Text(currentBG)
                         .font(.headline)
                         .foregroundStyle(glucoseColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                     Text(context.state.delta + " " + unit)
                         .font(.caption2)
                         .foregroundStyle(Color(white: 0.7))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
                 
                 Spacer()
                 
-                VStack(alignment: .trailing) {
-                    Text(eventualBG)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                    
-                    Text(unit)
-                        .font(.caption2)
-                        .foregroundStyle(Color(white: 0.7))
+                if trailingItems.isEmpty {
+                    // Nothing configured that fits here: keep the eventual glucose.
+                    VStack(alignment: .trailing) {
+                        Text(eventualBG)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                        
+                        Text(unit)
+                            .font(.caption2)
+                            .foregroundStyle(Color(white: 0.7))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                } else {
+                    // A narrow card (a 41mm Smart Stack is around 160pt wide)
+                    // can't hold two columns without truncating them, so drop
+                    // to one rather than clip both.
+                    ViewThatFits(in: .horizontal) {
+                        compactTrailingItems(trailingItems)
+                        compactTrailingItems(Array(trailingItems.prefix(1)))
+                    }
                 }
             }
         }
@@ -246,6 +275,28 @@ struct GlucoseLiveActivityConfiguration: Widget {
         .privacySensitive()
         .padding(.all, 14)
         .background(Color.clear)
+    }
+    
+    @ViewBuilder
+    private func compactTrailingItems(_ items: [BottomRowItem]) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { (_, item) in
+                VStack(alignment: .trailing) {
+                    Text("\(item.value)\(item.unit)")
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    
+                    Text(LocalizedString(item.label, comment: "No comment"))
+                        .font(.caption2)
+                        .foregroundStyle(Color(white: 0.7))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .padding(.leading, 10)
+            }
+        }
     }
     
     private func formatEventualBG(value: Double?, formatter: NumberFormatter) -> String {
