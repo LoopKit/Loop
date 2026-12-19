@@ -311,6 +311,7 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
             usageRecorder.didReloadComplications()
             server.reloadTimeline(for: complication)
         }
+        ComplicationPublisher.publish(from: loopManager)
     }
 }
 
