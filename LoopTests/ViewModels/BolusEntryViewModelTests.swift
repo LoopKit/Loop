@@ -562,6 +562,37 @@ class BolusEntryViewModelTests: XCTestCase {
         XCTAssertTrue(saveAndDeliverSuccess)
     }
     
+    func testSaveManualGlucoseNoBolusRunsTheLoop() async throws {
+        delegate.loopedAfterManualGlucose = expectation(description: "loop")
+        bolusEntryViewModel.manualGlucoseQuantity = Self.exampleManualGlucoseQuantity
+
+        try await saveAndDeliver(BolusEntryViewModelTests.noBolus)
+
+        await fulfillment(of: [delegate.loopedAfterManualGlucose!], timeout: 2)
+        XCTAssertEqual([nil], delegate.enactedBolusUnitsWhenLooped)
+    }
+
+    func testSaveManualGlucoseAndBolusRunsTheLoopAfterTheBolus() async throws {
+        delegate.loopedAfterManualGlucose = expectation(description: "loop")
+        bolusEntryViewModel.manualGlucoseQuantity = Self.exampleManualGlucoseQuantity
+
+        try await saveAndDeliver(BolusEntryViewModelTests.exampleBolusQuantity)
+
+        await fulfillment(of: [delegate.loopedAfterManualGlucose!], timeout: 2)
+        XCTAssertEqual([1.0], delegate.enactedBolusUnitsWhenLooped)
+    }
+
+    func testSaveBolusWithoutManualGlucoseDoesNotRunTheLoop() async throws {
+        let looped = expectation(description: "loop")
+        looped.isInverted = true
+        delegate.loopedAfterManualGlucose = looped
+
+        try await saveAndDeliver(BolusEntryViewModelTests.exampleBolusQuantity)
+
+        await fulfillment(of: [looped], timeout: 0.5)
+        XCTAssertTrue(saveAndDeliverSuccess)
+    }
+
     func testSaveCarbGlucoseNoBolus() async throws {
         await setUpViewModel(carbEntryChange: mockCarbEntryEdit)
 
@@ -956,6 +987,13 @@ fileprivate class MockBolusEntryViewModelDelegate: BolusEntryViewModelDelegate {
         enactedBolusUnits = units
         enactedBolusActivationType = activationType
         enactedBolusMetadata = metadata
+    }
+
+    var enactedBolusUnitsWhenLooped = [Double?]()
+    var loopedAfterManualGlucose: XCTestExpectation?
+    func loopAfterManualGlucose() async {
+        enactedBolusUnitsWhenLooped.append(enactedBolusUnits)
+        loopedAfterManualGlucose?.fulfill()
     }
 
     var activeInsulin: InsulinValue?
