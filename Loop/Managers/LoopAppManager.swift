@@ -456,6 +456,9 @@ class LoopAppManager: NSObject {
         mealDetectionManager.alertsHandledElsewhere = { [weak deviceDataManager] in
             deviceDataManager?.podLoanWatchOwnsAlerts ?? false
         }
+        loopDataManager.loopTrigger = { [weak deviceDataManager = deviceDataManager] in
+            await deviceDataManager?.checkPumpDataAndLoop()
+        }
 
         deviceDataManager.instantiateDeviceManagers()
 

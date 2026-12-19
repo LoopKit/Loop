@@ -60,8 +60,6 @@ public final class WatchContext: RawRepresentable {
     public var reservoirPercentage: Double?
     public var batteryPercentage: Double?
 
-    public var cgmManagerState: CGMManager.RawStateValue?
-
     /// The CGM's `SharedPluginConfiguration`, for a watch that reads the sensor itself.
     public var cgmConfiguration: SharedPluginConfiguration.RawValue?
 
@@ -97,7 +95,6 @@ public final class WatchContext: RawRepresentable {
         reservoirLevel: ReservoirLevel? = nil,
         reservoirPercentage: Double? = nil,
         batteryPercentage: Double? = nil,
-        cgmManagerState: CGMManager.RawStateValue? = nil,
         insulinDeliveryState: InsulinDeliveryWatchState? = nil,
         lastManualBolus: LastManualBolus? = nil,
         isClosedLoop: Bool? = nil,
@@ -125,7 +122,6 @@ public final class WatchContext: RawRepresentable {
         self.reservoirLevel = reservoirLevel
         self.reservoirPercentage = reservoirPercentage
         self.batteryPercentage = batteryPercentage
-        self.cgmManagerState = cgmManagerState
         self.insulinDeliveryState = insulinDeliveryState
         self.lastManualBolus = lastManualBolus
         self.isClosedLoop = isClosedLoop
@@ -190,7 +186,6 @@ public final class WatchContext: RawRepresentable {
         }
         cob = rawValue["cob"] as? Double
 
-        cgmManagerState = rawValue["cgmManagerState"] as? CGMManager.RawStateValue
         cgmConfiguration = rawValue["cgmConfiguration"] as? SharedPluginConfiguration.RawValue
         pumpHasDevice = rawValue["phd"] as? Bool
         pumpTitle = rawValue["ptl"] as? String
@@ -213,7 +208,6 @@ public final class WatchContext: RawRepresentable {
         raw["di"] = deviceIssue
         raw["oc"] = isOnboardingCompleted
 
-        raw["cgmManagerState"] = cgmManagerState
         raw["cgmConfiguration"] = cgmConfiguration
         raw["phd"] = pumpHasDevice
         raw["ptl"] = pumpTitle
