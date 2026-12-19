@@ -433,7 +433,7 @@ final class DeviceDataManager {
         return Manager.init(rawState: rawState) as? PumpManagerUI
     }
     
-    private func checkPumpDataAndLoop() async {
+    func checkPumpDataAndLoop() async {
         guard !crashRecoveryManager.pendingCrashRecovery else {
             self.log.default("Loop paused pending crash recovery acknowledgement.")
             return
@@ -1104,6 +1104,13 @@ extension DeviceDataManager: PumpManagerDelegate {
 
             updatePumpIsAllowingAutomation(status: status)
 
+            switch status.basalDeliveryState {
+            case .active?, .tempBasal?:
+                await resumeOpenSuspend()
+            default:
+                break
+            }
+
             // Update the pump-schedule based settings
             settingsManager.setScheduleTimeZone(status.timeZone)
 
@@ -1114,6 +1121,18 @@ extension DeviceDataManager: PumpManagerDelegate {
                     self.deliveryUncertaintyAlertManager?.clearAlert()
                 }
             }
+        }
+    }
+
+    /// A pump that reports delivery while an earlier suspend is still open, like a new pump after a pod, never sends a resume for it.
+    private func resumeOpenSuspend() async {
+        do {
+            if try await doseStore.resumeOpenSuspend(at: Date()) {
+                log.default("Pump reports delivery; resumed open suspend")
+                NotificationCenter.default.post(name: .PumpEventsAdded, object: self, userInfo: nil)
+            }
+        } catch {
+            log.error("Failed to resume open suspend: %{public}@", String(describing: error))
         }
     }
 
@@ -1130,6 +1149,14 @@ extension DeviceDataManager: PumpManagerDelegate {
     
     func pumpManagerWantsDeletion(_ pumpManager: PumpManager) async {
         log.default("Pump manager with identifier '%{public}@' wants deletion", pumpManager.pluginIdentifier)
+
+        let now = Date()
+        let removal = NewPumpEvent(date: now, dose: nil, raw: Data("PumpRemoved \(pumpManager.pluginIdentifier) \(now.timeIntervalSince1970)".utf8), title: "Pump Removed", type: .pumpRemoved)
+        do {
+            try await doseStore.addPumpEvents([removal], lastReconciliation: doseStore.lastPumpEventsReconciliation, replacePendingEvents: false)
+        } catch {
+            log.error("Failed to record pump removal: %{public}@", String(describing: error))
+        }
 
         self.pumpManager = nil
         deliveryUncertaintyAlertManager = nil

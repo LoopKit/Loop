@@ -443,6 +443,9 @@ class LoopAppManager: NSObject {
         )
 
         loopDataManager.deliveryDelegate = deviceDataManager
+        loopDataManager.loopTrigger = { [weak deviceDataManager = deviceDataManager] in
+            await deviceDataManager?.checkPumpDataAndLoop()
+        }
 
         deviceDataManager.instantiateDeviceManagers()
 
