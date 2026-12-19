@@ -66,6 +66,9 @@ final class LoopDataManager: ObservableObject {
 
     var deliveryDelegate: DeliveryDelegate?
 
+    /// Runs the loop the way new CGM data does, with current pump data.
+    var loopTrigger: (@MainActor () async -> Void)?
+
     let analyticsServicesManager: AnalyticsServicesManager?
     let carbStore: CarbStoreProtocol
     let doseStore: DoseStoreProtocol
@@ -951,6 +954,11 @@ extension LoopDataManager: BolusEntryViewModelDelegate {
     func saveGlucose(sample: LoopKit.NewGlucoseSample) async throws -> LoopKit.StoredGlucoseSample {
         let storedSamples = try await addGlucose([sample])
         return storedSamples.first!
+    }
+
+    func loopAfterManualGlucose() async {
+        logger.default("Triggering loop from manual glucose entry")
+        await loopTrigger?()
     }
 
     var preMealOverride: TemporaryScheduleOverride? {
