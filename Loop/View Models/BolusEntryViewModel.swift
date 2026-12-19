@@ -35,6 +35,7 @@ protocol BolusEntryViewModelDelegate: AnyObject {
     func saveGlucose(sample: NewGlucoseSample) async throws -> StoredGlucoseSample
     func storeManualBolusDosingDecision(_ bolusDosingDecision: BolusDosingDecision, withDate date: Date) async
     func enactBolus(units: Double, metadata: DoseMetadata, activationType: BolusActivationType) async throws
+    func loopAfterManualGlucose() async
 
     func insulinModel(for type: InsulinType?) -> InsulinModel
 
@@ -408,6 +409,11 @@ final class BolusEntryViewModel: ObservableObject {
                 log.error("Failed to enact bolus: %{public}@", String(describing: error))
             }
             self.analyticsServicesManager?.didBolus(source: "Phone")
+        }
+
+        // After the bolus is sent, so the loop counts it rather than dosing alongside it.
+        if dosingDecision.manualGlucoseSample != nil {
+            Task { await delegate.loopAfterManualGlucose() }
         }
         return true
     }
