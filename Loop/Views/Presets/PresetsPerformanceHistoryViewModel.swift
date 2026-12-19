@@ -44,10 +44,8 @@ class PresetsPerformanceHistoryViewModel {
         let overallInsulin = override.settings.effectiveInsulinNeedsScaleFactor
         let correctionRange = override.settings.targetRange
         let startDate = override.startDate
-        let endDate = override.actualEndDate
-        
-        let calculatedEndDate = add6Hours ? endDate.addingTimeInterval(.hours(6)) : endDate
-        
+        let calculatedEndDate = Self.dataEndDate(for: override, add6Hours: add6Hours)
+
         let allGlucoseValues = try await glucoseStore.getGlucoseSamples(start: startDate.addingTimeInterval(.minutes(-5)), end: calculatedEndDate)
         
         let totalCarbs = LoopQuantity(
@@ -81,6 +79,11 @@ class PresetsPerformanceHistoryViewModel {
         )
     }
     
+    nonisolated static func dataEndDate(for override: TemporaryScheduleOverride, add6Hours: Bool, now: Date = Date()) -> Date {
+        let endDate = add6Hours ? override.actualEndDate.addingTimeInterval(.hours(6)) : override.actualEndDate
+        return min(endDate, now)
+    }
+
     struct PerformanceData {
         enum GlucoseRange {
             case veryLow, low, normal, high, veryHigh
