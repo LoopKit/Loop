@@ -22,6 +22,7 @@ class MockPumpManager: PumpManager {
     var enactTempBasalCalled: ((Double, TimeInterval) -> Void)?
 
     var enactTempBasalError: PumpManagerError?
+    var enactBolusError: PumpManagerError?
 
     init() {
 
@@ -41,6 +42,14 @@ class MockPumpManager: PumpManager {
     var supportedBasalRates: [Double] = [1,2,3]
 
     var supportedBolusVolumes: [Double] = [1,2,3]
+
+    /// Rounds bolus volumes another way than down to `supportedBolusVolumes`, like a
+    /// pump that rounds up; `nil` for the default.
+    var bolusRounding: ((Double) -> Double)?
+
+    func roundToSupportedBolusVolume(units: Double) -> Double {
+        bolusRounding?(units) ?? (supportedBolusVolumes.filter { $0 <= units }.max() ?? 0)
+    }
 
     var supportedMaximumBolusVolumes: [Double] = [1,2,3]
 
@@ -87,7 +96,7 @@ class MockPumpManager: PumpManager {
     func enactBolus(doseId: UUID, units: Double, activationType: BolusActivationType, completion: @escaping (PumpManagerError?) -> Void) {
         enactedDoseIds.append(doseId)
         enactBolusCalled?(units, activationType)
-        completion(nil)
+        completion(enactBolusError)
     }
 
     func cancelBolus(completion: @escaping (PumpManagerResult<DoseEntry?>) -> Void) {
