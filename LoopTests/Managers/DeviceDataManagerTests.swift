@@ -144,6 +144,7 @@ final class DeviceDataManagerTests: XCTestCase {
     }
 
     func testPumpReportingDeliveryResumesAnOpenSuspend() async throws {
+        pumpManager.status.basalDeliveryState = .active(Date())
         let suspendDate = try await addOpenSuspend()
 
         let resumed = expectation(forNotification: .PumpEventsAdded, object: deviceDataManager)
@@ -154,6 +155,16 @@ final class DeviceDataManagerTests: XCTestCase {
         let suspend = try XCTUnwrap(doses.first { $0.type == .suspend })
         XCTAssertFalse(suspend.isMutable)
         XCTAssertLessThanOrEqual(suspend.endDate, Date())
+    }
+
+    func testPumpStartingDeliveryLeavesTheSuspendForItsOwnResume() async throws {
+        pumpManager.status.basalDeliveryState = .suspended(Date())
+        _ = try await addOpenSuspend()
+
+        let resumed = expectation(forNotification: .PumpEventsAdded, object: deviceDataManager)
+        resumed.isInverted = true
+        updateStatus(.active(Date()))
+        await fulfillment(of: [resumed], timeout: 1)
     }
 
     func testPumpReportingSuspendedLeavesTheSuspendOpen() async throws {

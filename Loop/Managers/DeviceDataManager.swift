@@ -1103,11 +1103,9 @@ extension DeviceDataManager: PumpManagerDelegate {
 
             updatePumpIsAllowingAutomation(status: status)
 
-            switch status.basalDeliveryState {
-            case .active?, .tempBasal?:
+            // On the update where delivery starts, the pump's own resume may not have reached DoseStore yet.
+            if status.reportsDelivery, oldStatus.reportsDelivery {
                 await resumeOpenSuspend()
-            default:
-                break
             }
 
             // Update the pump-schedule based settings
@@ -1493,5 +1491,16 @@ extension DeviceDataManager: DeviceStatusProvider {}
 extension DeviceDataManager: BolusStateProvider {
     var bolusState: LoopKit.PumpManagerStatus.BolusState? {
         return pumpManager?.status.bolusState
+    }
+}
+
+private extension PumpManagerStatus {
+    var reportsDelivery: Bool {
+        switch basalDeliveryState {
+        case .active?, .tempBasal?:
+            return true
+        default:
+            return false
+        }
     }
 }
