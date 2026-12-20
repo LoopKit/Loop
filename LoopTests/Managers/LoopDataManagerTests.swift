@@ -645,6 +645,25 @@ class LoopDataManagerTests: XCTestCase {
 
     }
 
+    func testRemoteRecommendationIsRoundedToPumpVolumes() async throws {
+        glucoseStore.storedGlucose = [
+            StoredGlucoseSample(startDate: d(.minutes(-18)), quantity: .glucose(value: 100)),
+            StoredGlucoseSample(startDate: d(.minutes(-13)), quantity: .glucose(value: 130)),
+            StoredGlucoseSample(startDate: d(.minutes(-8)), quantity: .glucose(value: 160)),
+            StoredGlucoseSample(startDate: d(.minutes(-3)), quantity: .glucose(value: 190)),
+        ]
+
+        await loopDataManager.updateDisplayState()
+        let unrounded = try XCTUnwrap(loopDataManager.displayState.output?.recommendation?.manual?.amount)
+        let rounded = deliveryDelegate.roundBolusVolume(units: unrounded)
+        XCTAssertNotEqual(unrounded, rounded)
+
+        await loopDataManager.updateRemoteRecommendation(force: true)
+
+        let decision = try XCTUnwrap(dosingDecisionStore.dosingDecisions.last { $0.reason == "updateRemoteRecommendation" })
+        XCTAssertEqual(decision.manualBolusRecommendation?.recommendation.amount, rounded)
+    }
+
     private func pendingCarbEntry(at date: Date) -> CarbEntryChange {
         .add(NewCarbEntry(date: now, syncIdentifier: UUID().uuidString,
                           quantity: LoopQuantity(unit: .gram, doubleValue: 20),
