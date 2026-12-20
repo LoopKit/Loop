@@ -1103,13 +1103,6 @@ extension DeviceDataManager: PumpManagerDelegate {
 
             updatePumpIsAllowingAutomation(status: status)
 
-            switch status.basalDeliveryState {
-            case .active?, .tempBasal?:
-                await resumeOpenSuspend()
-            default:
-                break
-            }
-
             // Update the pump-schedule based settings
             settingsManager.setScheduleTimeZone(status.timeZone)
 
@@ -1120,18 +1113,6 @@ extension DeviceDataManager: PumpManagerDelegate {
                     self.deliveryUncertaintyAlertManager?.clearAlert()
                 }
             }
-        }
-    }
-
-    /// A pump that reports delivery while an earlier suspend is still open, like a new pump after a pod, never sends a resume for it.
-    private func resumeOpenSuspend() async {
-        do {
-            if try await doseStore.resumeOpenSuspend(at: Date()) {
-                log.default("Pump reports delivery; resumed open suspend")
-                NotificationCenter.default.post(name: .PumpEventsAdded, object: self, userInfo: nil)
-            }
-        } catch {
-            log.error("Failed to resume open suspend: %{public}@", String(describing: error))
         }
     }
 

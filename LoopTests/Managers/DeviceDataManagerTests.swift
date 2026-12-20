@@ -130,41 +130,6 @@ final class DeviceDataManagerTests: XCTestCase {
         XCTAssertEqual(metadata[pumpManager.enactedDoseIds[1]], DoseMetadata(origin: .automatic, device: .phone, decisionId: decisionId, activationType: .automatic))
     }
 
-    private func addOpenSuspend() async throws -> Date {
-        let suspendDate = Date().addingTimeInterval(-.hours(1))
-        let suspend = NewPumpEvent(date: suspendDate, dose: DoseEntry(suspendDate: suspendDate), raw: Data("suspend".utf8), title: "Suspend")
-        try await deviceDataManager.doseStore.addPumpEvents([suspend], lastReconciliation: suspendDate)
-        return suspendDate
-    }
-
-    private func updateStatus(_ basalDeliveryState: PumpManagerStatus.BasalDeliveryState) {
-        let oldStatus = pumpManager.status
-        pumpManager.status.basalDeliveryState = basalDeliveryState
-        deviceDataManager.pumpManager(pumpManager, didUpdate: pumpManager.status, oldStatus: oldStatus)
-    }
-
-    func testPumpReportingDeliveryResumesAnOpenSuspend() async throws {
-        let suspendDate = try await addOpenSuspend()
-
-        let resumed = expectation(forNotification: .PumpEventsAdded, object: deviceDataManager)
-        updateStatus(.active(Date()))
-        await fulfillment(of: [resumed], timeout: 2)
-
-        let doses = try await deviceDataManager.doseStore.getNormalizedDoseEntries(start: suspendDate.addingTimeInterval(-.minutes(5)))
-        let suspend = try XCTUnwrap(doses.first { $0.type == .suspend })
-        XCTAssertFalse(suspend.isMutable)
-        XCTAssertLessThanOrEqual(suspend.endDate, Date())
-    }
-
-    func testPumpReportingSuspendedLeavesTheSuspendOpen() async throws {
-        _ = try await addOpenSuspend()
-
-        let resumed = expectation(forNotification: .PumpEventsAdded, object: deviceDataManager)
-        resumed.isInverted = true
-        updateStatus(.suspended(Date()))
-        await fulfillment(of: [resumed], timeout: 1)
-    }
-
     func testDeletingThePumpManagerRecordsARemoval() async throws {
         let before = Date()
         await deviceDataManager.pumpManagerWantsDeletion(pumpManager)
