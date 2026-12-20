@@ -112,7 +112,7 @@ extension PodLoanPhoneController {
 
     /// Called every phone cycle. Reopens the settle for a check still owed once the pod is reachable.
     func considerOwedAudit() {
-        guard let pending = self.pendingHandbackAudit,
+        guard let pending = self.pendingHandbackAudit, !self.takeBackCheckInFlight,
               self.reclaimStartedAt == nil, self.state == .owner, !self.yieldingToInferredLoan,
               self.deps.isConnectionReady() else { return }
         self.handbackDiag(pending.epoch, "\(pending.flavor == .forceReclaim ? "take-back" : "hand-back") check owed and the pod is reachable: reading it now")
@@ -215,7 +215,13 @@ extension PodLoanPhoneController {
     /// At the verified round-trip: read the pod's total, rule on the loan, then cancel the watch's
     /// temp. The reading ends the watch's window and starts this phone's, verdict or not.
     func finishPendingHandbackAudit() {
-        let reading = (deps.pumpManager() as? PumpDeliveryOdometer)?.deliveredUnits
+        let pump = deps.pumpManager() as? PumpDeliveryOdometer
+        let reading = pump?.deliveredUnits
+        // A take-back counts the records this phone holds at the reading, which takes a read of its
+        // store: it finishes in `ruleTakeBack`.
+        if let pending = pendingHandbackAudit, pending.flavor == .forceReclaim, let pump, let reading {
+            return ruleTakeBack(pending, reading: reading, pulseUnits: pump.deliveryPulseUnits)
+        }
         defer {
             if let reading { noteReading(units: reading.units, at: reading.at) }
             loanStartedAt = nil
@@ -228,26 +234,19 @@ extension PodLoanPhoneController {
         // The dosing hold lifts last, after the verdict is dispatched.
         defer { pendingHandbackAudit = nil }
 
-        if let reading {
+        if let reading, let expected = pending.expected {
             let latest = reading.units
             let delivered = latest - pending.deliveredAtStart
             // Milli-units, so the band comparison is not decided by float error.
-            let residual = ((delivered - pending.expected) * 1000).rounded() / 1000
+            let residual = ((delivered - expected) * 1000).rounded() / 1000
 
             let drift = pending.watchLatest.map { latest - $0 }
             handbackDiag(pending.epoch, String(format:
-                "%@ check: delivered %.3f U, expected %.3f U, residual %+.3f U over %.0f min%@",
-                pending.flavor == .forceReclaim ? "take-back" : "hand-back",
-                delivered, pending.expected, residual, pending.loanMinutes,
+                "hand-back check: delivered %.3f U, expected %.3f U, residual %+.3f U over %.0f min%@",
+                delivered, expected, residual, pending.loanMinutes,
                 drift.map { String(format: "; %+.3f U since the watch's last reading", $0) } ?? ""))
 
-            switch pending.flavor {
-            case .handback:
-                applyReconciliationVerdict(residual: residual, epoch: pending.epoch)
-            case .forceReclaim:
-                applyForceReclaimVerdict(residual: residual, epoch: pending.epoch,
-                                         window: DateInterval(start: pending.windowStart, end: max(reading.at, pending.windowStart)))
-            }
+            applyReconciliationVerdict(residual: residual, epoch: pending.epoch)
         } else if pending.flavor == .forceReclaim {
             // A pump that gives no delivered total: nothing to check against.
             handbackDiag(pending.epoch, "insulin not verified after take-back: the pod gave no total")
@@ -261,6 +260,62 @@ extension PodLoanPhoneController {
         cancelWatchTemp(epoch: pending.epoch)
     }
 
+    /// A take-back's check: the pump's total over the watch's window against every record of that
+    /// window this phone holds when the pump is read. Those are the doses in its store (the watch's
+    /// records saved so far, this phone's own doses that ran into the window, and any its pump driver
+    /// reported from the pump's own history on reading it back) and the watch's records not saved yet,
+    /// each counted once by its identifier. So only insulin no record holds is booked as an estimate,
+    /// and never a dose the store already has. The dosing hold stays until the verdict.
+    private func ruleTakeBack(_ pending: PendingHandbackAudit, reading: (units: Double, at: Date), pulseUnits: Double) {
+        guard !takeBackCheckInFlight else { return }
+        // Without a basal schedule nothing says what the pump gave between records: it stays owed.
+        guard let schedule = deps.settings().basalRateSchedule else {
+            handbackDiag(pending.epoch, "take-back check still owed: no basal schedule")
+            return
+        }
+        takeBackCheckInFlight = true
+        let held = heldCursor
+        let stagedRecords = staged.values
+            .filter { !stagedTombstones.contains($0.id) }
+            .sorted { $0.seq < $1.seq }
+        ownRecords(from: pending.windowStart) { [weak self] stored in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.takeBackCheckInFlight = false
+                // Still this check to make, by a phone that still holds the pump: else it stays owed.
+                guard let current = self.pendingHandbackAudit, current.flavor == .forceReclaim,
+                      current.epoch == pending.epoch, current.windowStart == pending.windowStart,
+                      self.state == .owner, !self.yieldingToInferredLoan else { return }
+                // A record came in while the store was read: count again, so the verdict counts every
+                // record this phone holds, which is what an estimate is later held against (`heldCursor`).
+                guard self.heldCursor == held else {
+                    return self.ruleTakeBack(pending, reading: reading, pulseUnits: pulseUnits)
+                }
+
+                let inStore = Set(stored.compactMap(\.syncIdentifier))
+                let unsaved = stagedRecords.filter { !inStore.contains(Self.storeIdentifier(for: $0)) }
+                let residual = LoanReconciler.insulinNotInRecords(
+                    totalThen: pending.deliveredAtStart, then: pending.windowStart,
+                    totalNow: reading.units, now: reading.at,
+                    records: stored + unsaved.map(\.record), schedule: schedule, pulseUnits: pulseUnits)
+                let delivered = reading.units - pending.deliveredAtStart
+                self.handbackDiag(pending.epoch, String(format:
+                    "take-back check: delivered %.3f U, expected %.3f U, residual %+.3f U over %.0f min; the store has %d records of the window and %d of the watch's are not saved yet",
+                    delivered, delivered - residual, residual, pending.loanMinutes,
+                    stored.filter { ($0.endDate ?? $0.startDate) >= pending.windowStart }.count, unsaved.count))
+
+                self.applyForceReclaimVerdict(residual: residual, epoch: pending.epoch,
+                                              window: DateInterval(start: pending.windowStart, end: max(reading.at, pending.windowStart)))
+                // The watch's temp ends here, after the reading. The dosing hold lifts last, after the
+                // verdict is dispatched; the reading ends the watch's window and starts this phone's.
+                self.cancelWatchTemp(epoch: pending.epoch)
+                self.pendingHandbackAudit = nil
+                self.noteReading(units: reading.units, at: reading.at)
+                self.loanStartedAt = nil
+            }
+        }
+    }
+
     /// The phone will not read the pod for this loan (it was deactivated on the watch, or a new loan
     /// starts first): the watch's last reading, which came with the hand-back, stands in. A take-back has
     /// none, and nothing is ruled.
@@ -269,15 +324,15 @@ extension PodLoanPhoneController {
             pendingHandbackAudit = nil
             loanStartedAt = nil
         }
-        guard pending.flavor == .handback, let latest = pending.watchLatest else {
+        guard pending.flavor == .handback, let latest = pending.watchLatest, let expected = pending.expected else {
             handbackDiag(pending.epoch, "no insulin check: \(why), and no reading of the pod came home")
             return
         }
         let delivered = latest - pending.deliveredAtStart
-        let residual = ((delivered - pending.expected) * 1000).rounded() / 1000
+        let residual = ((delivered - expected) * 1000).rounded() / 1000
         handbackDiag(pending.epoch, String(format:
             "hand-back check on the watch's last reading (%@): delivered %.3f U, expected %.3f U, residual %+.3f U over %.0f min",
-            why, delivered, pending.expected, residual, pending.loanMinutes))
+            why, delivered, expected, residual, pending.loanMinutes))
         applyReconciliationVerdict(residual: residual, epoch: pending.epoch)
     }
 

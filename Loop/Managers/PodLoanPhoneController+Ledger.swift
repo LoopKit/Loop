@@ -122,6 +122,12 @@ extension PodLoanPhoneController {
         }
     }
 
+    /// The identifier the dose store holds a watch's record under once saved: the hex of the bytes
+    /// `newPumpEvents` saves it with.
+    static func storeIdentifier(for event: LoanEvent) -> String {
+        LoanSeedIdentity.raw(forSyncIdentifier: LoanReconciler.syncIdentifier(for: event)).hexadecimalString
+    }
+
     /// The watch's first reading of the pod: the window until then was this phone's, whose last
     /// program the pod ran on. Logged, never acted on. The watch's window starts here,
     /// unless this phone read the pod after it: the latest reading starts the window, so the phone's
@@ -222,7 +228,9 @@ extension PodLoanPhoneController {
         /// The window's start: the pod's total at the watch's takeover, and when.
         let deliveredAtStart: Double
         let windowStart: Date
-        let expected: Double
+        /// A hand-back's: what the watch's records, which are complete, explain. A take-back has none
+        /// until the pump is read: it counts the records this phone holds then (`ruleTakeBack`).
+        let expected: Double?
         let loanMinutes: Double
         let watchLatest: Double?
         var flavor: Flavor = .handback
