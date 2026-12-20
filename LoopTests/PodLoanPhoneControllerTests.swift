@@ -2657,6 +2657,25 @@ extension PodLoanPhoneControllerTests {
         XCTAssertFalse(urgent.contains(PodLoanPhoneController.overstatedTitle), "and nothing is counted twice")
     }
 
+    /// Insulin the looper logged by hand (a pen) came from no pump, so it explains none of the pump's
+    /// total: the watch's bolus whose record never came is still booked.
+    func testATakeBackDoesNotCountADoseLoggedByHand() throws {
+        let controller = makeController()
+        establishLoan(controller)
+
+        MockPumpManager.testOdometer = 12.0       // the watch gave 2 U and its record never came
+        lock.lock()
+        phoneDoseHistory = [DoseEntry(type: .bolus, startDate: Date(), value: 2.0, unit: .units, deliveredUnits: 2.0,
+                                      syncIdentifier: "pen", manuallyEntered: true)]
+        lock.unlock()
+
+        controller.forceReclaimToOwner(reason: "test: watch off")
+        waitForState(controller, .owner)
+        waitUntil(timeout: 5, "gap booked") { self.lock.lock(); defer { self.lock.unlock() }; return !self.bookedGapDoses.isEmpty }
+        lock.lock(); let booked = bookedGapDoses; lock.unlock()
+        XCTAssertEqual(booked.first?.deliveredUnits ?? 0, 2.0, accuracy: 0.1)
+    }
+
     /// A record saved while the loan ran is still among the watch's records this phone holds when the
     /// take-back's own save fails: it is counted once, from the store.
     func testATakeBackCountsARecordSavedEarlierOnce() throws {

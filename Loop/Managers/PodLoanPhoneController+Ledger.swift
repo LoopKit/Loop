@@ -114,11 +114,12 @@ extension PodLoanPhoneController {
         dose.syncIdentifier?.hasPrefix(estimateSyncPrefix) ?? false
     }
 
-    /// This phone's records over a window, as loan records. A dose that began before the window can
-    /// still run into it; an estimate stands for insulin given before it was booked, so none is in any window.
+    /// This phone's records of what the pump gave over a window, as loan records. A dose that began
+    /// before the window can still run into it; an estimate stands for insulin given before it was
+    /// booked, so none is in any window; a dose the looper logged by hand came from no pump.
     func ownRecords(from start: Date, completion: @escaping ([LoanDoseRecord]) -> Void) {
         deps.doseHistory(start.addingTimeInterval(-.hours(1))) { doses in
-            completion(doses.filter { !Self.isEstimate($0) }.compactMap(LoanDoseRecord.init(storeDose:)))
+            completion(doses.filter { !Self.isEstimate($0) && !$0.manuallyEntered }.compactMap(LoanDoseRecord.init(storeDose:)))
         }
     }
 
