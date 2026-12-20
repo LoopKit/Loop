@@ -431,6 +431,11 @@ final class BolusEntryViewModel: ObservableObject {
             } catch {
                 log.error("Error sending bolus failure notification %{public}@", String(describing: error))
             }
+            // The glucose was saved before the bolus was attempted, so the loop should
+            // still run on it even though no insulin was delivered.
+            if dosingDecision.manualGlucoseSample != nil {
+                Task { await delegate.loopAfterManualGlucose() }
+            }
             return false
         }
 
