@@ -827,7 +827,7 @@ extension DeviceDataManager {
         do {
             try await pumpManager.enactBolus(doseId: doseId, units: units, activationType: activationType)
         } catch PumpManagerError.uncertainDelivery {
-            // Treated as delivered: no failure notification, and callers record the bolus.
+            // Treated as delivered: no failure notification, and callers record the bolus. A remote command also reports it to its sender.
             if isRemote {
                 throw PumpManagerError.uncertainDelivery
             }
