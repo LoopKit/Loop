@@ -126,7 +126,7 @@ struct StatusTableView: View {
     var body: some View {
         ActionTabView {
             wrappedView
-                .ignoresSafeArea(edges: [.horizontal, .bottom])
+                .ignoresSafeArea(edges: [.bottom, .horizontal])
                 .onChange(of: viewModel.temporaryPresetsManager.activeOverride) { _, _ in
                     Task {
                         await viewController.reloadData(animated: true)

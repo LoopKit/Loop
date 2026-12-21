@@ -645,6 +645,25 @@ class LoopDataManagerTests: XCTestCase {
 
     }
 
+    func testRemoteRecommendationIsRoundedToPumpVolumes() async throws {
+        glucoseStore.storedGlucose = [
+            StoredGlucoseSample(startDate: d(.minutes(-18)), quantity: .glucose(value: 100)),
+            StoredGlucoseSample(startDate: d(.minutes(-13)), quantity: .glucose(value: 130)),
+            StoredGlucoseSample(startDate: d(.minutes(-8)), quantity: .glucose(value: 160)),
+            StoredGlucoseSample(startDate: d(.minutes(-3)), quantity: .glucose(value: 190)),
+        ]
+
+        await loopDataManager.updateDisplayState()
+        let unrounded = try XCTUnwrap(loopDataManager.displayState.output?.recommendation?.manual?.amount)
+        let rounded = deliveryDelegate.roundBolusVolume(units: unrounded)
+        XCTAssertNotEqual(unrounded, rounded)
+
+        await loopDataManager.updateRemoteRecommendation(force: true)
+
+        let decision = try XCTUnwrap(dosingDecisionStore.dosingDecisions.last { $0.reason == "updateRemoteRecommendation" })
+        XCTAssertEqual(decision.manualBolusRecommendation?.recommendation.amount, rounded)
+    }
+
     private func pendingCarbEntry(at date: Date) -> CarbEntryChange {
         .add(NewCarbEntry(date: now, syncIdentifier: UUID().uuidString,
                           quantity: LoopQuantity(unit: .gram, doubleValue: 20),
@@ -830,6 +849,32 @@ class LoopDataManagerTests: XCTestCase {
         try await assertMissingCarbScheduleThrows(.insulinSensitivitySchedule, preview: true)
     }
 
+    func testFetchDataCoversCarbEntryBeforeGlucoseAndDoseHistory() async throws {
+        let baseTime = ISO8601DateFormatter().date(from: "2023-07-29T12:00:00Z")!
+        let carbDate = baseTime.addingTimeInterval(.hours(-10))
+        carbStore.carbHistory = [StoredCarbEntry(startDate: carbDate, quantity: .carbs(value: 20))]
+        glucoseStore.storedGlucose = [StoredGlucoseSample(startDate: baseTime.addingTimeInterval(.minutes(-1)), quantity: .glucose(value: 100))]
+        doseStore.doseHistory = []
+
+        let override = TemporaryScheduleOverride(
+            context: .custom,
+            settings: TemporaryPresetSettings(targetRange: nil, insulinNeedsScaleFactor: 2),
+            startDate: baseTime.addingTimeInterval(.hours(-11)),
+            duration: .finite(.hours(2)),
+            enactTrigger: .local,
+            syncIdentifier: UUID()
+        )
+        temporaryPresetsManager.presetHistory.recordOverride(override, at: override.startDate)
+
+        let input = try await loopDataManager.fetchData(for: baseTime)
+
+        XCTAssertEqual(input.carbEntries.count, 1)
+        let sensitivity = try XCTUnwrap(input.sensitivityMgdlPerUnit.closestPrior(to: carbDate))
+        XCTAssertGreaterThan(sensitivity.endDate, carbDate)
+        XCTAssertEqual(sensitivity.value, 22.5)
+        XCTAssertEqual(input.carbRatio.closestPrior(to: carbDate)?.value, 5)
+    }
+
     func testFetchDataWithHighInsulinNeedsPresetMitigation() async throws {
         var input = try await loopDataManager.fetchData(for: now)
         XCTAssertEqual(input.targetMgdl.count, 1)
@@ -855,6 +900,102 @@ class LoopDataManagerTests: XCTestCase {
         XCTAssertEqual(input.targetMgdl[0].value, 110...110)
         XCTAssertEqual(input.suspendThresholdMgdl, 110.0)
 
+    }
+
+    // MARK: Last manual bolus
+
+    private func manualBolus(_ units: Double, at date: Date, delivered: Double?, isMutable: Bool = false) -> DoseEntry {
+        DoseEntry(type: .bolus, startDate: date, endDate: date.addingTimeInterval(.minutes(1)), value: units, unit: .units, deliveredUnits: delivered, automatic: false, isMutable: isMutable)
+    }
+
+    private func setUpDeliveredBolus() async {
+        glucoseStore.storedGlucose = [StoredGlucoseSample(startDate: d(.minutes(-1)), quantity: .glucose(value: 120))]
+        doseStore.doseHistory = [manualBolus(0.25, at: d(.minutes(-10)), delivered: 0.25)]
+        await loopDataManager.updateDisplayState()
+        XCTAssertEqual(loopDataManager.lastManualBolus?.amount, 0.25)
+        XCTAssertEqual(loopDataManager.lastManualBolus?.startDate, d(.minutes(-10)))
+    }
+
+    func testLastManualBolusUnchangedWhenPumpRefusesBolus() async {
+        await setUpDeliveredBolus()
+
+        deliveryDelegate.bolusError = PumpManagerError.deviceState(nil)
+        do {
+            try await loopDataManager.enactBolus(units: 0.5, metadata: DoseMetadata(origin: .user), activationType: .manualNoRecommendation)
+            XCTFail("Expected the refused bolus to throw")
+        } catch {}
+        await loopDataManager.updateDisplayState()
+
+        XCTAssertEqual(loopDataManager.lastManualBolus?.amount, 0.25)
+        XCTAssertEqual(loopDataManager.lastManualBolus?.startDate, d(.minutes(-10)))
+    }
+
+    func testLastManualBolusUnchangedWhenAcceptedBolusIsNeverRecorded() async throws {
+        await setUpDeliveredBolus()
+
+        // The pump accepts the command but never records the bolus.
+        try await loopDataManager.enactBolus(units: 0.5, metadata: DoseMetadata(origin: .user), activationType: .manualNoRecommendation)
+        XCTAssertEqual(loopDataManager.lastManualBolus?.amount, 0.25)
+
+        await loopDataManager.updateDisplayState()
+        XCTAssertEqual(loopDataManager.lastManualBolus?.amount, 0.25)
+        XCTAssertEqual(loopDataManager.lastManualBolus?.startDate, d(.minutes(-10)))
+    }
+
+    func testLastManualBolusIgnoresBolusThatDeliveredNothing() async {
+        await setUpDeliveredBolus()
+
+        doseStore.doseHistory?.append(manualBolus(0.5, at: d(.minutes(-2)), delivered: 0))
+        await loopDataManager.updateDisplayState()
+
+        XCTAssertEqual(loopDataManager.lastManualBolus?.amount, 0.25)
+        XCTAssertEqual(loopDataManager.lastManualBolus?.startDate, d(.minutes(-10)))
+    }
+
+    func testLastManualBolusShowsBolusInProgressThenDeliveredAmount() async {
+        await setUpDeliveredBolus()
+
+        doseStore.doseHistory?.append(manualBolus(0.5, at: d(.minutes(-1)), delivered: nil, isMutable: true))
+        await loopDataManager.updateDisplayState()
+        XCTAssertEqual(loopDataManager.lastManualBolus?.amount, 0.5)
+        XCTAssertEqual(loopDataManager.lastManualBolus?.startDate, d(.minutes(-1)))
+
+        // Canceled partway through: the label shows what was actually delivered.
+        doseStore.doseHistory?[1] = manualBolus(0.5, at: d(.minutes(-1)), delivered: 0.2)
+        await loopDataManager.updateDisplayState()
+        XCTAssertEqual(loopDataManager.lastManualBolus?.amount, 0.2)
+        XCTAssertEqual(loopDataManager.lastManualBolus?.startDate, d(.minutes(-1)))
+    }
+
+    func testLastManualBolusShowsBolusMissingFromAlgorithmInput() async {
+        await setUpDeliveredBolus()
+
+        // When recent insulin is estimated from reservoir readings, the algorithm input leaves out a bolus
+        // the pump has reported but not yet reconciled. The bolus records still have it.
+        doseStore.bolusHistory = (doseStore.doseHistory ?? []) + [manualBolus(0.5, at: d(.minutes(-1)), delivered: 0.5)]
+        await loopDataManager.updateDisplayState()
+
+        XCTAssertEqual(loopDataManager.lastManualBolus?.amount, 0.5)
+        XCTAssertEqual(loopDataManager.lastManualBolus?.startDate, d(.minutes(-1)))
+    }
+
+    func testLastManualBolusIsNewestBolusWhateverTheRecordOrder() async {
+        await setUpDeliveredBolus()
+
+        doseStore.bolusHistory = [manualBolus(0.5, at: d(.minutes(-1)), delivered: 0.5)] + (doseStore.doseHistory ?? [])
+        await loopDataManager.updateDisplayState()
+
+        XCTAssertEqual(loopDataManager.lastManualBolus?.amount, 0.5)
+        XCTAssertEqual(loopDataManager.lastManualBolus?.startDate, d(.minutes(-1)))
+    }
+
+    func testLastManualBolusClearsWhenBolusIsDeleted() async {
+        await setUpDeliveredBolus()
+
+        doseStore.doseHistory = []
+        await loopDataManager.updateDisplayState()
+
+        XCTAssertNil(loopDataManager.lastManualBolus)
     }
 }
 
