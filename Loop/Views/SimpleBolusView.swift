@@ -266,13 +266,7 @@ struct SimpleBolusView: View {
     
     private var actionButton: some View {
         Button<Text>(
-            action: {
-                Task {
-                    if await viewModel.saveAndDeliver() {
-                        self.dismiss()
-                    }
-                }
-            },
+            action: saveAndDeliver,
             label: {
                 switch viewModel.actionButtonAction {
                 case .saveWithoutBolusing:
@@ -291,6 +285,14 @@ struct SimpleBolusView: View {
         .accessibilityIdentifier("button_bolusAction")
     }
     
+    private func saveAndDeliver() {
+        Task {
+            if await viewModel.saveAndDeliver() {
+                self.dismiss()
+            }
+        }
+    }
+
     private func alert(for alert: SimpleBolusViewModel.Alert) -> SwiftUI.Alert {
         switch alert {
         case .carbEntryPersistenceFailure:
@@ -305,6 +307,16 @@ struct SimpleBolusView: View {
             )
         case .infoPopup:
             return closedLoopOffInformationalModal()
+        case .recentCarbEntry:
+            return SwiftUI.Alert(
+                title: Text(RecentCarbEntryWarning.title),
+                message: Text(RecentCarbEntryWarning.message(for: viewModel.recentCarbEntry)),
+                primaryButton: .default(Text(RecentCarbEntryWarning.goBackButtonTitle)),
+                secondaryButton: .cancel(Text(RecentCarbEntryWarning.addEntryButtonTitle), action: {
+                    viewModel.confirmRecentCarbEntry()
+                    saveAndDeliver()
+                })
+            )
         }
         
     }
@@ -375,6 +387,8 @@ struct SimpleBolusView: View {
 
 struct SimpleBolusCalculatorView_Previews: PreviewProvider {
     class MockSimpleBolusViewDelegate: SimpleBolusViewModelDelegate {
+        func getCarbEntries(start: Date?, end: Date?) async throws -> [StoredCarbEntry] { [] }
+
         func saveGlucose(sample: NewGlucoseSample) async throws -> StoredGlucoseSample {
             return StoredGlucoseSample(startDate: sample.date, quantity: sample.quantity)
         }

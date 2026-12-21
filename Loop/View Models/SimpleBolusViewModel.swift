@@ -22,6 +22,8 @@ protocol SimpleBolusViewModelDelegate: AnyObject {
 
     func addCarbEntry(_ carbEntry: NewCarbEntry) async throws -> StoredCarbEntry
 
+    func getCarbEntries(start: Date?, end: Date?) async throws -> [StoredCarbEntry]
+
     func storeManualBolusDosingDecision(_ bolusDosingDecision: BolusDosingDecision, withDate date: Date) async
     
     func enactBolus(units: Double, metadata: DoseMetadata, activationType: BolusActivationType) async throws
@@ -49,9 +51,16 @@ class SimpleBolusViewModel: ObservableObject {
         case carbEntryPersistenceFailure
         case manualGlucoseEntryPersistenceFailure
         case infoPopup
+        case recentCarbEntry
     }
     
     @Published var activeAlert: Alert?
+
+    /// The saved entry the `.recentCarbEntry` alert is about.
+    private(set) var recentCarbEntry: StoredCarbEntry?
+
+    /// Set once the user has chosen to add an entry despite a recent one.
+    private var recentCarbEntryConfirmed = false
     
     enum Notice: Int {
         case carbohydrateEntryTooLarge
@@ -345,6 +354,13 @@ class SimpleBolusViewModel: ObservableObject {
 
         let saveDate = Date()
 
+        // Ask before anything is saved or delivered, and before authenticating.
+        if carbQuantity != nil, !recentCarbEntryConfirmed, let recent = await savedCarbEntry(near: saveDate) {
+            recentCarbEntry = recent
+            presentAlert(.recentCarbEntry)
+            return false
+        }
+
         // Authenticate if needed
         if let bolus = bolus, bolus.doubleValue(for: .internationalUnit) > 0 {
             let message = String(format: NSLocalizedString("Authenticate to Bolus %@ Units", comment: "The message displayed during a device authentication prompt for bolus specification"), enteredBolusString)
@@ -417,6 +433,20 @@ class SimpleBolusViewModel: ObservableObject {
         return true
     }
     
+    /// Called when the user chooses to add the entry despite a recent one; the next save goes ahead.
+    func confirmRecentCarbEntry() {
+        recentCarbEntryConfirmed = true
+    }
+
+    private func savedCarbEntry(near startDate: Date) async -> StoredCarbEntry? {
+        let window = RecentCarbEntryWarning.window
+        // A failed read must not stop a meal from being entered.
+        guard let entries = try? await delegate.getCarbEntries(start: startDate.addingTimeInterval(-window), end: startDate.addingTimeInterval(window)) else {
+            return nil
+        }
+        return RecentCarbEntryWarning.entry(in: entries, nearest: startDate)
+    }
+
     private func presentAlert(_ alert: Alert) {
         dispatchPrecondition(condition: .onQueue(.main))
 
