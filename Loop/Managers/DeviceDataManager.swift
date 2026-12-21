@@ -207,20 +207,8 @@ final class DeviceDataManager {
         ])
     }
 
-    var sleepDataAuthorizationRequired: Bool {
-        return healthStore.authorizationStatus(for: HKObjectType.categoryType(forIdentifier: HKCategoryTypeIdentifier.sleepAnalysis)!) == .notDetermined
-    }
-    
     var sleepDataSharingDenied: Bool {
         return healthStore.authorizationStatus(for: HKObjectType.categoryType(forIdentifier: HKCategoryTypeIdentifier.sleepAnalysis)!) == .sharingDenied
-    }
-
-    /// True if any stores require HealthKit authorization
-    var authorizationRequired: Bool {
-        return healthStore.authorizationStatus(for: HealthKitSampleStore.glucoseType) == .notDetermined ||
-               healthStore.authorizationStatus(for: HealthKitSampleStore.carbType) == .notDetermined ||
-               healthStore.authorizationStatus(for: HealthKitSampleStore.insulinQuantityType) == .notDetermined ||
-               sleepDataAuthorizationRequired
     }
 
     // MARK: Services
@@ -445,7 +433,7 @@ final class DeviceDataManager {
         return Manager.init(rawState: rawState) as? PumpManagerUI
     }
     
-    private func checkPumpDataAndLoop() async {
+    func checkPumpDataAndLoop() async {
         guard !crashRecoveryManager.pendingCrashRecovery else {
             self.log.default("Loop paused pending crash recovery acknowledgement.")
             return
@@ -629,14 +617,19 @@ final class DeviceDataManager {
         healthStore.requestAuthorization(toShare: shareTypes, read: readTypes) { (success, error) in
             Task { @MainActor in
                 if success {
-                    // Call the individual authorization methods to trigger query creation
-                    self.carbStore.hkSampleStore?.authorizationIsDetermined()
-                    self.doseStore.hkSampleStore?.authorizationIsDetermined()
-                    self.glucoseStore.hkSampleStore?.authorizationIsDetermined()
+                    self.healthStoreAuthorizationIsDetermined()
                 }
                 self.getHealthStoreAuthorization(completion)
             }
         }
+    }
+
+    /// Tells the HealthKit-backed stores that authorization has been requested, so they start
+    /// their HealthKit queries and refresh the preferred glucose unit.
+    func healthStoreAuthorizationIsDetermined() {
+        carbStore.hkSampleStore?.authorizationIsDetermined()
+        doseStore.hkSampleStore?.authorizationIsDetermined()
+        glucoseStore.hkSampleStore?.authorizationIsDetermined()
     }
 
     private func refreshCGM() async {
@@ -828,27 +821,25 @@ extension DeviceDataManager {
         metadata.activationType = activationType
         let doseId = await newDoseId(for: metadata)
 
-        // A remote command reports the pump's error to its sender and sends its own failure notification
-        let rethrowsErrors = metadata.origin == .remote
+        // A remote command reports the pump's error, uncertain delivery included, to its sender and sends its own failure notification
+        let isRemote = metadata.origin == .remote
 
         do {
             try await pumpManager.enactBolus(doseId: doseId, units: units, activationType: activationType)
         } catch PumpManagerError.uncertainDelivery {
-            // Do not generate notification on uncertain delivery error
-            if rethrowsErrors {
+            // Treated as delivered: no failure notification, and callers record the bolus.
+            if isRemote {
                 throw PumpManagerError.uncertainDelivery
             }
         } catch {
-            if !activationType.isAutomatic, !rethrowsErrors, let error = error as? PumpManagerError {
+            if !activationType.isAutomatic, !isRemote, let error = error as? PumpManagerError {
                 do {
                     try await NotificationManager.sendBolusFailureNotification(for: error, units: units, at: Date(), decisionId: metadata.decisionId, activationType: activationType)
                 } catch {
                     log.error("Error sending bolus failure notification %{public}@", String(describing: error))
                 }
             }
-            if rethrowsErrors {
-                throw error
-            }
+            throw error
         }
     }
 
@@ -916,8 +907,11 @@ extension DeviceDataManager {
 extension DeviceDataManager: DeviceManagerDelegate {
 
     nonisolated func deviceManager(_ manager: DeviceManager, logEventForDeviceIdentifier deviceIdentifier: String?, type: DeviceLogEntryType, message: String, completion: ((Error?) -> Void)?) {
+        let loggedAt = Date()
         Task { @MainActor in
-            deviceLog.log(managerIdentifier: manager.pluginIdentifier, deviceIdentifier: deviceIdentifier, type: type, message: message, completion: completion)
+            let delay = Date().timeIntervalSince(loggedAt)
+            let line = delay >= 2 ? message + String(format: " [written %.1f s later]", delay) : message
+            deviceLog.log(managerIdentifier: manager.pluginIdentifier, deviceIdentifier: deviceIdentifier, type: type, message: line, at: loggedAt, completion: completion)
         }
     }
 
@@ -1142,6 +1136,14 @@ extension DeviceDataManager: PumpManagerDelegate {
     
     func pumpManagerWantsDeletion(_ pumpManager: PumpManager) async {
         log.default("Pump manager with identifier '%{public}@' wants deletion", pumpManager.pluginIdentifier)
+
+        let now = Date()
+        let removal = NewPumpEvent(date: now, dose: nil, raw: Data("PumpRemoved \(pumpManager.pluginIdentifier) \(now.timeIntervalSince1970)".utf8), title: "Pump Removed", type: .pumpRemoved)
+        do {
+            try await doseStore.addPumpEvents([removal], lastReconciliation: doseStore.lastPumpEventsReconciliation, replacePendingEvents: false)
+        } catch {
+            log.error("Failed to record pump removal: %{public}@", String(describing: error))
+        }
 
         self.pumpManager = nil
         deliveryUncertaintyAlertManager = nil

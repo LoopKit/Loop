@@ -150,22 +150,7 @@ struct ChartPageView: View {
     }
 
     var reservoirVolume: String? {
-        guard let activeContext = loopManager.activeContext,
-            let reservoirVolume = activeContext.reservoirVolume
-        else {
-            return nil
-        }
-
-        let insulinFormatter: QuantityFormatter = {
-            let insulinFormatter = QuantityFormatter(for: .internationalUnit)
-            insulinFormatter.unitStyle = .long
-            insulinFormatter.numberFormatter.minimumFractionDigits = 0
-            insulinFormatter.numberFormatter.maximumFractionDigits = 0
-
-            return insulinFormatter
-        }()
-
-        return insulinFormatter.string(from: reservoirVolume)
+        loopManager.activeContext?.reservoirLevel?.formatted()
     }
 
     var body: some View {
@@ -176,6 +161,10 @@ struct ChartPageView: View {
                 chartView
                 
                 VStack(spacing: 8) {
+                    LabelValueRow("Active Insulin") {
+                        Text(activeInsulin ?? "-")
+                    }
+                    Divider()
                     if let lastSyncString {
                         LabelValueRow("Last Loop") {
                             // ⚠️ arrow.triangle.2.circlepath is deprecated -- replace with "arrow.trianglehead.2.clockwise.rotate.90" once watchOS 10 is dropped as a supported platform.
@@ -184,10 +173,6 @@ struct ChartPageView: View {
                         }
                         Divider()
                     }
-                    LabelValueRow("Active Insulin") {
-                        Text(activeInsulin ?? "-")
-                    }
-                    Divider()
                     LabelValueRow("Active Carbs") {
                         Text(activeCarbohydrates ?? "-")
                     }
@@ -214,6 +199,7 @@ struct ChartPageView: View {
                 .padding(.horizontal)
             }
         }
+        .usingUnusedTopSafeArea()
         .font(.system(size: 14, weight: .light))
         .toolbar(.hidden, for: .navigationBar)
         .environment(\.glucoseDisplayUnit, loopManager.displayGlucoseUnit)
@@ -236,6 +222,18 @@ struct ChartPageView: View {
             let chartData = await loopManager.generateChartData()
             loopManager.glucoseChartScene.data = chartData
             loopManager.glucoseChartScene.setNeedsUpdate()
+        }
+    }
+}
+
+extension View {
+    /// The top safe area leaves room for the time plus a title row. With the navigation bar hidden
+    /// only the time is there, so start the content just below it instead of below the whole area.
+    func usingUnusedTopSafeArea(reclaiming unusedHeight: CGFloat = 14) -> some View {
+        GeometryReader { geometry in
+            self
+                .contentMargins(.top, max(0, geometry.safeAreaInsets.top - unusedHeight), for: .scrollContent)
+                .ignoresSafeArea(edges: .top)
         }
     }
 }

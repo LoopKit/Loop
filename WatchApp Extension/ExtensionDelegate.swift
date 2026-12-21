@@ -110,7 +110,6 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
         // glucose we're missing.
         loopManager.requestContextUpdate()
         loopManager.requestGlucoseBackfillIfNecessary()
-        WatchCGMHost.shared.recheckAcquisition()
     }
 
     func applicationWillResignActive() {
@@ -135,7 +134,6 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
             switch task {
             case is WKApplicationRefreshBackgroundTask:
                 log.default("Processing WKApplicationRefreshBackgroundTask")
-                WatchCGMHost.shared.recheckAcquisition()
             case let task as WKBluetoothAlertRefreshBackgroundTask:
                 // A connect the system held for the CGM relaunched or woke the app: keep it running
                 // through the reading rather than completing the task at once.
@@ -273,10 +271,44 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
             }
         }
 
-        // Update complication data if needed
+        // A reading the phone hasn't looped on yet waits briefly for the phone's context, so each reading costs one reload.
+        if isAwaitingLoopCycle {
+            if pendingComplicationReload == nil {
+                let reload = DispatchWorkItem { [weak self] in self?.reloadComplications() }
+                pendingComplicationReload = reload
+                DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(30), execute: reload)
+            }
+        } else {
+            reloadComplications()
+        }
+    }
+
+    private var pendingComplicationReload: DispatchWorkItem?
+
+    private var isAwaitingLoopCycle: Bool {
+        guard let context = loopManager.activeContext, context.isClosedLoop == true,
+              let glucoseDate = loopManager.glucoseDisplayContext?.glucoseDate else {
+            return false
+        }
+        return glucoseDate > context.glucoseDate ?? .distantPast || glucoseDate > context.loopLastRunDate ?? .distantPast
+    }
+
+    /// The glucose time, loop time and unit the complication last showed.
+    private var lastComplicationKey: String?
+
+    private func reloadComplications() {
+        pendingComplicationReload?.cancel()
+        pendingComplicationReload = nil
+        let context = loopManager.glucoseDisplayContext
+        let key = "\(String(describing: context?.glucoseDate)) \(String(describing: context?.loopLastRunDate)) \(String(describing: context?.displayGlucoseUnit))"
+        guard key != lastComplicationKey else {
+            return
+        }
+        lastComplicationKey = key
         let server = CLKComplicationServer.sharedInstance()
         for complication in server.activeComplications ?? [] {
             log.default("Reloading complication timeline")
+            usageRecorder.didReloadComplications()
             server.reloadTimeline(for: complication)
         }
     }

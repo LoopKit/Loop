@@ -56,10 +56,13 @@ final class WatchDataManager: NSObject {
         super.init()
 
         NotificationCenter.default.addObserver(self, selector: #selector(updateWatch(_:)), name: .LoopDataUpdated, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(sendSupportedBolusVolumesIfNeeded), name: .PumpManagerChanged, object: deviceManager)
+        NotificationCenter.default.addObserver(self, selector: #selector(loopCycleCompleted), name: .LoopCycleCompleted, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(pumpManagerChanged), name: .PumpManagerChanged, object: deviceManager)
 
         watchSession?.delegate = self
         watchSession?.activate()
+
+        pumpManagerChanged()
     }
 
     let log = DiagnosticLog(category: "WatchDataManager")
@@ -74,6 +77,7 @@ final class WatchDataManager: NSObject {
 
     private var lastSentUserInfo: LoopSettingsUserInfo?
     private var lastSentBolusVolumes: [Double]?
+    private weak var observedPumpManager: PumpManager?
 
     private var contextDosingDecisions: [Date: BolusDosingDecision] {
         get { lockedContextDosingDecisions.value }
@@ -145,7 +149,18 @@ final class WatchDataManager: NSObject {
         }
     }
 
+    @objc private func loopCycleCompleted() {
+        lastCycleGlucoseDate = loopDataManager.latestGlucose?.startDate
+        if let session = watchSession, session.isComplicationEnabled, session.remainingComplicationUserInfoTransfers == 0 {
+            analyticsServicesManager?.watchComplicationTransfersExhaustedAtLoopCycle()
+        }
+        sendWatchContextIfNeeded()
+    }
+
     private var lastComplicationContext: WatchContext?
+
+    /// The glucose the last loop cycle ran on.
+    private var lastCycleGlucoseDate: Date?
 
     private let minTrendDrift: Double = 20
     private lazy var minTrendUnit = LoopUnit.milligramsPerDeciliter
@@ -216,6 +231,14 @@ final class WatchDataManager: NSObject {
         session.transferUserInfo(SupportedBolusVolumesUserInfo(supportedBolusVolumes: volumes).rawValue)
     }
 
+    @objc private func pumpManagerChanged() {
+        observedPumpManager?.removeStatusObserver(self)
+        observedPumpManager = deviceManager.pumpManager
+        observedPumpManager?.addStatusObserver(self, queue: .main)
+        sendSupportedBolusVolumesIfNeeded()
+        sendWatchContextIfNeeded()
+    }
+
     private func sendWatchContextIfNeeded() {
         guard let session = watchSession, session.isPaired, session.isWatchAppInstalled else {
             return
@@ -226,11 +249,23 @@ final class WatchDataManager: NSObject {
             return
         }
 
-        Task {
-            let context = await createWatchContext()
-            self.sendWatchContext(context)
+        // Each context runs a bolus recommendation; requests made while one is built share the next.
+        guard watchContextTask == nil else {
+            watchContextRequested = true
+            return
+        }
+        watchContextTask = Task {
+            repeat {
+                watchContextRequested = false
+                let context = await createWatchContext()
+                self.sendWatchContext(context)
+            } while watchContextRequested
+            watchContextTask = nil
         }
     }
+
+    private var watchContextTask: Task<Void, Never>?
+    private var watchContextRequested = false
 
     private func sendWatchContext(_ context: WatchContext) {
         guard let session = watchSession, session.isPaired, session.isWatchAppInstalled else {
@@ -257,25 +292,58 @@ final class WatchDataManager: NSObject {
             complicationShouldUpdate = true
         }
 
-        if session.isComplicationEnabled && complicationShouldUpdate {
+        // Until the loop has run on this reading, the context carries the previous loop's time; the complication waits for the one sent after the cycle.
+        let awaitingCycle = context.isClosedLoop == true && (context.glucoseDate ?? .distantPast) > (lastCycleGlucoseDate ?? .distantPast)
+
+        let method: String
+        if session.isComplicationEnabled && complicationShouldUpdate && !awaitingCycle {
             log.default("transferCurrentComplicationUserInfo")
             session.transferCurrentComplicationUserInfo(context.rawValue)
             lastComplicationContext = context
+            method = "complication"
         } else {
             do {
                 log.default("updateApplicationContext")
                 try session.updateApplicationContext(context.rawValue)
+                method = "applicationContext"
             } catch let error {
                 log.error("%{public}@", String(describing: error))
+                method = "failed: \(error)"
             }
         }
+        recordSend(method, context, session: session)
+    }
+
+    private struct ContextSend {
+        let date: Date
+        let method: String
+        let complicationEnabled: Bool
+        let remainingComplicationTransfers: Int
+        let glucoseDate: Date?
+        let loopLastRunDate: Date?
+    }
+
+    /// The last day of context sends, for the issue report.
+    private var recentContextSends: [ContextSend] = []
+
+    private func recordSend(_ method: String, _ context: WatchContext, session: WCSession) {
+        let now = Date()
+        recentContextSends.removeAll { $0.date < now.addingTimeInterval(.hours(-24)) }
+        recentContextSends.append(ContextSend(
+            date: now,
+            method: method,
+            complicationEnabled: session.isComplicationEnabled,
+            remainingComplicationTransfers: session.remainingComplicationUserInfoTransfers,
+            glucoseDate: context.glucoseDate,
+            loopLastRunDate: context.loopLastRunDate
+        ))
     }
 
     @MainActor
     private func createWatchContext(recommendingBolusFor potentialCarbEntry: NewCarbEntry? = nil, reason: String = "update") async -> WatchContext {
         let glucose = loopDataManager.latestGlucose
-        let reservoir = loopDataManager.lastReservoirValue
-        let basalDeliveryState = deviceManager.pumpManager?.status.basalDeliveryState
+        let pumpStatus = deviceManager.pumpManager?.status
+        let basalDeliveryState = pumpStatus?.basalDeliveryState
 
         let displayState = loopDataManager.displayState
         let (_, algoOutput) = displayState.asTuple
@@ -283,7 +351,7 @@ final class WatchDataManager: NSObject {
         let carbsOnBoard = loopDataManager.activeCarbs
 
         let context = WatchContext(glucose: glucose, glucoseUnit: self.deviceManager.displayGlucosePreference.unit)
-        context.reservoir = reservoir?.unitVolume
+        context.reservoirLevel = pumpStatus?.reservoirLevel
         context.loopLastRunDate = loopDataManager.lastLoopCompleted
         context.cob = carbsOnBoard?.quantity.doubleValue(for: .gram)
 
@@ -292,8 +360,7 @@ final class WatchDataManager: NSObject {
             context.glucoseTrendRate = glucoseDisplay.trendRate
         }
 
-        context.cgmManagerState = self.deviceManager.cgmManager?.rawValue
-        if let sharing = self.deviceManager.cgmManager as? DeviceConfigurationSharing, sharing.isConfigurationSharingEnabled {
+        if let sharing = self.deviceManager.cgmManager as? PluginConfigurationSharing, sharing.isConfigurationSharingEnabled {
             context.cgmConfiguration = sharing.exportConfiguration().rawValue
         }
 
@@ -401,18 +468,7 @@ final class WatchDataManager: NSObject {
         return context
     }
 
-    private func addCarbEntryAndBolusFromWatchMessage(_ message: [String: Any]) async throws {
-        guard let bolus = SetBolusUserInfo(rawValue: message as SetBolusUserInfo.RawValue) else {
-            log.error("Could not enact bolus from from unknown message: %{public}@", String(describing: message))
-            throw WatchDataManagerError.decodingError
-        }
-
-        // Prevent any delayed messages from enacting.
-        guard bolus.startDate.timeIntervalSinceNow > -30 else {
-            log.error("Could not enact expired bolus from watch: %{public}@", String(describing: message))
-            throw WatchDataManagerError.expiredBolusRecommendation
-        }
-
+    private func addCarbEntryAndBolus(_ bolus: SetBolusUserInfo) async throws {
         var dosingDecision: BolusDosingDecision
         if let contextDate = bolus.contextDate, let contextDosingDecision = contextDosingDecisions[contextDate] {
             dosingDecision = contextDosingDecision
@@ -447,19 +503,19 @@ final class WatchDataManager: NSObject {
                 scheduleOverride: temporaryPresetsManager.scheduleOverride,
                 showsActivityPresets: temporaryPresetsManager.showsActivityPresets)
             return userInfo.rawValue
-        case GetBolusRecommendationUserInfo.name?:
-            if let request = GetBolusRecommendationUserInfo(rawValue: message) {
-                let context = await createWatchContext(recommendingBolusFor: request.carbEntry, reason: "fetchBolusRec")
-                return context.rawValue
-            } else {
-                log.error("Could not recommend bolus from from unknown message: %{public}@", String(describing: message))
-            }
-        case SetBolusUserInfo.name?:
-            // Add carbs if applicable; start the bolus and reply when it's successfully requested
-            try await addCarbEntryAndBolusFromWatchMessage(message)
-            let updatedContext = await createWatchContext(reason: "postBolus")
-            lastComplicationContext = updatedContext // Watch will use this to update context
-            return updatedContext.rawValue
+        case GetBolusRecommendationUserInfo.name?, SetBolusUserInfo.name?:
+            let handler = WatchCarbEntryRequestHandler(
+                recommend: { entry in
+                    await self.createWatchContext(recommendingBolusFor: entry, reason: "fetchBolusRec").rawValue
+                },
+                saveAndBolus: { bolus in
+                    try await self.addCarbEntryAndBolus(bolus)
+                    let updatedContext = await self.createWatchContext(reason: "postBolus")
+                    self.lastComplicationContext = updatedContext
+                    return updatedContext.rawValue
+                }
+            )
+            return try await handler.handle(message)
 
         case SetPresetUserInfo.name?:
             log.default("Set Preset from watch: %{public}@", String(describing: message))
@@ -535,12 +591,24 @@ final class WatchDataManager: NSObject {
 }
 
 
+extension WatchDataManager: PumpManagerStatusObserver {
+    nonisolated func pumpManager(_ pumpManager: PumpManager, didUpdate status: PumpManagerStatus, oldStatus: PumpManagerStatus) {
+        guard status.reservoirLevel != oldStatus.reservoirLevel else { return }
+        Task { @MainActor [weak self] in
+            guard let self, self.deviceManager.pumpManager === pumpManager else { return }
+            self.sendWatchContextIfNeeded()
+        }
+    }
+}
+
 extension WatchDataManager: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
         Task { @MainActor in
             self.log.default("Received message: %{public}@", message)
             do {
                 replyHandler(try await handleWatchMessage(message))
+            } catch is CarbEntryTimeError {
+                replyHandler(["error": "Carb entry exceeds the future-time limit", "carbEntryTimeError": true])
             } catch {
                 replyHandler(["error":String(describing: error)])
             }
@@ -644,6 +712,11 @@ extension WatchDataManager {
                 "watchSession: nil"
             ])
         }
+
+        items.append("recentContextSends (sent, method, complicationEnabled, remainingComplicationTransfers, glucoseDate, loopLastRunDate):")
+        items.append(contentsOf: recentContextSends.reversed().map {
+            "* \($0.date), \($0.method), \($0.complicationEnabled), \($0.remainingComplicationTransfers), \(String(describing: $0.glucoseDate)), \(String(describing: $0.loopLastRunDate))"
+        })
 
         return items.joined(separator: "\n")
     }

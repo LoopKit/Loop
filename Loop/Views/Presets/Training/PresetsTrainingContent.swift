@@ -101,9 +101,7 @@ extension PresetsTraining.Step: PresetsTrainingContent {
                 }
                 
                 Text("Correction range is a **safety setting**. Changing it can help lower your risk of going low if you expect unusual changes.")
-                
-                Text("Changing it can lower the chance of your glucose levels going too low if you expect unusual changes.")
-                
+
                 Text("Choose the glucose value (or values) you want \(appName) to target when changing how much basal insulin you get.")
                 
                 Text("You don’t need to change the correction range for every preset. But before you decide to change it, ask yourself: *Am I more likely to go high or low during this time?*")
@@ -177,11 +175,14 @@ extension PresetsTraining.Step: PresetsTrainingContent {
                         .scaledToFit()
                         .frame(maxWidth: .infinity)
                 }
-                
+
+                Text("In this example, Paloma sets **Overall Insulin** to **110%**.")
+                    .fixedSize(horizontal: false, vertical: true)
+
                 TherapySettingsExampleView(
                     title: NSLocalizedString("Paloma’s Adjusted Therapy Settings", comment: ""),
                     components: [
-                        .basalRate(0.6),
+                        .basalRate(0.55),
                         .carbRatio(12),
                         .isf(45)
                     ],

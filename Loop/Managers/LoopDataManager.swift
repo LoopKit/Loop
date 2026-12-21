@@ -66,6 +66,9 @@ final class LoopDataManager: ObservableObject {
 
     var deliveryDelegate: DeliveryDelegate?
 
+    /// Runs the loop the way new CGM data does, with current pump data.
+    var loopTrigger: (@MainActor () async -> Void)?
+
     let analyticsServicesManager: AnalyticsServicesManager?
     let carbStore: CarbStoreProtocol
     let doseStore: DoseStoreProtocol
@@ -140,6 +143,7 @@ final class LoopDataManager: ObservableObject {
         trustedTimeOffset: @escaping () async -> TimeInterval,
         analyticsServicesManager: AnalyticsServicesManager?,
         carbAbsorptionModel: CarbAbsorptionModel,
+        glucoseUnit: @escaping @MainActor () -> LoopUnit = { .milligramsPerDeciliter },
         usePositiveMomentumAndRCForManualBoluses: Bool = true,
         dosingStrategySelectionEnabled: Bool = true,
     ) {
@@ -164,7 +168,7 @@ final class LoopDataManager: ObservableObject {
         if #available(iOS 16.2, *) {
             self.liveActivityManager = LiveActivityManager(
                 glucoseStore: self.glucoseStore,
-                doseStore: self.doseStore
+                glucoseUnit: glucoseUnit
             )
         }
 
@@ -341,32 +345,42 @@ final class LoopDataManager: ObservableObject {
         self.notify(forChange: .forecast)
     }
 
+    private var displayUpdateTask: Task<Void, Never>?
+    private var displayUpdateRequests = 0
+    private var displayUpdatesCompleted = 0
+    private var displayUpdateForcePending = false
+
+    /// Requests that arrive while an update runs share the next one, which starts after them all,
+    /// so a burst of store notifications runs the algorithm twice rather than once per notification.
     func updateDisplayState(forceStoreRemoteRecommendation: Bool = false) async {
+        displayUpdateRequests += 1
+        let request = displayUpdateRequests
+        displayUpdateForcePending = displayUpdateForcePending || forceStoreRemoteRecommendation
 
-        let newState = await cycle.displayState()
-        if let input = newState.input {
-            let lastManualBolusVisibilityWindowStartDate = now.addingTimeInterval(.days(-1))
-
-            let lastStoredManualBolus = input.doses.last(
-                where: {
-                    $0.startDate >= lastManualBolusVisibilityWindowStartDate && $0.deliveryType == .bolus && $0.automatic == false
-                })
-
-            // Reflect the most recent user-entered bolus still present in the store. This
-            // both updates to a newer bolus and clears/downgrades the value when the shown
-            // bolus is no longer there (e.g. the user deleted it) — the previous logic only
-            // ever moved forward, so a deleted bolus lingered in the "Last Bolus" footer.
-            // A just-enacted bolus that the store may not have persisted yet is preserved.
-            let recentlyEnactedCutoff = now.addingTimeInterval(-.minutes(1))
-            if let lastStoredManualBolus {
-                let shownIsNewerThanStored = (self.lastManualBolus?.startDate).map { $0 > lastStoredManualBolus.startDate } ?? false
-                let shownWasJustEnacted = (self.lastManualBolus?.startDate).map { $0 >= recentlyEnactedCutoff } ?? false
-                if !(shownIsNewerThanStored && shownWasJustEnacted) {
-                    self.lastManualBolus = LastManualBolus(amount: lastStoredManualBolus.volume, startDate: lastStoredManualBolus.startDate)
-                }
-            } else if let lastManualBolus = self.lastManualBolus, lastManualBolus.startDate < recentlyEnactedCutoff {
-                self.lastManualBolus = nil
+        while displayUpdatesCompleted < request {
+            if let running = displayUpdateTask {
+                await running.value
+                continue
             }
+            let covers = displayUpdateRequests
+            let force = displayUpdateForcePending
+            displayUpdateForcePending = false
+            let task = Task { @MainActor in
+                await self.refreshDisplayState(forceStoreRemoteRecommendation: force)
+                self.displayUpdatesCompleted = covers
+                self.displayUpdateTask = nil
+            }
+            displayUpdateTask = task
+            await task.value
+        }
+    }
+
+    private func refreshDisplayState(forceStoreRemoteRecommendation: Bool) async {
+        let newState = await cycle.displayState()
+        do {
+            lastManualBolus = try await lastStoredManualBolus(since: now.addingTimeInterval(.days(-1)))
+        } catch {
+            logger.error("Error fetching last manual bolus: %{public}@", String(describing: error))
         }
         displayState = newState
         publishedMostRecentGlucoseDataDate = glucoseStore.latestGlucose?.startDate
@@ -381,6 +395,13 @@ final class LoopDataManager: ObservableObject {
         )
 
         await updateRemoteRecommendation(force: forceStoreRemoteRecommendation)
+    }
+
+    private func lastStoredManualBolus(since start: Date) async throws -> LastManualBolus? {
+        try await doseStore.getBoluses(start: start, end: nil)
+            .filter { $0.startDate >= start && $0.automatic != true && $0.volume > 0 }
+            .max { $0.startDate < $1.startDate }
+            .map { LastManualBolus(amount: $0.volume, startDate: $0.startDate) }
     }
 
     /// Cancel the active temp basal if it was automatically issued
@@ -910,9 +931,7 @@ extension LoopDataManager: SimpleBolusViewModelDelegate {
     }
     
     func enactBolus(units: Double, metadata: DoseMetadata, activationType: BolusActivationType) async throws {
-        let startDate = now
         try await deliveryDelegate?.enactBolus(units: units, metadata: metadata, activationType: activationType)
-        lastManualBolus = LastManualBolus(amount: units, startDate: startDate)
     }
     
 }
@@ -921,6 +940,11 @@ extension LoopDataManager: BolusEntryViewModelDelegate {
     func saveGlucose(sample: LoopKit.NewGlucoseSample) async throws -> LoopKit.StoredGlucoseSample {
         let storedSamples = try await addGlucose([sample])
         return storedSamples.first!
+    }
+
+    func loopAfterManualGlucose() async {
+        logger.default("Triggering loop from manual glucose entry")
+        await loopTrigger?()
     }
 
     var preMealOverride: TemporaryScheduleOverride? {
