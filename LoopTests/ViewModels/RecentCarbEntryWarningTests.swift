@@ -74,4 +74,21 @@ final class RecentCarbEntryWarningTests: XCTestCase {
         let outside = entry(minutesFromNow: -40, grams: 80)
         XCTAssertEqual(recent(in: [far, outside, near]), near)
     }
+
+    // MARK: - Watch
+
+    func testTheWatchIsToldAboutARecentEntry() throws {
+        let context = WatchContext()
+        context.recentCarbEntry = WatchContext.RecentCarbEntry(grams: 40, startDate: now)
+
+        let received = try XCTUnwrap(WatchContext(rawValue: context.rawValue))
+
+        XCTAssertEqual(received.recentCarbEntry, WatchContext.RecentCarbEntry(grams: 40, startDate: now))
+    }
+
+    func testTheWatchIsToldNothingWhenThereIsNoRecentEntry() throws {
+        let received = try XCTUnwrap(WatchContext(rawValue: WatchContext().rawValue))
+
+        XCTAssertNil(received.recentCarbEntry)
+    }
 }

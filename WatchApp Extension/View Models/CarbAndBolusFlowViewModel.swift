@@ -26,10 +26,13 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
     @Published var recommendedBolusAmount: Double?
     @Published var bolusPickerValues: BolusPickerValues
     @Published var error: Error?
+    /// A saved entry close in time to the one being entered, published once per entry so the user can be asked.
+    @Published var recentCarbEntry: WatchContext.RecentCarbEntry?
 
     // MARK: - Other state
     let interactionStartDate = Date()
     private var carbEntryUnderConsideration: NewCarbEntry?
+    private var carbEntryAskedAbout: NewCarbEntry?
     private var contextUpdateObservation: AnyObject?
     private var contextDate: Date?
 
@@ -108,6 +111,7 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
 
     func discardCarbEntryUnderConsideration() {
         carbEntryUnderConsideration = nil
+        recentCarbEntry = nil
         recommendedBolusAmount = nil
     }
 
@@ -144,6 +148,12 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
             }
 
             self.contextDate = context.creationDate
+
+            // Recommendations are refetched as contexts arrive; ask about a recent entry only once.
+            if let entry, let recent = context.recentCarbEntry, carbEntryAskedAbout != entry {
+                carbEntryAskedAbout = entry
+                recentCarbEntry = recent
+            }
 
             // Don't publish a new value if the recommendation has not changed.
             guard self.recommendedBolusAmount != context.recommendedBolusDose else {

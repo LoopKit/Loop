@@ -372,6 +372,18 @@ final class WatchDataManager: NSObject {
 
         context.potentialCarbEntry = potentialCarbEntry
 
+        if let potentialCarbEntry {
+            // The watch asks before adding an entry close in time to a saved one. A failed
+            // read leaves this empty: it must not stop a meal from being entered.
+            let window = RecentCarbEntryWarning.window
+            let startDate = potentialCarbEntry.startDate
+            if let entries = try? await carbStore.getCarbEntries(start: startDate.addingTimeInterval(-window), end: startDate.addingTimeInterval(window)),
+               let recent = RecentCarbEntryWarning.entry(in: entries, nearest: startDate)
+            {
+                context.recentCarbEntry = WatchContext.RecentCarbEntry(grams: recent.quantity.doubleValue(for: .gram), startDate: recent.startDate)
+            }
+        }
+
         let recommendedBolus = try? await loopDataManager.recommendManualBolus(
             manualGlucoseSample: nil,
             carbEntryChange: potentialCarbEntry.map { .add($0) }

@@ -27,6 +27,7 @@ struct CarbAndBolusFlow: View {
     fileprivate enum AlertState {
         case bolusRecommendationChanged
         case communicationError(CarbAndBolusFlowViewModel.Error)
+        case recentCarbEntry(WatchContext.RecentCarbEntry)
     }
 
     // MARK: - State
@@ -92,6 +93,13 @@ struct CarbAndBolusFlow: View {
 
         // Handle error states.
         .onReceive(viewModel.$error) { self.activeAlert = $0.map(AlertState.communicationError) }
+
+        // Ask before adding a carb entry close in time to a saved one.
+        .onReceive(viewModel.$recentCarbEntry) { recent in
+            if let recent {
+                self.activeAlert = .recentCarbEntry(recent)
+            }
+        }
         .alert(item: $activeAlert, content: alert(for:))
 
         // Handoff
@@ -376,7 +384,23 @@ extension CarbAndBolusFlow {
             return recommendedBolusUpdatedAlert
         case .communicationError(let error):
             return communicationErrorAlert(for: error)
+        case .recentCarbEntry(let recent):
+            return recentCarbEntryAlert(for: recent)
         }
+    }
+
+    private func recentCarbEntryAlert(for recent: WatchContext.RecentCarbEntry) -> SwiftUI.Alert {
+        let message = String(
+            format: NSLocalizedString("An entry of %1$@ g at %2$@ is already saved. Do you want to add another entry?", comment: "Alert body on Apple Watch when a new carb entry is close in time to a saved one (1: saved quantity in grams)(2: saved entry time)"),
+            NumberFormatter.localizedString(from: NSNumber(value: recent.grams), number: .none),
+            DateFormatter.localizedString(from: recent.startDate, dateStyle: .none, timeStyle: .short)
+        )
+        return SwiftUI.Alert(
+            title: Text("Recent Carb Entry", comment: "Title of the warning shown on Apple Watch when a new carb entry is close in time to a saved one"),
+            message: Text(message),
+            primaryButton: .default(Text("No, go back", comment: "The title of the action used on Apple Watch to return to the carb entry instead of adding another one."), action: { self.returnToCarbEntry() }),
+            secondaryButton: .cancel(Text("Yes, add entry", comment: "The title of the action used on Apple Watch to add a carb entry despite a recent one."))
+        )
     }
 
     private var recommendedBolusUpdatedAlert: SwiftUI.Alert {
