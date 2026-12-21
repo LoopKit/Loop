@@ -157,6 +157,7 @@ public struct PresetsTrainingView: View {
                     ctaButtons(for: cta)
                         .padding(.top, 8)
                         .padding(.horizontal, 16)
+                        .padding(.bottom, 16)
                 }
             }
             .frame(maxWidth: .infinity)
