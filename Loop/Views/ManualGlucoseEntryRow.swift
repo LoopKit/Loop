@@ -19,9 +19,22 @@ struct ManualGlucoseEntryRow: View {
 
     @Binding var quantity: LoopQuantity?
 
-    @State private var isManualGlucoseEntryRowVisible = false
+    var isFocused: FocusState<Bool>.Binding
 
-    @FocusState private var fieldIsFocused: Bool
+    private var enteredGlucose: Binding<String> {
+        Binding(
+            get: { valueText },
+            set: { value in
+                valueText = value
+                let newQuantity = displayGlucosePreference.formatter.numberFormatter.number(from: value).map {
+                    LoopQuantity(unit: displayGlucosePreference.unit, doubleValue: $0.doubleValue)
+                }
+                if newQuantity != quantity {
+                    quantity = newQuantity
+                }
+            }
+        )
+    }
 
     var body: some View {
         HStack {
@@ -29,39 +42,29 @@ struct ManualGlucoseEntryRow: View {
             Spacer()
 
             HStack(alignment: .firstTextBaseline) {
-                DismissibleKeyboardTextField(
-                    text: $valueText,
-                    placeholder: "– – –",
-                    font: .heavy(.title1),
-                    textAlignment: .right,
-                    keyboardType: .decimalPad,
-                    shouldBecomeFirstResponder: isManualGlucoseEntryRowVisible,
-                    maxLength: 4,
-                    doneButtonColor: .loopAccent
+                LengthLimitedTextField(
+                    "– – –",
+                    text: enteredGlucose,
+                    maxLength: 4
                 )
-                .onChange(of: valueText) {
-                    if let manualGlucoseValue = displayGlucosePreference.formatter.numberFormatter.number(from: valueText)?.doubleValue {
-                        quantity = LoopQuantity(unit: displayGlucosePreference.unit, doubleValue: manualGlucoseValue)
-                    } else {
-                        quantity = nil
-                    }
-                }
-                .onChange(of: displayGlucosePreference.unit) {
+                .textFieldStyle(.plain)
+                .font(.title.weight(.heavy))
+                .multilineTextAlignment(.trailing)
+                .keyboardType(.decimalPad)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .inputField(focus: isFocused)
+                .onChange(of: displayGlucosePreference.unit) { _, _ in
                     unitsChanged()
                 }
+                .accessibilityLabel(Text("Fingerstick Glucose"))
                 .accessibilityIdentifier("textField_FingerstickGlucose")
                 
                 Text(displayGlucosePreference.formatter.localizedUnitStringWithPlurality())
                     .foregroundColor(Color(.secondaryLabel))
             }
         }
-        .onKeyboardStateChange { state in
-            if state.animationDuration > 0 {
-                DispatchQueue.main.asyncAfter(deadline: .now() + state.animationDuration) {
-                     self.isManualGlucoseEntryRowVisible = true
-                }
-            }
-        }
+        .initialFocus(isFocused)
     }
 
     func unitsChanged() {

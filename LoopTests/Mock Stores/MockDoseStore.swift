@@ -15,7 +15,18 @@ class MockDoseStore: DoseStoreProtocol {
     func getNormalizedDoseEntries(start: Date, end: Date?) async throws -> [LoopKit.DoseEntry] {
         return doseHistory ?? [] + addedDoses
     }
-    
+
+    func getBoluses(start: Date?, end: Date?) async throws -> [DoseEntry] {
+        let boluses = (bolusHistory ?? doseHistory ?? addedDoses).filter { dose in
+            dose.type == .bolus && dose.endDate >= (start ?? .distantPast) && dose.startDate <= (end ?? .distantFuture)
+        }
+        await afterReadingBoluses?()
+        return boluses
+    }
+
+    var bolusHistory: [DoseEntry]?
+    var afterReadingBoluses: (@MainActor () async -> Void)?
+
     var addedDoses: [DoseEntry] = []
 
     func addDoses(_ doses: [DoseEntry], from device: HKDevice?) async throws {
