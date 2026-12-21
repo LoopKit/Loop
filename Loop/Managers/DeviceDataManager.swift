@@ -1387,6 +1387,20 @@ extension DeviceDataManager : RemoteDataServicesManagerDelegate {
         }
         return cgmManager.shouldSyncToRemoteService
     }
+
+    func bolusInProgress() async -> DoseEntry? {
+        guard case .inProgress(var dose) = bolusState else {
+            return nil
+        }
+        if dose.metadata == nil, let doseId = dose.doseId {
+            do {
+                dose.metadata = try await doseMetadataStore.metadata(for: doseId)
+            } catch {
+                log.error("Unable to read metadata for dose %{public}@: %{public}@", doseId.uuidString, String(describing: error))
+            }
+        }
+        return dose
+    }
 }
 
 extension DeviceDataManager: TherapySettingsViewModelDelegate {
