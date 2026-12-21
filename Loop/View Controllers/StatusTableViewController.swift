@@ -1136,12 +1136,12 @@ final class StatusTableViewController: LoopChartsTableViewController {
                 clearChartFooter(cell)
             }
 
+            cell.setSubtitleTextColor(color: UIColor.secondaryLabel)
+
             self.tableView(tableView, updateSubtitleFor: cell, at: indexPath)
 
             let alpha: CGFloat = charts.gestureRecognizer?.state == .possible ? 1 : 0
             cell.setAlpha(alpha: alpha)
-
-            cell.setSubtitleTextColor(color: UIColor.secondaryLabel)
 
             return cell
         case .status:
@@ -1284,7 +1284,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
             switch ChartRow(rawValue: indexPath.row)! {
             case .glucose:
                 if let eventualGlucose = eventualGlucoseDescription {
-                    let subtitle = NSMutableAttributedString(string: NSLocalizedString("Eventually", comment: ""), attributes: [.font: UIFont.systemFont(ofSize: 15, weight: .regular)])
+                    let subtitle = NSMutableAttributedString(string: NSLocalizedString("Eventually", comment: ""), attributes: [.font: UIFont.systemFont(ofSize: 15, weight: .regular), .foregroundColor: UIColor.secondaryLabel])
                     let spacer = NSAttributedString(string: "\u{00a0}")
                     
                     subtitle.append(spacer)
@@ -1873,6 +1873,33 @@ final class StatusTableViewController: LoopChartsTableViewController {
     )
     
     @objc private func showLoopCompletionMessage(_: Any) {
+        if #available(iOS 26.0, *) {
+            let modalVC = UIHostingController(
+                rootView: LoopStatusGlassOverlay(
+                    viewModel: loopCompletionModalViewModel,
+                    sourceFrameProvider: { [weak self] in
+                        guard let sourceView = self?.hudView?.loopCompletionHUD.loopStatusTransitionSourceView,
+                              sourceView.window != nil else { return nil }
+                        return sourceView.convert(sourceView.bounds, to: nil)
+                    },
+                    onDismiss: { [weak self] in
+                        self?.dismiss(animated: false)
+                    },
+                    onNavigateToSettings: { [weak self] in
+                        self?.dismiss(animated: false) { [weak self] in
+                            self?.presentSettings()
+                        }
+                    }
+                )
+                .environment(\.loopStatusColorPalette, .loopStatus)
+            )
+            modalVC.modalPresentationStyle = .overFullScreen
+            modalVC.view.backgroundColor = .clear
+            modalVC.view.accessibilityViewIsModal = true
+            present(modalVC, animated: false)
+            return
+        }
+
         let modalVC = UIHostingController(
             rootView: LoopStatusModalView(viewModel: loopCompletionModalViewModel,
                                           onDismiss: { [weak self] in
