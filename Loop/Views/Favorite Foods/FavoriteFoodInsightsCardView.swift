@@ -26,7 +26,7 @@ struct FavoriteFoodInsightsCardView: View {
         }
         else {
             content
-                .containerShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .containerShape(RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous))
                 .padding(.horizontal)
         }
     }
@@ -54,8 +54,8 @@ struct FavoriteFoodInsightsCardView: View {
                         .multilineTextAlignment(.center)
                 }
             }
-            .padding(.vertical, 12)
-            .padding(.horizontal)
+            .padding(.vertical, 16)
+            .padding(.horizontal, 20)
         }
         .buttonStyle(FavoriteFoodInsightsButtonStyle())
     }
