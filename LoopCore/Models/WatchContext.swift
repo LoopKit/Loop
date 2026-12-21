@@ -52,6 +52,20 @@ public final class WatchContext: RawRepresentable {
 
     public var potentialCarbEntry: NewCarbEntry?
 
+    /// A saved carb entry that starts close in time to `potentialCarbEntry`, so the watch can
+    /// ask before another one is added.
+    public var recentCarbEntry: RecentCarbEntry?
+
+    public struct RecentCarbEntry: Hashable {
+        public var grams: Double
+        public var startDate: Date
+
+        public init(grams: Double, startDate: Date) {
+            self.grams = grams
+            self.startDate = startDate
+        }
+    }
+
     public var cob: Double?
     public var iob: Double?
     public var reservoirLevel: ReservoirLevel?
@@ -175,6 +189,9 @@ public final class WatchContext: RawRepresentable {
         if let rawPotentialCarbEntry = rawValue["pce"] as? NewCarbEntry.RawValue {
             potentialCarbEntry = NewCarbEntry(rawValue: rawPotentialCarbEntry)
         }
+        if let grams = rawValue["rceg"] as? Double, let startDate = rawValue["rced"] as? Date {
+            recentCarbEntry = RecentCarbEntry(grams: grams, startDate: startDate)
+        }
         cob = rawValue["cob"] as? Double
 
         cgmConfiguration = rawValue["cgmConfiguration"] as? SharedPluginConfiguration.RawValue
@@ -225,6 +242,8 @@ public final class WatchContext: RawRepresentable {
 
         raw["rbo"] = recommendedBolusDose
         raw["pce"] = potentialCarbEntry?.rawValue
+        raw["rceg"] = recentCarbEntry?.grams
+        raw["rced"] = recentCarbEntry?.startDate
         raw["rp"] = reservoirPercentage
 
         raw["pg"] = predictedGlucose?.rawValue
