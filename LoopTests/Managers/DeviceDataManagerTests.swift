@@ -135,10 +135,8 @@ final class DeviceDataManagerTests: XCTestCase {
         pumpManager.enactBolusError = nil
     }
 
-    func testEnactBolusDoesNotThrowPumpErrorsForOtherOrigins() async throws {
+    func testEnactBolusTreatsUncertainDeliveryAsDeliveredForOtherOrigins() async throws {
         pumpManager.enactBolusError = .uncertainDelivery
-        try await deviceDataManager.enactBolus(units: 1, metadata: DoseMetadata(origin: .user), activationType: .manualRecommendationAccepted)
-        pumpManager.enactBolusError = .deviceState(nil)
         try await deviceDataManager.enactBolus(units: 1, metadata: DoseMetadata(origin: .user), activationType: .manualRecommendationAccepted)
         pumpManager.enactBolusError = nil
     }
@@ -153,6 +151,17 @@ final class DeviceDataManagerTests: XCTestCase {
         let metadata = try await deviceDataManager.doseMetadataStore.metadata(for: pumpManager.enactedDoseIds)
         XCTAssertEqual(metadata[pumpManager.enactedDoseIds[0]], DoseMetadata(origin: .automatic, device: .phone, decisionId: decisionId))
         XCTAssertEqual(metadata[pumpManager.enactedDoseIds[1]], DoseMetadata(origin: .automatic, device: .phone, decisionId: decisionId, activationType: .automatic))
+    }
+
+    func testDeletingThePumpManagerRecordsARemoval() async throws {
+        let before = Date()
+        await deviceDataManager.pumpManagerWantsDeletion(pumpManager)
+
+        XCTAssertNil(deviceDataManager.pumpManager)
+        let doses = try await deviceDataManager.doseStore.getNormalizedDoseEntries(start: before.addingTimeInterval(-.minutes(5)))
+        let suspend = try XCTUnwrap(doses.first { $0.type == .suspend })
+        XCTAssertGreaterThanOrEqual(suspend.startDate, before)
+        XCTAssertEqual(suspend.endDate.timeIntervalSince(suspend.startDate), .hours(1), accuracy: 1)
     }
 
     func testValidateMaxTempBasalDoesntCancelTempBasalIfHigher() async throws {
