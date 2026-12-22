@@ -244,7 +244,7 @@ class ServicesManager {
 }
 
 public protocol ServicesManagerDosingDelegate: AnyObject {
-    func deliverBolus(amountInUnits: Double, decisionId: UUID?, request: DoseMetadata.RemoteRequest?) async throws
+    func deliverBolus(amountInUnits: Double, decisionId: UUID?, request: RemoteRequest?) async throws
 }
 
 public protocol ServicesManagerDelegate: AnyObject {
@@ -340,7 +340,7 @@ extension ServicesManager: ServiceDelegate {
         try await deliverRemoteBolus(amountInUnits: amountInUnits, decisionId: decisionId, request: nil)
     }
 
-    func deliverRemoteBolus(amountInUnits: Double, decisionId: UUID?, request: DoseMetadata.RemoteRequest?) async throws {
+    func deliverRemoteBolus(amountInUnits: Double, decisionId: UUID?, request: RemoteRequest?) async throws {
         do {
             
             guard amountInUnits > 0 else {
