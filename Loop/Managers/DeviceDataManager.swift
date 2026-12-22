@@ -1757,8 +1757,16 @@ extension DeviceDataManager: TherapyProfileDelegate {
             return schedule
         } catch {
             let status = pumpManager.status
-            // A command still pending from an earlier write can take effect until delivery is certain.
-            let start = status.deliveryIsUncertain ? UserDefaults.standard.failedBasalScheduleWrite?.start ?? sentAt : sentAt
+            var start = sentAt
+            if let earlier = UserDefaults.standard.failedBasalScheduleWrite {
+                // A command still pending from the earlier write can take effect until delivery is certain, and a
+                // suspension it made can last through this one.
+                if status.deliveryIsUncertain {
+                    start = earlier.start
+                } else if case .suspended(let since) = status.basalDeliveryState, earlier.contains(since) {
+                    start = earlier.start
+                }
+            }
             let end = Date()
             UserDefaults.standard.failedBasalScheduleWrite = DateInterval(start: min(start, end), end: end)
 
@@ -1940,12 +1948,15 @@ extension DeviceDataManager {
     }
 
     /// Issues one alert while delivery is suspended by a failed basal schedule write and `occurrence` waits to run, and
-    /// retracts it when delivery is not suspended. The flag changes before the alert is awaited, so overlapping runs
-    /// issue it once.
+    /// retracts it when delivery runs. The flag changes before the alert is awaited, so overlapping runs issue it once.
     private func updateDeliverySuspendedAlert(for occurrence: ScheduledProfileSwitchOccurrence? = nil) async {
         let defaults = UserDefaults.standard
+        let isStopped = pumpManager?.status.basalDeliveryState?.isStopped == true
+        if !isStopped, pumpManager?.status.deliveryIsUncertain != true, defaults.failedBasalScheduleWrite != nil {
+            defaults.failedBasalScheduleWrite = nil
+        }
         guard !defaults.scheduledProfileSwitchDeliverySuspendedAlertIssued else {
-            if pumpManager?.status.basalDeliveryState?.isSuspended != true {
+            if !isStopped {
                 defaults.scheduledProfileSwitchDeliverySuspendedAlertIssued = false
                 await therapyProfileAlertIssuer?.retractAlert(identifier: deliverySuspendedAlertIdentifier)
             }
@@ -2039,13 +2050,20 @@ extension DeviceDataManager {
 }
 
 private extension PumpManagerStatus {
-    /// A bolus is running or delivery is suspended, so a scheduled switch can not write the basal schedule now.
+    /// A bolus is running or delivery is stopped, so a scheduled switch can not write the basal schedule now.
     var holdsScheduledProfileSwitch: Bool {
         if case .inProgress = bolusState {
             return true
         }
-        switch basalDeliveryState {
-        case .suspended, .suspending:
+        return basalDeliveryState?.isStopped == true
+    }
+}
+
+private extension PumpManagerStatus.BasalDeliveryState {
+    /// Delivery is suspended, or a suspend or resume is not finished.
+    var isStopped: Bool {
+        switch self {
+        case .suspended, .suspending, .resuming:
             return true
         default:
             return false

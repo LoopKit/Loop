@@ -231,7 +231,7 @@ final class SetupChangeTests: XCTestCase {
         XCTAssertEqual(SetupChange.changes(in: history), [], "Weekend has no start")
 
         for index in history.indices {
-            history[index].scheduledSwitches = [ScheduledProfileSwitch(id: "1", profileName: "Weekend", weekday: 7, time: 0, paused: false)]
+            history[index].scheduledSwitches = [ScheduledProfileSwitch(id: "1", profileName: "Weekend", weekday: 7, time: 0, paused: true)]
         }
         var switched = settings(at: 20, active: "Weekend", profiles: after)
         switched.scheduledSwitches = history[1].scheduledSwitches

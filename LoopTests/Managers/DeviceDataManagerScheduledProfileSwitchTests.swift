@@ -308,6 +308,54 @@ extension DeviceDataManagerTests {
         XCTAssertEqual(pumpManager.basalRateScheduleSyncCount, 2)
     }
 
+    func testSuspendedAlertStaysWhenResumingFails() async throws {
+        var suspendedAt: Date?
+        let issuer = try await setUpFailingSwitch {
+            suspendedAt = suspendedAt ?? Date()
+            return self.pumpStatus(.suspended(suspendedAt!))
+        }
+        await runSwitch(minutesLate: 5)
+        XCTAssertEqual(issuer.suspended.count, 1)
+
+        // The write waits behind a resume that fails, and delivery is still suspended since the first write.
+        pumpManager.status = pumpStatus(.resuming)
+        await runSwitch(minutesLate: 10)
+        XCTAssertEqual(pumpManager.basalRateScheduleSyncCount, 2)
+        XCTAssertFalse(issuer.retracted.contains { $0.alertIdentifier == "deliverySuspended" })
+        XCTAssertTrue(UserDefaults.standard.scheduledProfileSwitchDeliverySuspendedAlertIssued)
+        XCTAssertEqual(UserDefaults.standard.failedBasalScheduleWrite?.contains(try XCTUnwrap(suspendedAt)), true)
+    }
+
+    func testSuspensionFromAnUnacknowledgedWriteFoundByTheNextFailedWriteIsAlerted() async throws {
+        var cancelledAt: Date?
+        let issuer = try await setUpFailingSwitch {
+            guard let cancelledAt else {
+                cancelledAt = Date()
+                return self.pumpStatus(.active(self.occurrence), uncertain: true)
+            }
+            return self.pumpStatus(.suspended(cancelledAt))
+        }
+        await runSwitch(minutesLate: 5)
+        XCTAssertTrue(issuer.suspended.isEmpty)
+
+        await runSwitch(minutesLate: 10)
+        XCTAssertEqual(issuer.suspended.count, 1)
+        XCTAssertEqual(pumpManager.basalRateScheduleSyncCount, 2)
+    }
+
+    func testRunWithRunningDeliveryForgetsTheFailedWrite() async throws {
+        _ = try await setUpFailingSwitch { self.pumpStatus(.active(self.occurrence)) }
+        await runSwitch(minutesLate: 5)
+        XCTAssertNotNil(UserDefaults.standard.failedBasalScheduleWrite)
+
+        let bolus = DoseEntry(type: .bolus, startDate: Date(), value: 1, unit: .units, automatic: false)
+        let status = pumpManager.status
+        pumpManager.status = PumpManagerStatus(timeZone: status.timeZone, device: status.device, pumpBatteryChargeRemaining: nil,
+                                               basalDeliveryState: status.basalDeliveryState, bolusState: .inProgress(bolus), insulinType: status.insulinType)
+        await runSwitch(minutesLate: 10)
+        XCTAssertNil(UserDefaults.standard.failedBasalScheduleWrite)
+    }
+
     func testSuspensionMadeAfterAFailedWriteIsNotAlerted() async throws {
         let issuer = try await setUpFailingSwitch { self.pumpStatus(.active(self.occurrence)) }
         await runSwitch(minutesLate: 5)

@@ -28,6 +28,12 @@
     "Loop has not been able to switch to %1$@ as scheduled at %2$@. Open Loop." : {
       "comment" : "Alert body when a scheduled profile switch has not run (1: profile name, 2: time)"
     },
+    "Insulin delivery is suspended. Loop could not switch to %1$@ as scheduled at %2$@. To restart insulin delivery, open Loop and resume. Loop then tries the switch again." : {
+      "comment" : "Alert body when a failed scheduled profile switch left insulin delivery suspended (1: profile name, 2: time)"
+    },
+    "Insulin delivery is suspended. Resume delivery in Loop." : {
+      "comment" : "Added to the reason a therapy profile change failed when it left insulin delivery suspended"
+    },
     "Loop switched to %1$@ as scheduled (%2$@)." : {
       "comment" : "Notification body of a scheduled profile switch (1: profile name, 2: scheduled time)"
     },
