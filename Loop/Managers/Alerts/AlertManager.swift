@@ -427,6 +427,22 @@ extension AlertManager: AlertIssuer {
         }
     }
 
+    /// Retracts every alert from a manager that is being removed, so none it scheduled fire after it is gone.
+    func retractAllAlerts(managerIdentifier: String) async {
+        let identifiers: [Alert.Identifier]
+        do {
+            identifiers = try await alertStore.lookupAllUnretractedIdentifiers(managerIdentifier: managerIdentifier)
+        } catch {
+            log.error("Unable to look up alerts from %{public}@ to retract: %{public}@", managerIdentifier, String(describing: error))
+            return
+        }
+        // Each retraction updates only the latest record, so an alert issued twice is retracted twice.
+        // A record left behind would be replayed at the next launch.
+        for identifier in identifiers {
+            await retractAlert(identifier: identifier)
+        }
+    }
+
     private func replayAlert(_ alert: Alert) {
 
         if let unsafeNotificationPermissionsAlert = AlertPermissionsChecker.UnsafeNotificationPermissionAlert.allCases.first(where: { $0.alertIdentifier == alert.identifier }) {
