@@ -1128,8 +1128,9 @@ extension DeviceDataManager: PumpManagerDelegate {
                 }
             }
 
-            // A scheduled switch waits for a bolus to finish and for delivery to resume.
-            if !status.holdsScheduledProfileSwitch, oldStatus.holdsScheduledProfileSwitch {
+            // A scheduled switch waits for a bolus to finish and for delivery to resume, and reports delivery that a
+            // failed write left suspended.
+            if status.holdsScheduledProfileSwitch != oldStatus.holdsScheduledProfileSwitch || (oldStatus.deliveryIsUncertain && !status.deliveryIsUncertain) {
                 await runDueScheduledProfileSwitch()
             }
         }
@@ -1745,15 +1746,61 @@ extension DeviceDataManager: TherapyProfileDelegate {
         default:
             break
         }
+        let sentAt = Date()
         do {
-            return try await withCheckedThrowingContinuation { continuation in
+            let schedule = try await withCheckedThrowingContinuation { continuation in
                 pumpManager.syncBasalRateSchedule(items: items) { result in
                     continuation.resume(with: result)
                 }
             }
+            UserDefaults.standard.failedBasalScheduleWrite = nil
+            return schedule
         } catch {
-            throw TherapyProfileError.pumpSyncFailed(error.localizedDescription)
+            let status = pumpManager.status
+            // A command still pending from an earlier write can take effect until delivery is certain.
+            let start = status.deliveryIsUncertain ? UserDefaults.standard.failedBasalScheduleWrite?.start ?? sentAt : sentAt
+            let end = Date()
+            UserDefaults.standard.failedBasalScheduleWrite = DateInterval(start: min(start, end), end: end)
+
+            var reason = error.localizedDescription
+            if status.basalDeliveryState?.isSuspended == true, !status.deliveryIsUncertain {
+                reason += "\n" + NSLocalizedString("Insulin delivery is suspended. Resume delivery in Loop.", comment: "Added to the reason a therapy profile change failed when it left insulin delivery suspended")
+            }
+            throw TherapyProfileError.pumpSyncFailed(reason)
         }
+    }
+
+    /// A basal schedule is written only while delivery is not suspended, so a suspension that began during a failed
+    /// write was made by it.
+    private var isDeliverySuspendedByFailedBasalScheduleWrite: Bool {
+        guard let status = pumpManager?.status, !status.deliveryIsUncertain,
+              case .suspended(let since) = status.basalDeliveryState,
+              let failedWrite = UserDefaults.standard.failedBasalScheduleWrite else {
+            return false
+        }
+        return failedWrite.contains(since)
+    }
+}
+
+extension UserDefaults {
+    private static let failedBasalScheduleWriteKey = "com.loopkit.Loop.FailedBasalScheduleWrite"
+    private static let scheduledProfileSwitchDeliverySuspendedAlertIssuedKey = "com.loopkit.Loop.ScheduledProfileSwitchDeliverySuspendedAlertIssued"
+
+    /// The last basal schedule write of a profile change that failed, from when it was sent to when it failed.
+    var failedBasalScheduleWrite: DateInterval? {
+        get {
+            guard let dates = array(forKey: Self.failedBasalScheduleWriteKey) as? [Date], dates.count == 2, dates[0] <= dates[1] else {
+                return nil
+            }
+            return DateInterval(start: dates[0], end: dates[1])
+        }
+        set { set(newValue.map { [$0.start, $0.end] }, forKey: Self.failedBasalScheduleWriteKey) }
+    }
+
+    /// The alert about delivery suspended by a failed scheduled switch is issued and not retracted.
+    var scheduledProfileSwitchDeliverySuspendedAlertIssued: Bool {
+        get { bool(forKey: Self.scheduledProfileSwitchDeliverySuspendedAlertIssuedKey) }
+        set { set(newValue, forKey: Self.scheduledProfileSwitchDeliverySuspendedAlertIssuedKey) }
     }
 }
 
@@ -1775,6 +1822,10 @@ extension DeviceDataManager {
         Alert.Identifier(managerIdentifier: Self.scheduledProfileSwitchManagerIdentifier, alertIdentifier: "pending")
     }
 
+    private var deliverySuspendedAlertIdentifier: Alert.Identifier {
+        Alert.Identifier(managerIdentifier: Self.scheduledProfileSwitchManagerIdentifier, alertIdentifier: "deliverySuspended")
+    }
+
     /// The next start that makes another profile than the active one active.
     func nextScheduledProfileSwitch(after date: Date) -> ScheduledProfileSwitchOccurrence? {
         let settings = settingsManager.loopSettings
@@ -1786,6 +1837,8 @@ extension DeviceDataManager {
     /// whose profile is already active is settled, and other starts switch through the validated switch. A pump that
     /// can not take the basal schedule now leaves the start unsettled, so the next run tries again.
     func runDueScheduledProfileSwitch(now: Date = Date()) async {
+        await updateDeliverySuspendedAlert()
+
         let settings = settingsManager.loopSettings
         guard !settings.scheduledSwitches.isEmpty, !therapyProfileChangeInProgress else {
             return
@@ -1829,6 +1882,7 @@ extension DeviceDataManager {
             await armScheduledProfileSwitchAlert(now: now)
         } catch let error as TherapyProfileError where error.isTransientForScheduledSwitch {
             log.default("Scheduled switch to %{public}@ not run yet: %{public}@", name, error.localizedDescription)
+            await updateDeliverySuspendedAlert(for: due)
             await armScheduledProfileSwitchAlert(now: now, reason: error.localizedDescription)
         } catch {
             log.error("Scheduled switch to %{public}@ failed: %{public}@", name, error.localizedDescription)
@@ -1872,6 +1926,35 @@ extension DeviceDataManager {
                                                                   foregroundContent: content,
                                                                   backgroundContent: content,
                                                                   trigger: .delayed(interval: alertDate.timeIntervalSince(now)),
+                                                                  interruptionLevel: .timeSensitive,
+                                                                  categoryIdentifier: LoopNotificationCategory.scheduledProfileSwitch.rawValue))
+    }
+
+    /// Issues one alert while delivery is suspended by a failed basal schedule write and `occurrence` waits to run, and
+    /// retracts it when delivery is not suspended. The flag changes before the alert is awaited, so overlapping runs
+    /// issue it once.
+    private func updateDeliverySuspendedAlert(for occurrence: ScheduledProfileSwitchOccurrence? = nil) async {
+        let defaults = UserDefaults.standard
+        guard !defaults.scheduledProfileSwitchDeliverySuspendedAlertIssued else {
+            if pumpManager?.status.basalDeliveryState?.isSuspended != true {
+                defaults.scheduledProfileSwitchDeliverySuspendedAlertIssued = false
+                await therapyProfileAlertIssuer?.retractAlert(identifier: deliverySuspendedAlertIdentifier)
+            }
+            return
+        }
+        guard let occurrence, isDeliverySuspendedByFailedBasalScheduleWrite else {
+            return
+        }
+        defaults.scheduledProfileSwitchDeliverySuspendedAlertIssued = true
+        let body = String(format: NSLocalizedString("Insulin delivery is suspended. Loop could not switch to %1$@ as scheduled at %2$@. To restart insulin delivery, open Loop and resume. Loop then tries the switch again.", comment: "Alert body when a failed scheduled profile switch left insulin delivery suspended (1: profile name, 2: time)"),
+                          occurrence.entry.profileName, ScheduledProfileSwitches.localizedTime(occurrence.entry.time))
+        let content = Alert.Content(title: NSLocalizedString("Insulin Suspended", comment: "Title of the alert when a failed scheduled profile switch left insulin delivery suspended"),
+                                    body: body,
+                                    acknowledgeActionButtonLabel: NSLocalizedString("OK", comment: "Acknowledge button of a scheduled profile switch alert"))
+        await therapyProfileAlertIssuer?.issueAlert(Alert(identifier: deliverySuspendedAlertIdentifier,
+                                                                  foregroundContent: content,
+                                                                  backgroundContent: content,
+                                                                  trigger: .immediate,
                                                                   interruptionLevel: .timeSensitive,
                                                                   categoryIdentifier: LoopNotificationCategory.scheduledProfileSwitch.rawValue))
     }

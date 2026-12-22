@@ -28,7 +28,11 @@ final class RecordingAlertIssuer: AlertIssuer {
     }
 
     var failures: [LoopKit.Alert] {
-        issued.filter { $0.identifier.alertIdentifier != "pending" }
+        issued.filter { !["pending", "deliverySuspended"].contains($0.identifier.alertIdentifier) }
+    }
+
+    var suspended: [LoopKit.Alert] {
+        issued.filter { $0.identifier.alertIdentifier == "deliverySuspended" }
     }
 }
 
@@ -180,7 +184,7 @@ extension DeviceDataManagerTests {
     }
 
     func testSuspendedPumpIsRetried() async throws {
-        _ = try await setUpSchedule({ [self.start("Sport", at: $0)] }, settledAt: occurrence.addingTimeInterval(-.hours(1)))
+        let issuer = try await setUpSchedule({ [self.start("Sport", at: $0)] }, settledAt: occurrence.addingTimeInterval(-.hours(1)))
         let status = pumpManager.status
         pumpManager.status = PumpManagerStatus(timeZone: status.timeZone, device: status.device, pumpBatteryChargeRemaining: nil,
                                                basalDeliveryState: .suspended(occurrence), bolusState: .noBolus, insulinType: status.insulinType)
@@ -188,10 +192,174 @@ extension DeviceDataManagerTests {
         await deviceDataManager.runDueScheduledProfileSwitch(now: occurrence.addingTimeInterval(.minutes(5)))
         XCTAssertEqual(deviceDataManager.activeTherapyProfileName, "Default")
         XCTAssertNil(pumpManager.basalRateSchedule)
+        XCTAssertEqual(pumpManager.basalRateScheduleSyncCount, 0)
+        XCTAssertTrue(issuer.suspended.isEmpty, "The suspension was made before the start")
 
         pumpManager.status = status
         await deviceDataManager.runDueScheduledProfileSwitch(now: occurrence.addingTimeInterval(.minutes(15)))
         XCTAssertEqual(deviceDataManager.activeTherapyProfileName, "Sport")
+    }
+
+    // MARK: - Delivery suspended by a failed write
+
+    private static let suspendedReason = "Insulin delivery is suspended. Resume delivery in Loop."
+
+    private func pumpStatus(_ state: PumpManagerStatus.BasalDeliveryState?, uncertain: Bool = false) -> PumpManagerStatus {
+        let status = pumpManager.status
+        return PumpManagerStatus(timeZone: status.timeZone, device: status.device, pumpBatteryChargeRemaining: nil,
+                                 basalDeliveryState: state, bolusState: .noBolus, insulinType: status.insulinType, deliveryIsUncertain: uncertain)
+    }
+
+    /// A due switch to Sport, and a pump that fails the write and then reports `status`.
+    private func setUpFailingSwitch(_ status: @escaping () -> PumpManagerStatus) async throws -> RecordingAlertIssuer {
+        let issuer = try await setUpSchedule({ [self.start("Sport", at: $0)] }, settledAt: occurrence.addingTimeInterval(-.hours(1)))
+        pumpManager.basalRateScheduleSyncError = PumpManagerError.communication(nil)
+        pumpManager.statusAfterBasalRateScheduleSync = status
+        return issuer
+    }
+
+    private func runSwitch(minutesLate: Double) async {
+        await deviceDataManager.runDueScheduledProfileSwitch(now: occurrence.addingTimeInterval(.minutes(minutesLate)))
+    }
+
+    func testFailedWriteThatSuspendsDeliveryAlertsAtOnceAndOnce() async throws {
+        let issuer = try await setUpFailingSwitch { self.pumpStatus(.suspended(Date())) }
+        let settledBefore = settingsManager.loopSettings.scheduledSwitchesSettledAt
+
+        await runSwitch(minutesLate: 5)
+
+        let alert = try XCTUnwrap(issuer.suspended.first)
+        XCTAssertEqual(alert.trigger, .immediate)
+        XCTAssertEqual(alert.interruptionLevel, .timeSensitive)
+        XCTAssertTrue(alert.backgroundContent.body.contains("Sport"))
+        XCTAssertTrue(alert.backgroundContent.body.contains(ScheduledProfileSwitches.localizedTime(start("Sport", at: occurrence).time)))
+        XCTAssertTrue(issuer.failures.isEmpty)
+        XCTAssertEqual(settingsManager.loopSettings.scheduledSwitchesSettledAt, settledBefore)
+        XCTAssertEqual(deviceDataManager.activeTherapyProfileName, "Default")
+        XCTAssertTrue(try XCTUnwrap(issuer.pending.last).backgroundContent.body.contains(Self.suspendedReason))
+
+        await runSwitch(minutesLate: 10)
+        await runSwitch(minutesLate: 15)
+        XCTAssertEqual(issuer.suspended.count, 1)
+        XCTAssertEqual(pumpManager.basalRateScheduleSyncCount, 1)
+        XCTAssertFalse(issuer.retracted.contains(alert.identifier))
+    }
+
+    func testResumedDeliveryRetractsTheSuspendedAlertAndTheSwitchRuns() async throws {
+        let issuer = try await setUpFailingSwitch { self.pumpStatus(.suspended(Date())) }
+        await runSwitch(minutesLate: 5)
+
+        pumpManager.status = pumpStatus(.active(Date()))
+        pumpManager.basalRateScheduleSyncError = nil
+        pumpManager.statusAfterBasalRateScheduleSync = nil
+        await runSwitch(minutesLate: 10)
+
+        XCTAssertEqual(issuer.retracted.filter { $0.alertIdentifier == "deliverySuspended" }.count, 1)
+        XCTAssertEqual(deviceDataManager.activeTherapyProfileName, "Sport")
+        XCTAssertNil(UserDefaults.standard.failedBasalScheduleWrite)
+        XCTAssertFalse(UserDefaults.standard.scheduledProfileSwitchDeliverySuspendedAlertIssued)
+    }
+
+    func testANewSuspensionAfterARetractionAlertsAgain() async throws {
+        let issuer = try await setUpFailingSwitch { self.pumpStatus(.suspended(Date())) }
+        await runSwitch(minutesLate: 5)
+        pumpManager.status = pumpStatus(.active(Date()))
+        await runSwitch(minutesLate: 10)
+
+        XCTAssertEqual(issuer.suspended.count, 2)
+        XCTAssertEqual(pumpManager.basalRateScheduleSyncCount, 2)
+    }
+
+    func testSuspensionMadeAfterAFailedWriteIsNotAlerted() async throws {
+        let issuer = try await setUpFailingSwitch { self.pumpStatus(.active(self.occurrence)) }
+        await runSwitch(minutesLate: 5)
+
+        pumpManager.status = pumpStatus(.suspended(Date().addingTimeInterval(1)))
+        await runSwitch(minutesLate: 10)
+
+        XCTAssertTrue(issuer.suspended.isEmpty)
+        XCTAssertEqual(pumpManager.basalRateScheduleSyncCount, 1)
+    }
+
+    func testSuspensionFoundLaterFromAnUnacknowledgedWriteIsAlerted() async throws {
+        var cancelledAt: Date?
+        let issuer = try await setUpFailingSwitch {
+            cancelledAt = cancelledAt ?? Date()
+            return self.pumpStatus(.active(self.occurrence), uncertain: true)
+        }
+        await runSwitch(minutesLate: 5)
+        // A second write fails before the first one's command is resolved.
+        await runSwitch(minutesLate: 10)
+        XCTAssertTrue(issuer.suspended.isEmpty)
+        XCTAssertFalse(try XCTUnwrap(issuer.pending.last).backgroundContent.body.contains(Self.suspendedReason))
+
+        pumpManager.status = pumpStatus(.suspended(try XCTUnwrap(cancelledAt)))
+        await runSwitch(minutesLate: 15)
+
+        XCTAssertEqual(issuer.suspended.count, 1)
+        XCTAssertEqual(pumpManager.basalRateScheduleSyncCount, 2)
+    }
+
+    func testUncertainSuspensionIsAlertedOnceItIsCertain() async throws {
+        var suspendedAt: Date?
+        let issuer = try await setUpFailingSwitch {
+            suspendedAt = Date()
+            return self.pumpStatus(.suspended(suspendedAt!), uncertain: true)
+        }
+        await runSwitch(minutesLate: 5)
+        XCTAssertTrue(issuer.suspended.isEmpty)
+        XCTAssertFalse(try XCTUnwrap(issuer.pending.last).backgroundContent.body.contains(Self.suspendedReason))
+
+        pumpManager.status = pumpStatus(.suspended(try XCTUnwrap(suspendedAt)))
+        await runSwitch(minutesLate: 10)
+        XCTAssertEqual(issuer.suspended.count, 1)
+    }
+
+    func testUncertainSuspensionThatTurnsOutToDeliverIsNotAlerted() async throws {
+        let issuer = try await setUpFailingSwitch { self.pumpStatus(.suspended(Date()), uncertain: true) }
+        await runSwitch(minutesLate: 5)
+
+        pumpManager.status = pumpStatus(.active(Date()))
+        pumpManager.basalRateScheduleSyncError = nil
+        pumpManager.statusAfterBasalRateScheduleSync = nil
+        await runSwitch(minutesLate: 10)
+
+        XCTAssertTrue(issuer.suspended.isEmpty)
+        XCTAssertEqual(deviceDataManager.activeTherapyProfileName, "Sport")
+    }
+
+    func testSuspensionDatedBeforeTheWriteIsNotAlerted() async throws {
+        let issuer = try await setUpFailingSwitch { self.pumpStatus(.active(self.occurrence), uncertain: true) }
+        let before = Date().addingTimeInterval(-1)
+        await runSwitch(minutesLate: 5)
+
+        pumpManager.status = pumpStatus(.suspended(before))
+        await runSwitch(minutesLate: 10)
+        XCTAssertTrue(issuer.suspended.isEmpty)
+    }
+
+    func testInoperablePumpIssuesNoSuspendedAlert() async throws {
+        let issuer = try await setUpFailingSwitch { self.pumpStatus(.pumpInoperable) }
+        await runSwitch(minutesLate: 5)
+        XCTAssertTrue(issuer.suspended.isEmpty)
+    }
+
+    func testManualSwitchThatSuspendsDeliverySaysSo() async throws {
+        let issuer = try await setUpFailingSwitch { self.pumpStatus(.suspended(Date())) }
+        do {
+            try await deviceDataManager.activateTherapyProfile(named: "Sport")
+            XCTFail("The write fails")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains(Self.suspendedReason))
+        }
+        do {
+            try await deviceDataManager.activateTherapyProfile(named: "Sport")
+            XCTFail("Delivery is suspended")
+        } catch {
+            XCTAssertEqual(error as? TherapyProfileError, .pumpSuspended)
+        }
+        XCTAssertEqual(pumpManager.basalRateScheduleSyncCount, 1)
+        XCTAssertTrue(issuer.suspended.isEmpty)
     }
 
     func testBolusInProgressSkipsTheRunWithoutAPumpCall() async throws {
