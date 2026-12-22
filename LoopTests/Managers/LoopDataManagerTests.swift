@@ -600,6 +600,23 @@ class LoopDataManagerTests: XCTestCase {
         try await assertManualBolusAndPreviewSucceed(for: change)
     }
 
+    func testPendingCarbEntryAlreadyStoredIsNotCountedTwice() async throws {
+        glucoseStore.storedGlucose = [
+            StoredGlucoseSample(startDate: d(.minutes(-1)), quantity: .glucose(value: 150))
+        ]
+        let pending = NewCarbEntry(date: now, syncIdentifier: "watch-retry",
+                                   quantity: LoopQuantity(unit: .gram, doubleValue: 30),
+                                   startDate: d(.minutes(-5)), foodType: nil, absorptionTime: .hours(3))
+        carbStore.carbHistory = [StoredCarbEntry(startDate: pending.startDate, quantity: pending.quantity,
+                                                 syncIdentifier: pending.syncIdentifier, absorptionTime: .hours(3))]
+
+        let withoutPending = try await loopDataManager.recommendManualBolus()!
+        let withPending = try await loopDataManager.recommendManualBolus(carbEntryChange: .add(pending))!
+
+        XCTAssertGreaterThan(withoutPending.amount, 0)
+        XCTAssertEqual(withPending.amount, withoutPending.amount, accuracy: 1e-9)
+    }
+
     func testEditedCarbEntryOutsideNormalWindowIsCovered() async throws {
         let original = StoredCarbEntry(startDate: d(.hours(-13)),
                                       quantity: LoopQuantity(unit: .gram, doubleValue: 30),

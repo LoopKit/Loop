@@ -250,7 +250,7 @@ extension CarbAndBolusFlowViewModel.Error: LocalizedError {
         case .bolusMessageSendFailure:
             return NSLocalizedString("Make sure your iPhone is nearby and try again.", comment: "The recovery message displayed after a bolus attempt fails")
         case .bolusSinceRecommendation:
-            return NSLocalizedString("A bolus was given after this recommendation. Nothing was delivered or saved. Check the new recommendation and try again.", comment: "Watch recovery message when the phone refuses a bolus because another bolus was given after its recommendation")
+            return NSLocalizedString("A bolus was given after this recommendation, so this request was not delivered. Check recent boluses and carbs on your iPhone before trying again.", comment: "Watch recovery message when the phone refuses a bolus because another bolus was given after its recommendation")
         }
     }
 }
