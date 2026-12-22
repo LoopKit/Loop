@@ -1952,7 +1952,8 @@ extension DeviceDataManager {
     private func updateDeliverySuspendedAlert(for occurrence: ScheduledProfileSwitchOccurrence? = nil) async {
         let defaults = UserDefaults.standard
         let isStopped = pumpManager?.status.basalDeliveryState?.isStopped == true
-        if !isStopped, pumpManager?.status.deliveryIsUncertain != true, defaults.failedBasalScheduleWrite != nil {
+        // The status can show a suspension after the run whose write failed, so that run keeps the write.
+        if occurrence == nil, !isStopped, pumpManager?.status.deliveryIsUncertain != true, defaults.failedBasalScheduleWrite != nil {
             defaults.failedBasalScheduleWrite = nil
         }
         guard !defaults.scheduledProfileSwitchDeliverySuspendedAlertIssued else {
