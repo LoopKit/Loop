@@ -324,14 +324,19 @@ public final class AlertManager {
         rescheduleLoopNotRunningNotifications()
 
         Task {
-            do {
-                let persistedAlerts = try await lookupAllPendingDelayedOrRepeatingAlerts()
-                for persistedAlert in persistedAlerts {
-                    await self.rescheduleAlertWithSchedulers(persistedAlert.alert, issuedDate: persistedAlert.issuedDate)
-                }
-            } catch {
-                self.log.error("error looking up all delayed or repeating alerts: %{public}@", String(describing: error))
+            await rescheduleDelayedOrRepeatingAlerts()
+        }
+    }
+
+    func rescheduleDelayedOrRepeatingAlerts() async {
+        do {
+            let persistedAlerts = try await lookupAllPendingDelayedOrRepeatingAlerts()
+            // Triggers hold the time left from now. A delayed alert whose time has passed was already shown
+            for persistedAlert in persistedAlerts where persistedAlert.alert.trigger != .immediate {
+                await self.rescheduleAlertWithSchedulers(persistedAlert.alert, issuedDate: Date())
             }
+        } catch {
+            self.log.error("error looking up all delayed or repeating alerts: %{public}@", String(describing: error))
         }
     }
 
@@ -690,7 +695,7 @@ extension AlertManager: PersistedAlertStore {
         // the interval provided is not used in the search. Just the trigger stored type value
         let alerts = try await alertStore.lookupAllUnacknowledgedUnretracted(filteredByTriggers: [Alert.Trigger.delayed(interval: 0).storedType, Alert.Trigger.repeating(repeatInterval: 0).storedType])
         return try alerts.compactMap {
-            if let alert = try Alert(from: $0, adjustedForStorageTime: false) {
+            if let alert = try Alert(from: $0, adjustedForStorageTime: true) {
                 return PersistedAlert(
                     alert: alert,
                     issuedDate: $0.issuedDate,
