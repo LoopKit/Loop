@@ -26,8 +26,12 @@ class BuildDetails {
         dict = parsed
     }
 
+    var buildDate: Date? {
+        return dict["com-loopkit-Loop-build-date"] as? Date
+    }
+
     var buildDateString: String? {
-        return dict["com-loopkit-Loop-build-date"] as? String
+        return buildDate?.ISO8601Format()
     }
 
     var xcodeVersion: String? {

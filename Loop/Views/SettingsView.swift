@@ -113,8 +113,8 @@ struct SettingsView: View {
 
                     supportSection
 
-                    if let profileExpiration = BuildDetails.default.profileExpiration, FeatureFlags.profileExpirationSettingsViewEnabled {
-                        appExpirationSection(profileExpiration: profileExpiration)
+                    if FeatureFlags.profileExpirationSettingsViewEnabled {
+                        appExpirationSection
                     }
                 }
             }
@@ -717,24 +717,27 @@ extension SettingsView {
     /*
      DIY loop specific component to show users the amount of time remaining on their build before a rebuild is necessary.
      */
-    private func appExpirationSection(profileExpiration: Date) -> some View {
-        let expirationDate = AppExpirationAlerter.calculateExpirationDate(profileExpiration: profileExpiration)
+    @ViewBuilder
+    private var appExpirationSection: some View {
         let isTestFlight = AppExpirationAlerter.isTestFlightBuild()
-        let nearExpiration = AppExpirationAlerter.isNearExpiration(expirationDate: expirationDate)
+        let expirationDate = AppExpirationAlerter.calculateExpirationDate(isTestFlight: isTestFlight)
+        let nearExpiration = expirationDate.map(AppExpirationAlerter.isNearExpiration) ?? false
         let profileExpirationMsg = AppExpirationAlerter.createProfileExpirationSettingsMessage(expirationDate: expirationDate)
-        let readableExpirationTime = Self.dateFormatter.string(from: expirationDate)
+        let readableExpirationTime = expirationDate.map(Self.dateFormatter.string(from:))
         
         if isTestFlight {
-            return createAppExpirationSection(
+            createAppExpirationSection(
                 headerLabel: NSLocalizedString("TestFlight", comment: "Settings app TestFlight section"),
-                footerLabel: NSLocalizedString("TestFlight expires ", comment: "Time that build expires") + readableExpirationTime,
+                footerLabel: readableExpirationTime.map {
+                    NSLocalizedString("TestFlight expires ", comment: "Time that build expires") + $0
+                },
                 expirationLabel: NSLocalizedString("TestFlight Expiration", comment: "Settings TestFlight expiration view"),
                 updateURL: "https://loopkit.github.io/loopdocs/gh-actions/gh-update/",
                 nearExpiration: nearExpiration,
                 expirationMessage: profileExpirationMsg
             )
-        } else {
-            return createAppExpirationSection(
+        } else if let readableExpirationTime {
+            createAppExpirationSection(
                 headerLabel: NSLocalizedString("App Profile", comment: "Settings app profile section"),
                 footerLabel: NSLocalizedString("Profile expires ", comment: "Time that profile expires") + readableExpirationTime,
                 expirationLabel: NSLocalizedString("Profile Expiration", comment: "Settings App Profile expiration view"),
@@ -745,11 +748,8 @@ extension SettingsView {
         }
     }
     
-    private func createAppExpirationSection(headerLabel: String, footerLabel: String, expirationLabel: String, updateURL: String, nearExpiration: Bool, expirationMessage: String) -> some View {
-        return Section(
-            header: SectionHeader(label: headerLabel),
-            footer: Text(footerLabel)
-        ) {
+    private func createAppExpirationSection(headerLabel: String, footerLabel: String?, expirationLabel: String, updateURL: String, nearExpiration: Bool, expirationMessage: String) -> some View {
+        Section {
             if nearExpiration {
                 Text(expirationMessage).foregroundColor(.red)
             } else {
@@ -763,6 +763,12 @@ extension SettingsView {
                 UIApplication.shared.open(URL(string: updateURL)!)
             }) {
                 Text(NSLocalizedString("How to update (LoopDocs)", comment: "The title text for how to update"))
+            }
+        } header: {
+            SectionHeader(label: headerLabel)
+        } footer: {
+            if let footerLabel {
+                Text(footerLabel)
             }
         }
     }
