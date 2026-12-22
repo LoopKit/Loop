@@ -200,6 +200,44 @@ extension DeviceDataManagerTests {
         XCTAssertEqual(deviceDataManager.activeTherapyProfileName, "Sport")
     }
 
+    func testMovingThePumpTimeZoneWestMovesTheLateAlert() async throws {
+        let issuer = try await setUpSchedule({ [self.start("Sport", at: $0.addingTimeInterval(.hours(26)))] }, settledAt: Date())
+        await deviceDataManager.armScheduledProfileSwitchAlert()
+        guard case .delayed(let before)? = issuer.pending.last?.trigger else {
+            return XCTFail("The late alert is armed")
+        }
+        let home = pumpManager.status.timeZone
+        let west = TimeZone(secondsFromGMT: home.secondsFromGMT(for: occurrence.addingTimeInterval(.hours(26))) - 3600)!
+
+        await deviceDataManager.pumpTimeZoneDidUpdate(west, from: home)
+
+        guard case .delayed(let after)? = issuer.pending.last?.trigger else {
+            return XCTFail("The late alert is armed")
+        }
+        XCTAssertEqual(after, before + .hours(1), accuracy: 30)
+        XCTAssertEqual(issuer.retracted.last?.alertIdentifier, "pending")
+
+        let count = issuer.pending.count
+        await deviceDataManager.pumpTimeZoneDidUpdate(west, from: west)
+        XCTAssertEqual(issuer.pending.count, count)
+    }
+
+    func testImportedStartsArmTheLateAlert() async throws {
+        let issuer = try await setUpSchedule({ _ in [] }, settledAt: Date())
+        XCTAssertTrue(issuer.pending.isEmpty)
+        let next = occurrence.addingTimeInterval(.hours(26))
+        var imported = settingsManager.therapySettings
+        imported.scheduledSwitches = [start("Sport", at: next)]
+        settingsManager.therapySettings = imported
+
+        await deviceDataManager.armScheduledProfileSwitchAlert()
+
+        guard case .delayed(let interval)? = issuer.pending.last?.trigger else {
+            return XCTFail("The late alert is armed")
+        }
+        XCTAssertEqual(interval, next.addingTimeInterval(.minutes(30)).timeIntervalSinceNow, accuracy: 30)
+    }
+
     // MARK: - Delivery suspended by a failed write
 
     private static let suspendedReason = "Insulin delivery is suspended. Resume delivery in Loop."

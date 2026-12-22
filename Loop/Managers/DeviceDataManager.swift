@@ -1118,7 +1118,7 @@ extension DeviceDataManager: PumpManagerDelegate {
             updatePumpIsAllowingAutomation(status: status)
 
             // Update the pump-schedule based settings
-            settingsManager.setScheduleTimeZone(status.timeZone)
+            await pumpTimeZoneDidUpdate(status.timeZone, from: oldStatus.timeZone)
 
             if status.deliveryIsUncertain != oldStatus.deliveryIsUncertain {
                 if status.deliveryIsUncertain {
@@ -1889,6 +1889,15 @@ extension DeviceDataManager {
             settleScheduledProfileSwitches(at: now)
             await issueScheduledProfileSwitchFailedAlert(due, reason: error.localizedDescription)
             await armScheduledProfileSwitchAlert(now: now)
+        }
+    }
+
+    /// Moves the schedules to the pump's time zone and arms the late alert for the next start in it.
+    func pumpTimeZoneDidUpdate(_ timeZone: TimeZone, from previousTimeZone: TimeZone) async {
+        let previousScheduleTimeZone = scheduleTimeZone
+        settingsManager.setScheduleTimeZone(timeZone)
+        if timeZone != previousTimeZone || scheduleTimeZone != previousScheduleTimeZone {
+            await armScheduledProfileSwitchAlert()
         }
     }
 
