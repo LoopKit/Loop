@@ -122,6 +122,8 @@ class LoopAppManager: NSObject {
         self.windowProvider = windowProvider
         self.launchOptions = launchOptions
 
+        UserDefaults.standard.recordLaunchedVersion(BuildDetails.default.versionDescription)
+
         if FeatureFlags.siriEnabled && INPreferences.siriAuthorizationStatus() == .notDetermined {
             INPreferences.requestSiriAuthorization { _ in }
         }
@@ -322,6 +324,7 @@ class LoopAppManager: NSObject {
             trustedTimeOffset: { self.trustedTimeChecker.detectedSystemTimeOffset },
             analyticsServicesManager: analyticsServicesManager,
             carbAbsorptionModel: .piecewiseLinear,
+            glucoseUnit: { [displayGlucosePreference] in displayGlucosePreference.unit },
             dosingStrategySelectionEnabled: FeatureFlags.dosingStrategySelectionEnabled
         )
 
@@ -347,7 +350,7 @@ class LoopAppManager: NSObject {
         trustedTimeChecker = LoopTrustedTimeChecker(alertManager: alertManager, deviceLog: deviceLog)
 
 
-        let exerciseStore = ExerciseStore(healthStore: healthStore)
+        let exerciseStore = ExerciseStore(healthStore: healthStore, backfillDuration: localCacheDuration)
 
         remoteDataServicesManager = RemoteDataServicesManager(
             alertStore: alertManager.alertStore,
@@ -441,6 +444,9 @@ class LoopAppManager: NSObject {
         )
 
         loopDataManager.deliveryDelegate = deviceDataManager
+        loopDataManager.loopTrigger = { [weak deviceDataManager = deviceDataManager] in
+            await deviceDataManager?.checkPumpDataAndLoop()
+        }
 
         deviceDataManager.instantiateDeviceManagers()
 
@@ -1143,6 +1149,8 @@ extension LoopAppManager: DiagnosticReportGenerator {
             "* Customizations: \(BuildDetails.default.customizations.isEmpty ? "None" : BuildDetails.default.customizations.joined(separator: ", "))",
             "* Submodule name: branch, SHA",
             "\(submodulesInfo)",
+            "* Version history (first launch, newest first):",
+            UserDefaults.standard.versionHistory.map { "*   \($0)" }.joined(separator: "\n"),
             "",
             "## FeatureFlags",
             "\(FeatureFlags)",
@@ -1205,11 +1213,10 @@ extension LoopAppManager: SimulatedData {
                 try await self.dosingDecisionStore.generateSimulatedHistoricalDosingDecisionObjects()
                 try await self.deviceDataManager.deviceLog.generateSimulatedHistoricalDeviceLogEntries()
                 try await self.alertManager.alertStore.generateSimulatedHistoricalStoredAlerts()
+                completion(nil)
             } catch {
                 completion(error)
-                return
             }
-
         }
     }
 

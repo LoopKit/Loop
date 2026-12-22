@@ -111,7 +111,7 @@ struct ChartView: View {
                     .opacity(0.6)
                 }
                 
-                ForEach(glucoseRanges) { item in
+                ForEach(glucoseRanges, id: \.self) { item in
                     let (rangeMin, rangeMax) = adjustedRange(min: item.minValue, max: item.maxValue)
                     RectangleMark(
                         xStart: .value("Start", item.startDate),

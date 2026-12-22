@@ -12,8 +12,11 @@ import LoopKit
 
 class MockGlucoseStore: GlucoseStoreProtocol {
 
+    var getGlucoseSamplesCallCount = 0
+
     func getGlucoseSamples(start: Date?, end: Date?) async throws -> [StoredGlucoseSample] {
-        storedGlucose?.filterDateRange(start, end) ?? []
+        getGlucoseSamplesCallCount += 1
+        return storedGlucose?.filterDateRange(start, end) ?? []
     }
 
     func addGlucoseSamples(_ samples: [NewGlucoseSample]) async throws -> [StoredGlucoseSample] {

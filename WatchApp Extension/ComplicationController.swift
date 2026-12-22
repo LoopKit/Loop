@@ -90,6 +90,9 @@ final class ComplicationController: NSObject, CLKComplicationDataSource {
     }
 
     func getCurrentTimelineEntry(for complication: CLKComplication, withHandler handler: (@escaping (CLKComplicationTimelineEntry?) -> Void)) {
+        Task { @MainActor in
+            ExtensionDelegate.shared().usageRecorder.didProvideComplicationEntry()
+        }
         updateChartManagerIfNeeded(completion: {
             let entry: CLKComplicationTimelineEntry?
             

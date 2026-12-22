@@ -238,7 +238,9 @@ final class RemoteDataServicesManager {
         uploadDosingDecisionData(to: remoteDataService)
         uploadGlucoseData(to: remoteDataService)
         uploadPumpEventData(to: remoteDataService)
+        uploadCgmEventData(to: remoteDataService)
         uploadSettingsData(to: remoteDataService)
+        uploadTemporaryOverrideData(to: remoteDataService)
         uploadExerciseData(to: remoteDataService)
         uploadHealthSamples(to: remoteDataService)
     }
@@ -687,7 +689,7 @@ extension RemoteDataServicesManager {
     }
 
     private func uploadHealthSamples(to remoteDataService: RemoteDataService) {
-        guard UserDefaults.standard.sharesExerciseData else {
+        guard UserDefaults.standard.sharesExerciseData, let limit = remoteDataService.healthSampleDataLimit else {
             return
         }
 
@@ -704,7 +706,7 @@ extension RemoteDataServicesManager {
                 do {
                     for kind in StoredHealthSample.Kind.allCases {
                         let previous = queryAnchor.anchors[kind] ?? ExerciseStore.QueryAnchor()
-                        let (anchor, added, deleted) = try await self.exerciseStore.executeSampleQuery(kind: kind, fromQueryAnchor: previous, limit: remoteDataService.healthSampleDataLimit ?? HKObjectQueryNoLimit)
+                        let (anchor, added, deleted) = try await self.exerciseStore.executeSampleQuery(kind: kind, fromQueryAnchor: previous, limit: limit)
                         if !added.isEmpty || !deleted.isEmpty {
                             try await remoteDataService.uploadHealthSamples(kind: kind, added: added, deleted: deleted)
                         }

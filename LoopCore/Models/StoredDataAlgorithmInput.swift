@@ -60,4 +60,6 @@ public struct StoredDataAlgorithmInput: AlgorithmInput {
     public var experiments: Set<ExperimentOption> = []
 
     public var volatilityBaseline: Double? = nil
+
+    public var slowRetrospectiveCorrectionLevel: Double? = nil
 }

@@ -11,12 +11,12 @@
 import LoopKit
 
 /// By the manager's `pluginIdentifier`, which is what its export carries.
-private func watchCGMManagerType(_ identifier: String) -> (CGMManager & DeviceConfigurationSharing).Type? {
-    WatchPluginManager.shared.cgmManagerType(withIdentifier: identifier) as? (CGMManager & DeviceConfigurationSharing).Type
+private func watchCGMManagerType(_ identifier: String) -> (CGMManager & PluginConfigurationSharing).Type? {
+    WatchPluginManager.shared.cgmManagerType(withIdentifier: identifier) as? (CGMManager & PluginConfigurationSharing).Type
 }
 
 /// A CGM manager built from another controller's export and this watch's saved `localState`.
-func watchCGMManager(adopting configuration: SharedDeviceConfiguration, localState: [String: Any]?) -> CGMManager? {
+func watchCGMManager(adopting configuration: SharedPluginConfiguration, localState: [String: Any]?) -> CGMManager? {
     watchCGMManagerType(configuration.managerIdentifier)?.init(adopting: configuration, localState: localState)
 }
 

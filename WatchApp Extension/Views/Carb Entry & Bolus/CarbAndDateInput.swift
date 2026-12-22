@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import LoopCore
 
 
 struct CarbAndDateInput: View {
@@ -19,9 +20,8 @@ struct CarbAndDateInput: View {
     private let carbIncrement = 5
     private let validCarbAmountRange = 0...100
     private let dateIncrement = TimeInterval(minutes: 15)
-    private let validDateDeltaRange = TimeInterval(hours: -8)...TimeInterval(hours: 4)
-    private var validDateRange: ClosedRange<Date> {
-        initialDate.addingTimeInterval(validDateDeltaRange.lowerBound)...initialDate.addingTimeInterval(validDateDeltaRange.upperBound)
+    private var dateBounds: WatchCarbEntryDateBounds {
+        WatchCarbEntryDateBounds(initialDate: initialDate)
     }
 
     private static let dateFormatter: DateFormatter = {
@@ -73,7 +73,7 @@ struct CarbAndDateInput: View {
         case .carbs:
             return validCarbAmountRange
         case .date:
-            return Int(validDateDeltaRange.lowerBound.minutes)...Int(validDateDeltaRange.upperBound.minutes)
+            return dateBounds.minuteOffsets
         }
     }
 
@@ -90,7 +90,7 @@ struct CarbAndDateInput: View {
         case .carbs:
             self.amount = (self.amount + carbIncrement).clamped(to: validCarbAmountRange)
         case .date:
-            self.date = self.date.addingTimeInterval(dateIncrement).clamped(to: validDateRange)
+            self.date = self.date.addingTimeInterval(dateIncrement).clamped(to: dateBounds.dates)
         }
 
         WKInterfaceDevice.current().play(.directionUp)
@@ -103,7 +103,7 @@ struct CarbAndDateInput: View {
         case .carbs:
             self.amount = (self.amount - carbIncrement).clamped(to: validCarbAmountRange)
         case .date:
-            self.date = self.date.addingTimeInterval(-dateIncrement).clamped(to: validDateRange)
+            self.date = self.date.addingTimeInterval(-dateIncrement).clamped(to: dateBounds.dates)
         }
 
         WKInterfaceDevice.current().play(.directionDown)

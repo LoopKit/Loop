@@ -20,6 +20,21 @@ extension UserDefaults {
         case automationHistory = "com.loopkit.Loop.automationHistory"
         case showsActivityPresets = "com.loopkit.Loop.showsActivityPresets"
         case sharesExerciseData = "com.loopkit.Loop.sharesExerciseData"
+        case versionHistory = "com.loopkit.Loop.versionHistory"
+    }
+
+    /// Newest first: "<first launch, ISO 8601> <build description>".
+    var versionHistory: [String] {
+        return stringArray(forKey: Key.versionHistory.rawValue) ?? []
+    }
+
+    func recordLaunchedVersion(_ build: String, at date: Date = Date(), limit: Int = 10) {
+        var history = versionHistory
+        if let newest = history.first, newest.split(separator: " ", maxSplits: 1).last.map(String.init) == build {
+            return
+        }
+        history.insert("\(ISO8601DateFormatter().string(from: date)) \(build)", at: 0)
+        set(Array(history.prefix(limit)), forKey: Key.versionHistory.rawValue)
     }
 
     var legacyPumpManagerRawValue: PumpManager.RawValue? {

@@ -1,0 +1,7 @@
+# Code owners for Loop.
+#
+# Everyone on @LoopKit/loopkit-developers is automatically requested for review on
+# pull requests here. Their approval is only *required* where branch protection has
+# "Require review from Code Owners" enabled, which is currently off.
+
+* @LoopKit/loopkit-developers
