@@ -278,6 +278,9 @@ extension OnboardingManager: OnboardingDelegate {
     func onboarding(_ onboarding: OnboardingUI, hasNewTherapySettings therapySettings: TherapySettings) {
         guard onboarding.pluginIdentifier == activeOnboarding?.pluginIdentifier else { return }
         settingsManager.therapySettings = therapySettings
+        Task {
+            await deviceDataManager.armScheduledProfileSwitchAlert()
+        }
     }
 
     func onboarding(_ onboarding: OnboardingUI, hasNewDosingEnabled dosingEnabled: Bool) {

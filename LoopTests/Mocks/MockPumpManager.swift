@@ -113,6 +113,11 @@ class MockPumpManager: PumpManager {
 
     var basalRateScheduleSyncError: Error?
 
+    /// The status the pump reports once a basal schedule write ends.
+    var statusAfterBasalRateScheduleSync: (() -> PumpManagerStatus)?
+
+    private(set) var basalRateScheduleSyncCount = 0
+
     /// When true, basal schedule writes wait until `finishBasalRateScheduleSync()`.
     var holdsBasalRateScheduleSync = false
     private var heldBasalRateScheduleSyncs: [() -> Void] = []
@@ -124,7 +129,11 @@ class MockPumpManager: PumpManager {
     }
 
     func syncBasalRateSchedule(items scheduleItems: [RepeatingScheduleValue<Double>], completion: @escaping (Result<BasalRateSchedule, Error>) -> Void) {
+        basalRateScheduleSyncCount += 1
         let sync = { [self] in
+            if let statusAfterBasalRateScheduleSync {
+                status = statusAfterBasalRateScheduleSync()
+            }
             if let basalRateScheduleSyncError {
                 completion(.failure(basalRateScheduleSyncError))
                 return

@@ -12,7 +12,7 @@ import LoopAlgorithm
 /// A change to the settings that shape dosing, used to tell how long a setup ran.
 struct SetupChange: Equatable {
     enum Item: Equatable {
-        /// A therapy setting changed; `profile` names the active profile when profiles other than Default exist.
+        /// A therapy setting changed; `profile` names the edited profile when profiles other than Default exist.
         case therapySetting(TherapySetting, profile: String? = nil)
         /// Another profile became active.
         case profileSwitch(to: String, from: String)
@@ -126,6 +126,17 @@ struct SetupChange: Equatable {
                 || a.glucoseTargetRangeSchedule?.quantityRanges.map(\.startTime) != b.glucoseTargetRangeSchedule?.quantityRanges.map(\.startTime) {
                 items.append(.therapySetting(.glucoseTargetRange, profile: editedProfile))
             }
+        }
+        // A scheduled switch brings these edits into use without being listed itself
+        let scheduledNames = Set(b.scheduledSwitches.map(\.profileName))
+        for edited in b.resolvedTherapyProfiles where edited.name != profile && scheduledNames.contains(edited.name) {
+            guard let original = a.resolvedTherapyProfiles.first(where: { $0.name == edited.name }) else {
+                continue
+            }
+            let differing = edited.schedulesDiffering(from: original)
+            let settings: [(TherapyProfileSchedule, TherapySetting)] = [(.basalRate, .basalRate), (.insulinSensitivity, .insulinSensitivity),
+                                                                        (.carbRatio, .carbRatio), (.correctionRange, .glucoseTargetRange)]
+            items += settings.filter { differing.contains($0.0) }.map { .therapySetting($0.1, profile: edited.name) }
         }
         if !sameRanges(a.preMealTargetRange.map { [$0] }, b.preMealTargetRange.map { [$0] }) {
             items.append(.therapySetting(.preMealCorrectionRangeOverride))

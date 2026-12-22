@@ -224,6 +224,25 @@ final class SetupChangeTests: XCTestCase {
         XCTAssertEqual(SetupChange.changes(in: history), [])
     }
 
+    func testEditOfAScheduledProfileThatIsNotActiveIsASetupChange() {
+        let before = [therapyProfile("Default", basal: 1.0), therapyProfile("Weekend", basal: 0.7)]
+        let after = [therapyProfile("Default", basal: 1.0), therapyProfile("Weekend", basal: 0.8, isf: 60)]
+        var history = [settings(at: 0, active: nil, profiles: before), settings(at: 10, active: nil, profiles: after)]
+        XCTAssertEqual(SetupChange.changes(in: history), [], "Weekend has no start")
+
+        for index in history.indices {
+            history[index].scheduledSwitches = [ScheduledProfileSwitch(id: "1", profileName: "Weekend", weekday: 7, time: 0, paused: false)]
+        }
+        var switched = settings(at: 20, active: "Weekend", profiles: after)
+        switched.scheduledSwitches = history[1].scheduledSwitches
+        switched.activeProfileSwitchTrigger = .scheduled
+        history.append(switched)
+
+        let changes = SetupChange.changes(in: history)
+        XCTAssertEqual(changes.map(\.items), [[.therapySetting(.basalRate, profile: "Weekend"), .therapySetting(.insulinSensitivity, profile: "Weekend")]])
+        XCTAssertEqual(changes.first?.date, history[1].date)
+    }
+
     func testRenamingTheActiveProfileIsNoSetupChange() {
         let before = [therapyProfile("Default", basal: 1.0), therapyProfile("Weekend", basal: 0.7)]
         let after = [therapyProfile("Default", basal: 1.0), therapyProfile("Saturday", basal: 0.7)]
