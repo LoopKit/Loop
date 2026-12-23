@@ -405,6 +405,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
 
     private var refreshContext = RefreshContext.all
     private var lastReloadPodLoanedToWatch = false
+    private var lastReloadInsulinPending = false
 
     private var shouldShowPresets: Bool {
         presetsRowMode.hasRow
@@ -519,9 +520,12 @@ final class StatusTableViewController: LoopChartsTableViewController {
             return
         }
         
-        // A loan starting or ending changes what the charts may show; refetch everything.
-        if lastReloadPodLoanedToWatch != deviceManager.isPodLoanedToWatch {
+        // A loan starting or ending, or its insulin being counted, changes what the charts may show;
+        // refetch everything.
+        if lastReloadPodLoanedToWatch != deviceManager.isPodLoanedToWatch
+            || lastReloadInsulinPending != loopManager.isInsulinOnBoardPending() {
             lastReloadPodLoanedToWatch = deviceManager.isPodLoanedToWatch
+            lastReloadInsulinPending = loopManager.isInsulinOnBoardPending()
             refreshContext.formUnion(RefreshContext.all)
         }
 
@@ -620,7 +624,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
         if let glucoseSamples = glucoseSamples {
             self.statusCharts.setGlucoseValues(glucoseSamples)
         }
-        if !podLoanedToWatch, (automaticDosingEnabled || !FeatureFlags.simpleBolusCalculatorEnabled), let predictedGlucoseValues = predictedGlucoseValues {
+        if !podLoanedToWatch, !loopManager.isInsulinOnBoardPending(), (automaticDosingEnabled || !FeatureFlags.simpleBolusCalculatorEnabled), let predictedGlucoseValues = predictedGlucoseValues {
             self.statusCharts.setPredictedGlucoseValues(predictedGlucoseValues)
         } else {
             self.statusCharts.setPredictedGlucoseValues([])
@@ -666,6 +670,9 @@ final class StatusTableViewController: LoopChartsTableViewController {
             valueAttributedString.append(unitAttributedString)
             
             self.currentIOBDescription = valueAttributedString
+        } else if loopManager.isInsulinOnBoardPending() {
+            let pending = NSLocalizedString("Pending…", comment: "Active insulin on the status screen while the insulin given during Sport Mode is still being counted")
+            self.currentIOBDescription = NSAttributedString(string: pending, attributes: [.font: UIFont.systemFont(ofSize: 15, weight: .regular), .foregroundColor: UIColor.secondaryLabel])
         } else {
             self.currentIOBDescription = nil
         }

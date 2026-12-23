@@ -324,8 +324,8 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 - **What changed:** Take Back tapped
 - **Phone sees:** believes the watch holds loan n · sensor: fresh · pod: released · heard from the watch: anything
 - **Watch sees:** believes it holds loan n, or dead · sensor: fresh, or dead · pod: holding, or dead · heard from the phone: the stop
-- **Result:** query: none: a tap needs no query → answer: — → action: take (reach the pod in 5 s, send the stop, check insulin; if the pod does not answer, refuse: transfer T)
-- **Afterwards:** pod held by phone · time without looping: seconds · looper sees: phone: banner gone; watch: "Sport Mode ended. Your iPhone has the pod"
+- **Result:** query: none: a tap needs no query → answer: — → action: take (reach the pod in 5 s, send the stop, check insulin: transfer T; if the pod does not answer, refuse)
+- **Afterwards:** pod held by phone · time without looping: seconds · looper sees: phone: banner gone, active insulin "Pending…" until the insulin check has ruled; watch: "Sport Mode ended. Your iPhone has the pod"
 - **Status:** built · **Code:** phone `+Reclaim`
 - **Why:** A tap is the looper's latest decision.
 
@@ -655,7 +655,8 @@ loan would count the watch's own last doses as insulin it has no record of.
 | T | the pod is giving the watch's bolus when the phone reaches it | phone | the pod's status, read before the stop | a tapped take-back is refused: "A bolus is still being given. Try again in N seconds."; a take-over without a tap (the watch said it holds nothing) lets go, unchanged, and tries again at the first cycle after the bolus ends | watch, until the bolus ends | phone: notification "Wait for the Bolus" (tap); nothing (silence) | built |
 | T | the stop is lost (watch off) | watch, at return | its query is answered with a stop | stand aside (row 12) | phone | row 12 | built |
 | T | the pod is not reached within 12 s of a take-back | phone | link still down | the pod driver searches for the pod by its advertisement, until the pod answers or control is released; connects then go back to the phone's own handle | phone | — | built |
-| T | the pod cannot be read after the take-back | phone | the insulin check is owed | hold dosing until the pod answers, then check | phone, not dosing | — | built |
+| T | the pod gave insulin that no record explains | phone | the pod's total, read after the stop, against every record the phone holds | wait up to 15 s from the stop for the watch's last records, then book what is still unexplained as an estimate, which the watch's records replace when they come. The time says only when an estimate may be booked, never who holds the pod; a phone asleep at the 15 s rules when it next runs | phone, not dosing until the check has ruled | phone: active insulin "Pending…", and no bolus recommended; then, for an estimate, notification "Insulin Estimated After Sport Mode" | built |
+| T | the pod cannot be read after the take-back | phone | the insulin check is owed | hold dosing until the pod answers, then check | phone, not dosing | phone: active insulin "Pending…", and no bolus recommended | built |
 
 ---
 

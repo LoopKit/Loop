@@ -95,8 +95,8 @@ extension PodLoanPhoneController {
         }
 
         // The next loan's seed is this phone's dose history, and starting clears staging: the last
-        // loan's records are saved first.
-        guard !holdsUnsavedWatchRecords else {
+        // loan's records are saved first, and a take-back's check that has read the pump has ruled.
+        guard !holdsUnsavedWatchRecords, pendingHandbackAudit?.waitingReading == nil, !takeBackCheckInFlight else {
             deny("Ending the previous Sport Mode session. Tap Start again in a few seconds.")
             saveUnsavedRecords()
             return
