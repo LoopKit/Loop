@@ -5064,6 +5064,43 @@ extension PodLoanPhoneControllerTests {
         XCTAssertTrue(titles.isEmpty)
     }
 
+    /// A pump replaced by one whose total is higher: the difference is not insulin this phone's records
+    /// missed, so nothing is booked, and the new pump is checked from its first reading on.
+    func testANewPumpWithAHigherTotalBooksNothing() throws {
+        _ = seizeCredentialOutstanding()
+        let controller = makeController()
+        let back = Date()
+        readPod(controller, units: 0.55, at: back.addingTimeInterval(-.minutes(6)))
+        controller.pumpWasRemoved()
+        XCTAssertNil(controller.ledgerLast)
+        readPod(controller, units: 3.39, at: back.addingTimeInterval(-.minutes(5)))
+        drainMainQueue()
+        spinMain(0.3)
+        drainMainQueue()
+        lock.lock(); let booked = bookedGapDoses; let titles = urgentNotices; lock.unlock()
+        XCTAssertTrue(booked.isEmpty, "the two pumps' totals are not compared")
+        XCTAssertTrue(titles.isEmpty)
+        XCTAssertEqual(controller.ledgerLast?.units, 3.39, "the new pump's window opens")
+
+        readPod(controller, units: 4.39, at: back)   // the schedule explains about 0.08 U of the 1.0
+        waitUntil(timeout: 5, "booked") { self.lock.lock(); defer { self.lock.unlock() }; return !self.bookedGapDoses.isEmpty }
+    }
+
+    /// The pump goes while a take-back's check still waits for the watch: nothing is left to check against,
+    /// so the check ends and nothing is booked from the next pump's total.
+    func testRemovingThePumpEndsACheckStillOwed() throws {
+        _ = seizeCredentialOutstanding()
+        let controller = makeController()
+        _ = establishLoan(controller)
+        controller.pendingHandbackAudit = .init(epoch: controller.epoch, deliveredAtStart: 10,
+                                                windowStart: Date().addingTimeInterval(-.minutes(30)), expected: nil,
+                                                loanMinutes: 30, watchLatest: nil, flavor: .forceReclaim)
+        controller.pumpWasRemoved()
+        XCTAssertNil(controller.pendingHandbackAudit)
+        XCTAssertNil(controller.persisted.pendingForceAudit)
+        XCTAssertNil(controller.ledgerLast)
+    }
+
     /// The pump's report completes only once the reading's verdict is in the store, so the cycle the
     /// report feeds sees the estimate.
     func testTheReportCompletesOnlyOnceTheEstimateIsInTheStore() throws {
