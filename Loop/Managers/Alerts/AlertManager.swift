@@ -328,22 +328,19 @@ public final class AlertManager {
         rescheduleLoopNotRunningNotifications()
 
         Task {
-            await rescheduleDelayedAndRepeatingAlerts()
+            await rescheduleDelayedOrRepeatingAlerts()
         }
     }
 
-    func rescheduleDelayedAndRepeatingAlerts() async {
+    func rescheduleDelayedOrRepeatingAlerts() async {
         do {
             let persistedAlerts = try await lookupAllPendingDelayedOrRepeatingAlerts()
-            for persistedAlert in persistedAlerts {
-                // A delayed alert's trigger is the time left, counted from now; one that came due was delivered
-                if case .immediate = persistedAlert.alert.trigger {
-                    continue
-                }
-                await rescheduleAlertWithSchedulers(persistedAlert.alert, issuedDate: getCurrentDate())
+            // Triggers hold the time left from now. A delayed alert whose time has passed was already shown
+            for persistedAlert in persistedAlerts where persistedAlert.alert.trigger != .immediate {
+                await self.rescheduleAlertWithSchedulers(persistedAlert.alert, issuedDate: Date())
             }
         } catch {
-            log.error("error looking up all delayed or repeating alerts: %{public}@", String(describing: error))
+            self.log.error("error looking up all delayed or repeating alerts: %{public}@", String(describing: error))
         }
     }
 
