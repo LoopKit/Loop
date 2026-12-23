@@ -43,9 +43,12 @@ extension LoopDataManager {
         await updateDisplayState(forceStoreRemoteRecommendation: true)
     }
 
-    /// The loan's insulin rewrote history from `date`; the next cycle reads it, so just refresh.
+    /// The loan's insulin rewrote history from `date`; the next cycle reads it, so just refresh and redraw.
     func insulinHistoryRewritten(startingAt date: Date) {
         logger.default("Pod loan rewrote insulin history from %{public}@", String(describing: date))
-        Task { await updateDisplayState() }
+        Task {
+            await updateDisplayState()
+            notify(forChange: .insulin)
+        }
     }
 }
