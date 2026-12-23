@@ -24,14 +24,21 @@ struct PumpGap: Codable, Equatable {
             case .pumpRemoved:
                 removedAt = removedAt ?? event.date
             case .pumpAdded:
-                if let removedAt, event.date.timeIntervalSince(removedAt) > Self.minimumDurationToAsk {
-                    unansweredSince = min(removedAt, unansweredSince ?? removedAt)
-                }
-                removedAt = nil
+                pumpAttached(at: event.date)
             default:
-                break
+                // Not every pump manager reports a pump being added; its first dose shows one is attached.
+                if let removedAt, let dose = event.dose, dose.startDate > removedAt {
+                    pumpAttached(at: dose.startDate)
+                }
             }
         }
+    }
+
+    private mutating func pumpAttached(at date: Date) {
+        if let removedAt, date.timeIntervalSince(removedAt) > Self.minimumDurationToAsk {
+            unansweredSince = min(removedAt, unansweredSince ?? removedAt)
+        }
+        removedAt = nil
     }
 
     mutating func markAnswered() {

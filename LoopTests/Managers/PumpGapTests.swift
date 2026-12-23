@@ -60,6 +60,34 @@ final class PumpGapTests: XCTestCase {
         XCTAssertEqual(gap.unansweredSince, start)
     }
 
+    private func bolus(startingAfter interval: TimeInterval) -> NewPumpEvent {
+        let date = start.addingTimeInterval(interval)
+        let dose = DoseEntry(type: .bolus, startDate: date, endDate: date.addingTimeInterval(.minutes(1)), value: 1, unit: .units)
+        return NewPumpEvent(date: date, dose: dose, raw: Data("bolus \(interval)".utf8), title: "", type: .bolus)
+    }
+
+    func testFirstDoseFromAPumpThatDoesNotReportBeingAddedEndsTheGap() {
+        var gap = PumpGap()
+        gap.record([event(.pumpRemoved, after: 0)])
+        gap.record([bolus(startingAfter: .hours(5))])
+        XCTAssertEqual(gap.unansweredSince, start)
+
+        // The removal has been used up, so a pump added weeks later doesn't reach back to it.
+        gap.markAnswered()
+        gap.record([event(.pumpAdded, after: .hours(24 * 14))])
+        XCTAssertNil(gap.unansweredSince)
+    }
+
+    func testDoseFromBeforeTheRemovalDoesNotEndTheGap() {
+        var gap = PumpGap()
+        gap.record([event(.pumpRemoved, after: 0)])
+        gap.record([bolus(startingAfter: .minutes(-10))])
+        XCTAssertNil(gap.unansweredSince)
+
+        gap.record([event(.pumpAdded, after: .hours(2))])
+        XCTAssertEqual(gap.unansweredSince, start)
+    }
+
     func testSurvivesEncoding() throws {
         var gap = PumpGap()
         gap.record([event(.pumpRemoved, after: 0)])

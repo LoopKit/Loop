@@ -1492,7 +1492,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
 
         let alert = UIAlertController(
             title: NSLocalizedString("Insulin While No Pump Was Attached", comment: "Title of the alert asking about insulin taken while no pump was attached"),
-            message: String(format: NSLocalizedString("Loop has no record of insulin from %1$@ until the pump was attached. Did you take any insulin another way in that time, such as an injection?", comment: "Message of the alert asking about insulin taken while no pump was attached (1: date and time the pump was removed)"), formatter.string(from: gapStart)),
+            message: String(format: NSLocalizedString("Loop has no record of insulin from %1$@ until the pump was attached. Did you take any rapid-acting insulin another way in that time, such as an injection? Do not enter long-acting insulin.", comment: "Message of the alert asking about insulin taken while no pump was attached (1: date and time the pump was removed)"), formatter.string(from: gapStart)),
             preferredStyle: .alert
         )
         alert.addAction(UIAlertAction(title: NSLocalizedString("No", comment: "Button title to answer that no insulin was taken while no pump was attached"), style: .cancel) { _ in
