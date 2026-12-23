@@ -52,6 +52,11 @@ extension DeviceDataManager {
         podLoanController?.holdsAutomaticDosing ?? ((pumpManager as? ExclusiveDeviceControl)?.isControlReleased ?? false)
     }
 
+    /// Insulin on board may leave out insulin the watch gave; false with Sport Mode off.
+    var isInsulinOnBoardPendingAfterPodLoan: Bool {
+        podLoanController?.insulinOnBoardIsPending ?? false
+    }
+
     /// The watch's last loop came home with the pod: the phone's next loop waits for it as for its own.
     /// (A try while the phone may not dose does not count: `cgmManager(_:hasNew:)`.)
     func podLoanWatchDidLoop(at date: Date) {

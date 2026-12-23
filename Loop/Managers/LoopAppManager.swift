@@ -449,6 +449,9 @@ class LoopAppManager: NSObject {
         loopDataManager.isPumpConnectionReleased = { [weak deviceDataManager] in
             deviceDataManager?.holdsAutomaticDosingForPodLoan ?? false
         }
+        loopDataManager.isInsulinOnBoardPending = { [weak deviceDataManager] in
+            deviceDataManager?.isInsulinOnBoardPendingAfterPodLoan ?? false
+        }
         // During a loan the watch raises the glucose alerts; missed-meal detection pauses.
         deviceDataManager.glucoseAlertManager.alertsHandledElsewhere = { [weak deviceDataManager] in
             deviceDataManager?.podLoanWatchOwnsAlerts ?? false

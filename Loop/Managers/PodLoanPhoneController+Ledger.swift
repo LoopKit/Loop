@@ -64,6 +64,14 @@ extension PodLoanPhoneController {
         state == .owner && stagingHoldsUnsavedRecords
     }
 
+    /// After a take-back, until its check has ruled and the watch's records are saved, insulin on board
+    /// may leave out insulin the watch gave: the phone shows none and recommends no bolus.
+    var insulinOnBoardIsPending: Bool {
+        state == .reclaimPending
+            || (state == .owner && !yieldingToInferredLoan
+                && (persisted.pendingForceAudit != nil || holdsUnsavedWatchRecords))
+    }
+
     /// Records from the watch that this phone holds and has not written to its stores, in any state.
     var stagingHoldsUnsavedRecords: Bool {
         staged.values.contains { !stagedTombstones.contains($0.id) && !committedIDs.contains($0.id) }
