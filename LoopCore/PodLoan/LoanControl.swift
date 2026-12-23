@@ -420,6 +420,19 @@ public enum LoanControl {
         return endsAt.timeIntervalSince(now) <= endWaitsForAutomaticBolus
     }
 
+    /// How long after a take-back's stop the phone leaves the watch to send the records it still holds,
+    /// before insulin that no record explains is booked as an estimate. The stop alone has taken 10.7 s.
+    public static let takeBackWaitsForRecords: TimeInterval = 15
+
+    /// Whether insulin no record explains may still be explained by the watch's answer to the stop. The
+    /// clock says only when an estimate may be booked, never who holds the pump. With no time for the
+    /// stop (the phone app has relaunched since) nothing is waited for.
+    public static func mayStillHearRecords(closingRecordsIn: Bool, stoppedAt: Date?, now: Date,
+                                           limit: TimeInterval = takeBackWaitsForRecords) -> Bool {
+        guard !closingRecordsIn, let stoppedAt else { return false }
+        return (0..<limit).contains(now.timeIntervalSince(stoppedAt))
+    }
+
     /// An End refused because the phone did not answer within `Wait.onScreen`, whose answer then arrives
     /// within this long of the tap, goes ahead on its own: the phone was there, only slow. Twice the
     /// slowest one-way delivery seen, as `Wait.inBackground`.

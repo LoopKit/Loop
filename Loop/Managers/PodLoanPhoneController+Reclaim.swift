@@ -201,7 +201,7 @@ extension PodLoanPhoneController {
         takeBackFrom = nil
     }
 
-    /// Take the pod without waiting for the watch: arm an audit over what it streamed, take the link,
+    /// Take the pod without waiting for the watch: arm an audit over its window, take the link,
     /// open the settle, then save its records as a final hand-back stamped now. The armed audit, and
     /// records not yet saved, hold automatic dosing.
     func forceReclaimToOwner(reason: String) {
@@ -227,26 +227,25 @@ extension PodLoanPhoneController {
     }
 
     /// Arms the owed verdict over the window from the ledger's last reading: the watch's takeover
-    /// reading, or the grant's before one arrived. With no reading or schedule there is nothing to check against.
+    /// reading, or the grant's before one arrived. With no reading or schedule there is nothing to check
+    /// against. What the records explain is counted when the pump is read (`ruleTakeBack`), not here:
+    /// records still arrive in between.
     @discardableResult
     private func armForceReclaimAudit() -> Bool {
         let start = loanStartedAt ?? deps.now().addingTimeInterval(-.hours(2))
-        guard let anchor = ledgerLast, let schedule = deps.settings().basalRateSchedule, let pulseUnits = pumpPulseUnits else {
+        guard let anchor = ledgerLast, deps.settings().basalRateSchedule != nil, pumpPulseUnits != nil else {
             handbackDiag(epoch, "take-back check impossible: no starting pod total, basal schedule or pump")
             deps.issueUrgentNotice(Self.sessionUnverifiedTitle, Self.sessionUnverifiedBody)
             return false
         }
-        let allEvents = staged.values.sorted { $0.seq < $1.seq }
-        let expected = LoanReconciler.expectedInsulin(events: allEvents, schedule: schedule, pulseUnits: pulseUnits,
-                                                      from: anchor.at, to: deps.now())
         pendingHandbackAudit = PendingHandbackAudit(
-            epoch: epoch, deliveredAtStart: anchor.units, windowStart: anchor.at, expected: expected,
+            epoch: epoch, deliveredAtStart: anchor.units, windowStart: anchor.at, expected: nil,
             loanMinutes: deps.now().timeIntervalSince(start) / 60,
-            watchLatest: nil, flavor: .forceReclaim)
+            watchLatest: nil, flavor: .forceReclaim, stoppedAt: deps.now())
 
         handbackDiag(epoch, String(format:
-            "take-back check armed: expected %.3f U from %d records and the schedule over %.0f min",
-            expected, allEvents.count, deps.now().timeIntervalSince(anchor.at) / 60))
+            "take-back check armed: over the %.0f min since the pod's total was %.2f U",
+            deps.now().timeIntervalSince(anchor.at) / 60, anchor.units))
         return true
     }
 }
