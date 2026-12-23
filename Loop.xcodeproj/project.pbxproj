@@ -5866,7 +5866,7 @@
 			repositoryURL = "https://github.com/LoopKit/LoopUITestingKit";
 			requirement = {
 				kind = revision;
-				revision = 33d381973ec2f6dc54da5b863b59ec24ceaa3c8d;
+				revision = e65e298a8d8452c6ba173dcdc5313992faf9beb4;
 			};
 		};
 		909EE572D218142F9C4BECD4 /* XCRemoteSwiftPackageReference "CucumberSwift" */ = {

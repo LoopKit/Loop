@@ -24,7 +24,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/LoopKit/LoopUITestingKit",
       "state" : {
-        "revision" : "33d381973ec2f6dc54da5b863b59ec24ceaa3c8d"
+        "revision" : "e65e298a8d8452c6ba173dcdc5313992faf9beb4"
       }
     },
     {
