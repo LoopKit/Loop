@@ -150,6 +150,9 @@ final class PodLoanPhoneController {
 
         var isBluetoothPoweredOff: () -> Bool = { false }
 
+        /// `LoanControl.takeBackWaitsForRecords`, shorter in tests.
+        var takeBackWaitsForRecords: TimeInterval = LoanControl.takeBackWaitsForRecords
+
         /// The loan's log lines.
         var logLoanLine: (String) -> Void = { PhoneLog.event("loan", $0) }
 
@@ -269,7 +272,7 @@ final class PodLoanPhoneController {
         if let saved = persisted.pendingForceAudit {
             let e = saved.epoch
             pendingHandbackAudit = PendingHandbackAudit(
-                epoch: e, deliveredAtStart: saved.deliveredAtStart, windowStart: saved.from, expected: saved.expected,
+                epoch: e, deliveredAtStart: saved.deliveredAtStart, windowStart: saved.from, expected: nil,
                 loanMinutes: saved.loanMinutes,
                 watchLatest: nil, flavor: .forceReclaim)
             DispatchQueue.main.async { [weak self] in
@@ -322,6 +325,8 @@ final class PodLoanPhoneController {
     /// Last verified pod round-trip; a new grant waits for it.
     var reclaimVerifiedAt: Date?
     var reclaimVerifyInFlight = false
+    /// A take-back's check is reading this phone's records, or saving the estimate it booked.
+    var takeBackCheckInFlight = false
 
     var reclaimLinkUpAt: Date?
 
@@ -409,7 +414,7 @@ final class PodLoanPhoneController {
         didSet {
             if let p = pendingHandbackAudit, p.flavor == .forceReclaim {
                 updateState { $0.pendingForceAudit = .init(epoch: p.epoch, deliveredAtStart: p.deliveredAtStart, from: p.windowStart,
-                                                            expected: p.expected, loanMinutes: p.loanMinutes) }
+                                                            loanMinutes: p.loanMinutes) }
             } else if oldValue?.flavor == .forceReclaim {
                 updateState { $0.pendingForceAudit = nil }
             }

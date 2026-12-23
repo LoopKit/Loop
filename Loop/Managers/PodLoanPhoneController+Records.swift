@@ -248,6 +248,11 @@ extension PodLoanPhoneController {
 
         stage(events: offer.events, tombstones: offer.tombstones)
 
+        // The watch's answer to a take-back's stop: everything it still held.
+        if !isStale, isFinal, pendingHandbackAudit?.flavor == .forceReclaim, pendingHandbackAudit?.epoch == offer.epoch {
+            pendingHandbackAudit?.closingRecordsIn = true
+        }
+
         if !isStale, offer.epoch == epoch, offer.released == false, let snap = offer.odometer {
             logRunningAudit(snap, context: "interim hand-back")
         }
@@ -413,6 +418,7 @@ extension PodLoanPhoneController {
                 self.retireEstimates(coveredBy: sane, newestSeq: events.map(\.seq).max(),
                                      carbs: isStale ? 0 : outcome.carbs.count, epoch: offer.epoch)
                 if !isStale { self.settleOverstated(epoch: offer.epoch) }
+                self.recheckTakeBack()
                 self.drainAfterCommit()
             }
         }

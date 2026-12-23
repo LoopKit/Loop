@@ -51,7 +51,6 @@ struct PodLoanPhoneState: RawRepresentable {
         /// The window: the pod's total at the watch's takeover, and when.
         let deliveredAtStart: Double
         let from: Date
-        let expected: Double
         let loanMinutes: Double
     }
     var pendingForceAudit: ForceAudit?
@@ -139,7 +138,7 @@ struct PodLoanPhoneState: RawRepresentable {
         raw["loanStartedAt"] = loanStartedAt
         raw["servicesLentForLoan"] = servicesLentForLoan
         raw["pendingForceAudit"] = pendingForceAudit.map {
-            ["epoch": $0.epoch, "atStart": $0.deliveredAtStart, "from": $0.from, "expected": $0.expected, "loanMinutes": $0.loanMinutes]
+            ["epoch": $0.epoch, "atStart": $0.deliveredAtStart, "from": $0.from, "loanMinutes": $0.loanMinutes]
         }
         var l: [String: Any] = ["bookings": ledger.bookings.map { b -> [String: Any] in
             var d: [String: Any] = ["sync": b.sync, "units": b.units, "bookedAt": b.bookedAt, "from": b.window.start,
@@ -159,8 +158,8 @@ struct PodLoanPhoneState: RawRepresentable {
     /// Dictionary shapes in the state file.
     static func forceAudit(from d: [String: Any]) -> ForceAudit? {
         guard let e = d["epoch"] as? Int, let atStart = d["atStart"] as? Double, let from = d["from"] as? Date,
-              let expected = d["expected"] as? Double, let minutes = d["loanMinutes"] as? Double else { return nil }
-        return ForceAudit(epoch: e, deliveredAtStart: atStart, from: from, expected: expected, loanMinutes: minutes)
+              let minutes = d["loanMinutes"] as? Double else { return nil }
+        return ForceAudit(epoch: e, deliveredAtStart: atStart, from: from, loanMinutes: minutes)
     }
 
     static func overstated(from d: [String: Any]) -> Ledger.Overstated? {
