@@ -58,7 +58,7 @@ func bolusSteps() {
     }
     
     When(/^I tap (Save and Deliver|Save without Bolusing|Enter Bolus) button$/) { _, _ in
-        bolusScreen.tapBolusActionButton()
+        tapActionAreaButton("button_bolusAction")
     }
     
     When("I cancel bolus authentication") { _, _ in
@@ -66,7 +66,7 @@ func bolusSteps() {
     }
 
     When("I deliver and authenticate bolus") { _, _ in
-        bolusScreen.tapBolusActionButton()
+        tapActionAreaButton("button_bolusAction")
         passcodeScreen.setPasscode()
     }
     

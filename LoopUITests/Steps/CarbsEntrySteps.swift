@@ -18,6 +18,7 @@ func carbsEntrySteps() {
     let passcodeScreen = PasscodeScreen(app: app)
     
     var lastCarbEntries: [String: String] = [:]
+    var consumeTimeSetAt = Date.now
     
     // MARK: Actions
     
@@ -28,12 +29,12 @@ func carbsEntrySteps() {
     When ("I set amount consumed value {int}") { matches, _ in
         carbsEntryScreen.setCarbsConsumedTextField(carbsAmount: try String  (matches.first(\.int)).replacing(",", with: "."))
         dismissKeyboard()
-        carbsEntryScreen.tapContinueButton()
+        tapActionAreaButton("button_Continue")
     }
     
     When("I tap Continue on Carb Entry screen") { _, _ in
         if app.keyboards.count > 0 { dismissKeyboard() }
-        carbsEntryScreen.tapContinueButton()
+        tapActionAreaButton("button_Continue")
     }
     
     When(/^I (add|set) Carb Entry$/) { matches, step in
@@ -46,8 +47,10 @@ func carbsEntrySteps() {
         for carbsAttribute in carbsSettingsMap {
             switch carbsAttribute.key {
             case "CarbsAmmount":
+                focusCarbsAmountField()
                 carbsEntryScreen.setCarbsConsumedTextField(carbsAmount: carbsAttribute.value)
             case "ConsumeTime":
+                consumeTimeSetAt = Date.now
                 let timeAdjustmentInSeconds = TestHelper.getSecondsToAdjust(timeAdjustment: carbsAttribute.value)
                 let adjustedTimeMap = TestHelper.addIntervalAndFormat(
                     seconds: timeAdjustmentInSeconds
@@ -90,7 +93,8 @@ func carbsEntrySteps() {
         }
         if matches.1 == "add" {
             if app.keyboards.count > 0 { dismissKeyboard() }
-            carbsEntryScreen.tapContinueButton()
+            tapActionAreaButton("button_Continue")
+            XCTAssert(app.buttons["button_bolusAction"].waitForExistence(timeout: 5), "Continue didn't open the bolus screen")
         }
     }
     
@@ -118,8 +122,8 @@ func carbsEntrySteps() {
     
     When("I confirm edited Carb Entry and bolus recomendation") { _, _ in
         if app.keyboards.count > 0 { dismissKeyboard() }
-        carbsEntryScreen.tapContinueButton()
-        bolusScreen.tapBolusActionButton()
+        tapActionAreaButton("button_Continue")
+        tapActionAreaButton("button_bolusAction")
         if passcodeScreen.passcodeEntryExists { passcodeScreen.setPasscode() }
         if navigationBar.backButtonExists { navigationBar.tapBackButton() }
     }
@@ -236,10 +240,23 @@ func carbsEntrySteps() {
         dateFormatter.locale = Locale(identifier: "en_US")
         let actualConsumeTime = carbsEntryScreen.getConsumeDateTime()
         
-        let timeDifference = actualConsumeTime.timeIntervalSinceNow
+        // The app adjusts the time when it is set, and the step that sets it can take minutes.
+        let offset = Double(matches.1)! * 3600 * (matches.3 == "past" ? -1 : 1)
+        let earliest = consumeTimeSetAt.addingTimeInterval(offset - 120)
+        let latest = Date.now.addingTimeInterval(offset + 120)
         XCTAssert(
-            abs(abs(timeDifference) - Double(matches.1)! * 3600) < 120,
-            "Expected time should be \(matches.1) hours since now '\(Date.now)'. But actual is '\(actualConsumeTime)'. Time difference is \(timeDifference)"
+            (earliest...latest).contains(actualConsumeTime),
+            "Expected time \(matches.1) hours in the \(matches.3) of a moment between '\(consumeTimeSetAt)' and '\(Date.now)'. But actual is '\(actualConsumeTime)'."
         )
+    }
+}
+
+/// On Edit Carb Entry a double tap on the amount can leave it without keyboard focus, and typing then fails.
+private func focusCarbsAmountField() {
+    let matches = app.otherElements.matching(identifier: "textField_CarbsAmount")
+    let field = matches.element(boundBy: max(matches.count - 1, 0))
+    for _ in 1...3 where app.keyboards.count == 0 {
+        field.tap()
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 2)
     }
 }

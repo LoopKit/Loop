@@ -91,12 +91,16 @@ func resetApp() {
     var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/reset")!)
     request.httpMethod = "POST"
     request.timeoutInterval = 120
-    let done = DispatchSemaphore(value: 0)
     var status = 0
-    URLSession.shared.dataTask(with: request) { _, response, _ in
-        status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        done.signal()
-    }.resume()
-    done.wait()
+    // The runner's first connections to the host time out for several seconds after launch, so retry.
+    for attempt in 1...8 where status == 0 {
+        if attempt > 1 { sleep(5) }
+        let done = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: request) { _, response, _ in
+            status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            done.signal()
+        }.resume()
+        done.wait()
+    }
     if status != 200 { XCTFail("uitest-host reset failed with status \(status)") }
 }

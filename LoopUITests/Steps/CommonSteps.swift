@@ -100,6 +100,20 @@ func dismissKeyboard() {
     }
 }
 
+/// Taps a button in the carb and bolus screens' glass action area by coordinate, near its bottom edge.
+/// With a notice showing, an element tap can land on the notice instead of the button.
+func tapActionAreaButton(_ identifier: String) {
+    let button = app.buttons[identifier]
+    XCTAssert(button.waitForExistence(timeout: 5), "\(identifier) does not exist")
+    // The food type field's emoji input isn't a keyboard to XCUITest, but it covers the footer.
+    let keyboardDone = app.buttons["button_KeyboardDone"]
+    if !button.isHittable && keyboardDone.exists { keyboardDone.tap() }
+    let frame = button.frame
+    button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1.0))
+        .withOffset(CGVector(dx: 0, dy: -min(34, frame.height / 2)))
+        .tap()
+}
+
 private func keyboardAccessoryDoneButton() -> XCUIElement? {
     let keyboard = app.keyboards.firstMatch
     guard keyboard.exists else { return nil }
