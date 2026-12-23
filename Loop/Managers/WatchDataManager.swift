@@ -256,6 +256,7 @@ final class WatchDataManager: NSObject {
         observedPumpManager?.addStatusObserver(self, queue: .main)
         sendSupportedBolusVolumesIfNeeded()
         sendWatchContextIfNeeded()
+        if deviceManager.pumpManager == nil { podLoanController.pumpWasRemoved() }
     }
 
     private func sendWatchContextIfNeeded() {
