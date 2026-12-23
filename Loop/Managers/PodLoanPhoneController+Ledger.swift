@@ -243,6 +243,13 @@ extension PodLoanPhoneController {
         let loanMinutes: Double
         let watchLatest: Double?
         var flavor: Flavor = .handback
+        /// A take-back's: when the watch was told to stop; nil after a relaunch.
+        var stoppedAt: Date?
+        /// A take-back's: the watch has answered the stop with everything it still held.
+        var closingRecordsIn = false
+        /// A take-back's: the pump's total, read and found unexplained, while the watch's records may
+        /// still come.
+        var waitingReading: (units: Double, at: Date)?
     }
 
     // MARK: - Verdicts
@@ -269,14 +276,17 @@ extension PodLoanPhoneController {
 
     /// Force-reclaim verdict: the watch's records are missing, so insulin they would have explained
     /// is booked as an estimate. Automatic dosing continues on it.
-    func applyForceReclaimVerdict(residual: Double, epoch: Int, window: DateInterval) {
+    /// `completion` fires once an estimate is in the store, or at once when none is booked.
+    func applyForceReclaimVerdict(residual: Double, epoch: Int, window: DateInterval, completion: @escaping () -> Void) {
         if residual > Self.unexplainedInsulinBand {
             handbackDiag(epoch, String(format:
                 "insulin warning after take-back: residual %+.3f U exceeds +%.2f U; booking it as an estimate",
                 residual, Self.unexplainedInsulinBand))
 
             bookEstimate(units: residual, window: window, epoch: epoch,
-                         notice: String(format: NSLocalizedString("%.2f U booked as a bolus because the watch's records haven't arrived. Its records replace this when the watch is back.", comment: "Phone notice body: insulin booked as an estimate because the watch's records haven't arrived (1: units)"), residual))
+                         notice: String(format: NSLocalizedString("%.2f U booked as a bolus because the watch's records haven't arrived. Its records replace this when the watch is back.", comment: "Phone notice body: insulin booked as an estimate because the watch's records haven't arrived (1: units)"), residual),
+                         completion: completion)
+            return
         } else if residual < -Self.warnNegativeResidual {
             handbackDiag(epoch, String(format:
                 "insulin warning after take-back: residual %+.3f U is beyond -%.2f U; the records claim more than the pod delivered",
@@ -288,6 +298,7 @@ extension PodLoanPhoneController {
             handbackDiag(epoch, String(format:
                 "insulin after take-back is clean: residual %+.3f U within ±%.2f U", residual, Self.unexplainedInsulinBand))
         }
+        completion()
     }
 
     /// A window this phone held, judged against its own records: a difference beyond the band either way

@@ -275,10 +275,15 @@ final class PodLoanPhoneControllerTests: XCTestCase {
     }
 
     /// Defaults are a pod that answers.
+    /// Holds the store's answer to an estimate until the test gives it.
+    var holdGapBooking = false
+    var heldGapBooking: ((Bool) -> Void)?
+
     func makeController(bluetoothPoweredOff: @escaping () -> Bool = { false },
                         latestGlucose: (() -> Date?)? = nil,
                         now: @escaping () -> Date = { Date() },
                         watchReadsCGM: @escaping () -> Bool = { true },
+                        takeBackWaitsForRecords: TimeInterval = 0,
                         whenProtectedDataAvailable: @escaping (@escaping () -> Void) -> Void = { $0() }) -> PodLoanPhoneController {
         return PodLoanPhoneController(dependencies: .init(
             pumpManager: { [weak self] in self?.pump },
@@ -385,7 +390,10 @@ final class PodLoanPhoneControllerTests: XCTestCase {
             },
             bookGapDose: { [weak self] entry, completion in
                 guard let self = self else { return completion(false) }
-                self.lock.lock(); self.bookedGapDoses.append(entry); let store = self.realDoseStore; self.lock.unlock()
+                self.lock.lock(); self.bookedGapDoses.append(entry); let store = self.realDoseStore; let hold = self.holdGapBooking
+                if hold { self.heldGapBooking = completion }
+                self.lock.unlock()
+                if hold { return }
                 // As the app wires it.
                 if let store {
                     Task { completion((try? await store.addDoses([entry], from: nil)) != nil) }
@@ -428,6 +436,7 @@ final class PodLoanPhoneControllerTests: XCTestCase {
                 self.lock.lock(); self.backgroundTaskEnds += 1; self.lock.unlock()
             },
             isBluetoothPoweredOff: bluetoothPoweredOff,
+            takeBackWaitsForRecords: takeBackWaitsForRecords,
             logLoanLine: { [weak self] line in
                 guard let self = self else { return }
                 self.lock.lock(); self.diags.append(line); self.lock.unlock()
@@ -2744,6 +2753,161 @@ extension PodLoanPhoneControllerTests {
         waitUntil(timeout: 8, "clean verdict") { self.diagMatching("insulin after take-back is clean") != nil }
         lock.lock(); let booked = bookedGapDoses; lock.unlock()
         XCTAssertTrue(booked.isEmpty, "the bolus arrived before the check and is counted by it")
+    }
+
+    /// The watch's answer to the stop: its last offer, with everything it still held.
+    private func watchAnswersTheStop(_ controller: PodLoanPhoneController, loan: Int, with events: [LoanEvent]) throws {
+        controller.handleIncoming(userInfo: try LoanMessage.handbackOffer(
+            HandbackOffer(epoch: loan, handedBackAt: Date(), finalStatus: nil, odometer: nil,
+                          events: events, tombstones: [], recovered: true)).transportDictionary())
+    }
+
+    private var estimatesBooked: Int { lock.lock(); defer { lock.unlock() }; return bookedGapDoses.count }
+
+    /// The pump is read before the watch's records arrive: the check waits for them, so a watch that is
+    /// there is never booked over. Dosing is held and insulin on board is pending meanwhile.
+    func testATakeBackWaitsForAWatchThatAnswersAfterThePodIsRead() throws {
+        let controller = makeController(takeBackWaitsForRecords: 60)
+        let grant = establishLoan(controller)
+        XCTAssertFalse(controller.insulinOnBoardIsPending, "a running loan has its own display")
+        let given = Date()
+        MockPumpManager.testOdometer = 11.0
+
+        controller.forceReclaimToOwner(reason: "test: take-back")
+        waitForState(controller, .owner)
+        waitUntil(timeout: 5, "the check waits") { self.diagMatching("take-back check waits") != nil }
+        settle()
+        XCTAssertEqual(estimatesBooked, 0, "nothing is booked while the watch may still answer")
+        XCTAssertTrue(controller.holdsAutomaticDosing)
+        XCTAssertTrue(controller.insulinOnBoardIsPending)
+        lock.lock(); let cancels = cancelCalls; lock.unlock()
+        XCTAssertEqual(cancels, 1, "the watch's temp ends at the reading, not at the verdict")
+
+        try watchAnswersTheStop(controller, loan: grant.epoch, with: [makeEvent(seq: 1, units: 1.0, at: given)])
+        waitUntil(timeout: 5, "clean verdict") { self.diagMatching("insulin after take-back is clean") != nil }
+        waitUntil(timeout: 5, "dosing resumed") { !controller.holdsAutomaticDosing && !controller.insulinOnBoardIsPending }
+        XCTAssertEqual(estimatesBooked, 0)
+        lock.lock(); let cancelsAfter = cancelCalls; let urgent = urgentNotices; lock.unlock()
+        XCTAssertEqual(cancelsAfter, 1, "the temp is cancelled once")
+        XCTAssertFalse(urgent.contains(PodLoanPhoneController.estimatedTitle))
+    }
+
+    /// The watch has answered and the pump still gave more than its records say: no more waiting.
+    func testATakeBackBooksWhatTheWatchsLastRecordsDoNotExplain() throws {
+        let controller = makeController(takeBackWaitsForRecords: 60)
+        let grant = establishLoan(controller)
+        let given = Date()
+        MockPumpManager.testOdometer = 12.0
+
+        controller.forceReclaimToOwner(reason: "test: take-back")
+        waitForState(controller, .owner)
+        waitUntil(timeout: 5, "the check waits") { self.diagMatching("take-back check waits") != nil }
+        try watchAnswersTheStop(controller, loan: grant.epoch, with: [makeEvent(seq: 1, units: 1.0, at: given)])
+        waitUntil(timeout: 5, "the rest is booked") { self.estimatesBooked == 1 }
+        lock.lock(); let booked = bookedGapDoses; lock.unlock()
+        XCTAssertEqual(booked.first?.deliveredUnits ?? 0, 1.0, accuracy: 0.05)
+    }
+
+    /// A watch that never answers: the estimate is booked when the wait is over.
+    func testATakeBackFromASilentWatchBooksTheEstimateAfterTheWait() throws {
+        let controller = makeController(takeBackWaitsForRecords: 4)
+        establishLoan(controller)
+        MockPumpManager.testOdometer = 11.0
+        let stopped = Date()
+
+        controller.forceReclaimToOwner(reason: "test: watch dead")
+        waitForState(controller, .owner)
+        waitUntil(timeout: 4, "the check waits") { self.diagMatching("take-back check waits") != nil }
+        XCTAssertEqual(estimatesBooked, 0)
+        waitUntil(timeout: 8, "the estimate") { self.estimatesBooked == 1 }
+        XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(stopped), 4)
+        waitUntil(timeout: 5, "dosing resumed") { !controller.holdsAutomaticDosing && !controller.insulinOnBoardIsPending }
+        settle()
+        XCTAssertEqual(estimatesBooked, 1, "booked once")
+    }
+
+    /// iOS suspends the app during the wait and its timer never runs: the next loop cycle settles it.
+    func testAWaitTheAppSleptThroughIsSettledAtTheNextLoopCycle() throws {
+        var asleep: TimeInterval = 0
+        let controller = makeController(now: { Date().addingTimeInterval(asleep) }, takeBackWaitsForRecords: 600)
+        establishLoan(controller)
+        MockPumpManager.testOdometer = 11.0
+
+        controller.forceReclaimToOwner(reason: "test: watch dead")
+        waitForState(controller, .owner)
+        waitUntil(timeout: 5, "the check waits") { self.diagMatching("take-back check waits") != nil }
+        controller.considerOwedAudit()
+        settle()
+        XCTAssertEqual(estimatesBooked, 0, "a cycle inside the wait changes nothing")
+        XCTAssertTrue(controller.holdsAutomaticDosing)
+
+        asleep = 700
+        controller.considerOwedAudit()
+        waitUntil(timeout: 5, "the estimate") { self.estimatesBooked == 1 }
+        waitUntil(timeout: 5, "dosing resumed") { !controller.holdsAutomaticDosing }
+    }
+
+    /// Records that already explain the pump's total leave nothing to wait for.
+    func testATakeBackWithNothingUnexplainedDoesNotWait() throws {
+        let controller = makeController(takeBackWaitsForRecords: 600)
+        establishLoan(controller)
+        MockPumpManager.testOdometer = 10.05
+
+        controller.forceReclaimToOwner(reason: "test: watch dead, but books are complete")
+        waitForState(controller, .owner)
+        waitUntil(timeout: 5, "clean verdict") { self.diagMatching("insulin after take-back is clean") != nil }
+        waitUntil(timeout: 5, "dosing resumed") { !controller.holdsAutomaticDosing && !controller.insulinOnBoardIsPending }
+        XCTAssertNil(diagMatching("take-back check waits"))
+    }
+
+    /// Insulin on board stays pending, and dosing held, until the estimate is in the store: lifted
+    /// sooner, the phone would show and dose on a number without it.
+    func testInsulinOnBoardIsPendingUntilTheEstimateIsSaved() throws {
+        let controller = makeController()
+        establishLoan(controller)
+        MockPumpManager.testOdometer = 11.0
+        holdGapBooking = true
+
+        controller.forceReclaimToOwner(reason: "test: watch dead")
+        waitForState(controller, .owner)
+        waitUntil(timeout: 5, "the estimate is being saved") { self.lock.lock(); defer { self.lock.unlock() }; return self.heldGapBooking != nil }
+        settle()
+        XCTAssertTrue(controller.insulinOnBoardIsPending)
+        XCTAssertTrue(controller.holdsAutomaticDosing)
+
+        lock.lock(); let answer = heldGapBooking; heldGapBooking = nil; lock.unlock()
+        answer?(true)
+        waitUntil(timeout: 5, "dosing resumed") { !controller.holdsAutomaticDosing && !controller.insulinOnBoardIsPending }
+        XCTAssertEqual(controller.persisted.ledger.bookings.count, 1)
+    }
+
+    /// The next loan's insulin history is this phone's, so a Start waits for the last loan's check.
+    func testAStartIsRefusedWhileATakeBackWaitsForTheWatchsRecords() throws {
+        let controller = makeController(takeBackWaitsForRecords: 60)
+        establishLoan(controller)
+        MockPumpManager.testOdometer = 11.0
+        controller.forceReclaimToOwner(reason: "test: take-back")
+        waitForState(controller, .owner)
+        waitUntil(timeout: 5, "the check waits") { self.diagMatching("take-back check waits") != nil }
+
+        let answered = expectSend()
+        controller.handleIncoming(userInfo: try LoanMessage.request(LoanRequest(watchBuild: "t")).transportDictionary())
+        wait(for: [answered], timeout: 5)
+        guard case .denied? = lastSent() else { return XCTFail("expected a refusal, got \(String(describing: lastSent()))") }
+        XCTAssertEqual(controller.state, .owner)
+    }
+
+    func testHowLongATakeBackWaitsForTheWatchsRecords() {
+        let stopped = Date()
+        func waits(_ after: TimeInterval, recordsIn: Bool = false, stoppedAt: Date? = stopped) -> Bool {
+            LoanControl.mayStillHearRecords(closingRecordsIn: recordsIn, stoppedAt: stoppedAt, now: stopped.addingTimeInterval(after))
+        }
+        XCTAssertTrue(waits(0))
+        XCTAssertTrue(waits(14.9))
+        XCTAssertFalse(waits(15))
+        XCTAssertFalse(waits(3, recordsIn: true), "the watch has said everything")
+        XCTAssertFalse(waits(3, stoppedAt: nil), "the app relaunched since")
+        XCTAssertFalse(waits(-3600), "a clock set back does not stretch the wait")
     }
 
     /// The returning watch's real records replace the placeholder.

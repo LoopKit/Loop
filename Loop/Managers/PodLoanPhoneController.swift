@@ -138,6 +138,9 @@ final class PodLoanPhoneController {
 
         var isBluetoothPoweredOff: () -> Bool = { false }
 
+        /// `LoanControl.takeBackWaitsForRecords`, shorter in tests.
+        var takeBackWaitsForRecords: TimeInterval = LoanControl.takeBackWaitsForRecords
+
         /// The loan's log lines.
         var logLoanLine: (String) -> Void = { PhoneLog.event("loan", $0) }
 
@@ -310,7 +313,7 @@ final class PodLoanPhoneController {
     /// Last verified pod round-trip; a new grant waits for it.
     var reclaimVerifiedAt: Date?
     var reclaimVerifyInFlight = false
-    /// A take-back's check is reading this phone's records; it rules when they are in.
+    /// A take-back's check is reading this phone's records, or saving the estimate it booked.
     var takeBackCheckInFlight = false
 
     var reclaimLinkUpAt: Date?

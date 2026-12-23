@@ -112,6 +112,8 @@ extension PodLoanPhoneController {
 
     /// Called every phone cycle. Reopens the settle for a check still owed once the pod is reachable.
     func considerOwedAudit() {
+        // Read already, and waiting for the watch's records.
+        if self.pendingHandbackAudit?.waitingReading != nil { return recheckTakeBack() }
         guard let pending = self.pendingHandbackAudit, !self.takeBackCheckInFlight,
               self.reclaimStartedAt == nil, self.state == .owner, !self.yieldingToInferredLoan,
               self.deps.isConnectionReady() else { return }
@@ -126,6 +128,10 @@ extension PodLoanPhoneController {
     func closeLastLoansCheckBeforeANewLoan() {
         if let pending = pendingHandbackAudit, pending.flavor == .handback {
             ruleOnWatchReading(pending, because: "a new loan starts before this phone read the pod")
+        }
+        if pendingHandbackAudit?.waitingReading != nil {
+            pendingHandbackAudit?.waitingReading = nil
+            deps.endReclaimBackgroundTask()
         }
         closeReclaimSettleWindow(reason: "a new loan starts")
     }
@@ -219,7 +225,8 @@ extension PodLoanPhoneController {
         let reading = pump?.deliveredUnits
         // A take-back counts the records this phone holds at the reading, which takes a read of its
         // store: it finishes in `ruleTakeBack`.
-        if let pending = pendingHandbackAudit, pending.flavor == .forceReclaim, let pump, let reading {
+        if let pending = pendingHandbackAudit, pending.flavor == .forceReclaim, let pump,
+           let reading = pending.waitingReading ?? reading {
             return ruleTakeBack(pending, reading: reading, pulseUnits: pump.deliveryPulseUnits)
         }
         defer {
@@ -265,7 +272,9 @@ extension PodLoanPhoneController {
     /// records saved so far, this phone's own doses that ran into the window, and any its pump driver
     /// reported from the pump's own history on reading it back) and the watch's records not saved yet,
     /// each counted once by its identifier. So only insulin no record holds is booked as an estimate,
-    /// and never a dose the store already has. The dosing hold stays until the verdict.
+    /// and never a dose the store already has. A total the records do not explain waits a little for the
+    /// watch's answer to the stop (`LoanControl.mayStillHearRecords`); one they explain rules at once.
+    /// The dosing hold stays until the verdict, and until an estimate is in the store.
     private func ruleTakeBack(_ pending: PendingHandbackAudit, reading: (units: Double, at: Date), pulseUnits: Double) {
         guard !takeBackCheckInFlight else { return }
         // Without a basal schedule nothing says what the pump gave between records: it stays owed.
@@ -304,16 +313,64 @@ extension PodLoanPhoneController {
                     delivered, delivered - residual, residual, pending.loanMinutes,
                     stored.filter { ($0.endDate ?? $0.startDate) >= pending.windowStart }.count, unsaved.count))
 
+                if abs(residual) > Self.unexplainedInsulinBand,
+                   LoanControl.mayStillHearRecords(closingRecordsIn: current.closingRecordsIn, stoppedAt: current.stoppedAt,
+                                                   now: self.deps.now(), limit: self.deps.takeBackWaitsForRecords) {
+                    return self.waitForTheWatchsRecords(current, reading: reading)
+                }
+
+                self.takeBackCheckInFlight = true
                 self.applyForceReclaimVerdict(residual: residual, epoch: pending.epoch,
-                                              window: DateInterval(start: pending.windowStart, end: max(reading.at, pending.windowStart)))
-                // The watch's temp ends here, after the reading. The dosing hold lifts last, after the
-                // verdict is dispatched; the reading ends the watch's window and starts this phone's.
-                self.cancelWatchTemp(epoch: pending.epoch)
-                self.pendingHandbackAudit = nil
-                self.noteReading(units: reading.units, at: reading.at)
-                self.loanStartedAt = nil
+                                              window: DateInterval(start: pending.windowStart, end: max(reading.at, pending.windowStart))) { [weak self] in
+                    self?.closeTakeBackCheck(current, reading: reading)
+                }
+                // The watch's temp ends here, after the reading; a check that waited has ended it already.
+                if current.waitingReading == nil { self.cancelWatchTemp(epoch: pending.epoch) }
             }
         }
+    }
+
+    /// The pump gave more, or less, than the records explain, and the watch may still be answering the
+    /// stop. The reading is kept, so nothing given after it is counted, and the watch's temp ends now.
+    ///
+    /// The timer here is not relied on. The question is put again when the watch's records are saved, at
+    /// this deadline if the app is running or when it next runs (a wall deadline), and at every loop
+    /// cycle (`considerOwedAudit`). Until one of them rules, nothing is dosed automatically.
+    private func waitForTheWatchsRecords(_ pending: PendingHandbackAudit, reading: (units: Double, at: Date)) {
+        guard pending.waitingReading == nil, let stoppedAt = pending.stoppedAt else { return }
+        pendingHandbackAudit?.waitingReading = reading
+        cancelWatchTemp(epoch: pending.epoch)
+        deps.beginReclaimBackgroundTask()
+
+        let left = max(0, deps.takeBackWaitsForRecords - deps.now().timeIntervalSince(stoppedAt))
+        handbackDiag(pending.epoch, String(format: "take-back check waits up to %.0f s for the watch's last records", left))
+        DispatchQueue.main.asyncAfter(wallDeadline: .now() + left + 0.1) { [weak self] in
+            guard let self, self.pendingHandbackAudit?.stoppedAt == stoppedAt else { return }
+            self.recheckTakeBack()
+        }
+    }
+
+    /// Puts a waiting take-back check's question again.
+    func recheckTakeBack() {
+        guard pendingHandbackAudit?.waitingReading != nil else { return }
+        finishPendingHandbackAudit()
+    }
+
+    /// The verdict is given and any estimate is in the store: the dosing hold lifts, insulin on board
+    /// shows, and the reading ends the watch's window and starts this phone's.
+    private func closeTakeBackCheck(_ ruled: PendingHandbackAudit, reading: (units: Double, at: Date)) {
+        takeBackCheckInFlight = false
+        deps.endReclaimBackgroundTask()
+        guard let current = pendingHandbackAudit, current.flavor == .forceReclaim,
+              current.epoch == ruled.epoch, current.windowStart == ruled.windowStart else { return }
+        pendingHandbackAudit = nil
+        // A loan the watch started meanwhile has its own window by now.
+        if state == .owner, !yieldingToInferredLoan {
+            noteReading(units: reading.units, at: reading.at)
+            loanStartedAt = nil
+        }
+        deps.ownershipDidChange()
+        deps.insulinHistoryRewritten(reading.at)
     }
 
     /// The phone will not read the pod for this loan (it was deactivated on the watch, or a new loan

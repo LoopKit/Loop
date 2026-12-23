@@ -241,7 +241,7 @@ extension PodLoanPhoneController {
         pendingHandbackAudit = PendingHandbackAudit(
             epoch: epoch, deliveredAtStart: anchor.units, windowStart: anchor.at, expected: nil,
             loanMinutes: deps.now().timeIntervalSince(start) / 60,
-            watchLatest: nil, flavor: .forceReclaim)
+            watchLatest: nil, flavor: .forceReclaim, stoppedAt: deps.now())
 
         handbackDiag(epoch, String(format:
             "take-back check armed: over the %.0f min since the pod's total was %.2f U",
