@@ -118,6 +118,16 @@ extension PodLoanPhoneController {
         updateState { $0.ledger.last = .init(units: units, at: at) }
     }
 
+    /// The pump was removed. Its total says nothing about the next pump's, which can be higher: the next
+    /// pump's first reading only opens a window, and a check still owed can no longer be made.
+    func pumpWasRemoved() {
+        if ledgerLast != nil {
+            PhoneLog.event("loan", "the pump was removed: the next pump's insulin check starts from its first reading")
+            updateState { $0.ledger.last = nil }
+        }
+        if let pending = pendingHandbackAudit { ruleOnWatchReading(pending, because: "the pump was removed") }
+    }
+
     static func isEstimate(_ dose: DoseEntry) -> Bool {
         dose.syncIdentifier?.hasPrefix(estimateSyncPrefix) ?? false
     }
@@ -185,7 +195,7 @@ extension PodLoanPhoneController {
             self?.readingAfterTake = false
             completion()
         }
-        // A lower total is a different pod: start again from it.
+        // A lower total is a new pod on the same pump manager: start again from it.
         guard reading.units >= last.units else { return completion() }
         let gap = reading.at.timeIntervalSince(last.at)
         let acts = self.persisted.seizeToken != nil
