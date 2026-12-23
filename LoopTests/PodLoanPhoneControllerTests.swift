@@ -1283,7 +1283,7 @@ final class PodLoanPhoneControllerTests: XCTestCase {
 
         lock.lock(); let scheduled = addedNotifications.filter { $0.identifier == PodLoanPhoneController.NotificationID.podUnreached }; lock.unlock()
         let notice = try XCTUnwrap(scheduled.last, "scheduled when the phone gets the pod back")
-        XCTAssertEqual(notice.content.title, "iPhone Can't Reach the Pod")
+        XCTAssertEqual(notice.content.title, "iPhone Can't Reach MockPumpManager")
         XCTAssertEqual(notice.content.body, "Nobody is looping. Start Sport Mode again to resume looping.")
         XCTAssertEqual((notice.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval, 300)
         lock.lock(); let withdrawnEarly = removedNotifications.contains(PodLoanPhoneController.NotificationID.podUnreached); lock.unlock()
@@ -2343,6 +2343,7 @@ final class PodLoanPhoneControllerTests: XCTestCase {
     // MARK: - A pod fault during a loan
 
     /// The watch reports a fault: the phone posts one urgent notice, however often it hears it.
+    /// It reads as the driver's own alert does outside Sport Mode.
     func testAPodFaultReportedByTheWatchIsAnnouncedOnceOnThePhone() throws {
         let controller = makeController()
         let grant = offerGrant(controller)
@@ -2350,20 +2351,22 @@ final class PodLoanPhoneControllerTests: XCTestCase {
         controller.handleIncoming(userInfo: try LoanMessage.takeoverComplete(TakeoverComplete(epoch: grant.epoch, firstPodStatus: status)).transportDictionary())
         waitForState(controller, .loaned)
 
-        func report(fault: String?) throws {
+        func report(fault: String?, body: String? = nil) throws {
             controller.handleIncoming(userInfo: try LoanMessage.statusReport(StatusReport(
                 epoch: grant.epoch, lastDirectGlucoseAge: 60, lastEventSeq: 0,
-                podFault: fault, holdsPod: true, knowsGrant: true)).transportDictionary())
+                podFault: fault, holdsPod: true, knowsGrant: true, podFaultBody: body)).transportDictionary())
             drainMainQueue()
         }
         try report(fault: nil)
         XCTAssertTrue(urgentNotices.isEmpty, "no fault, no notice")
 
-        try report(fault: "Critical Pod Fault 049")
-        try report(fault: "Critical Pod Fault 049")
-        XCTAssertEqual(urgentNotices.filter { $0 == "Critical Pod Fault 049" }.count, 1, "one notice per fault, not one per report")
-        XCTAssertEqual(urgentNoticeBodies.last, "Insulin delivery stopped. Change Pod now.",
-                       "the notice reads as the pod's own fault alert: the pump's fault text, then the stock body")
+        try report(fault: "Replace your patch now!", body: "Your patch is in Fault state!")
+        try report(fault: "Replace your patch now!", body: "Your patch is in Fault state!")
+        XCTAssertEqual(urgentNotices.filter { $0 == "Replace your patch now!" }.count, 1, "one notice per fault, not one per report")
+        XCTAssertEqual(urgentNoticeBodies.last, "Your patch is in Fault state!", "the driver's words, not Sport Mode's")
+
+        try report(fault: "Pump Inoperable")
+        XCTAssertEqual(urgentNoticeBodies.last, "Insulin delivery stopped.", "no alert from the driver: nothing it does not know")
         XCTAssertEqual(controller.state, .loaned, "the loan itself is the watch's to end")
     }
 
@@ -2512,7 +2515,7 @@ final class PodLoanPhoneControllerTests: XCTestCase {
 
     // MARK: - The outbound handover is two states, not one
 
-    /// "Taking over…" from grant until the watch confirms, then "Pod on Watch".
+    /// "Taking over…" from grant until the watch confirms, then "On Watch".
     func testTakeoverInProgressIsTrueOnlyBetweenGrantAndConfirmation() throws {
         let controller = makeController()
         XCTAssertFalse(controller.isPodTakeoverInProgress, "no loan, no handover")
@@ -2529,7 +2532,7 @@ final class PodLoanPhoneControllerTests: XCTestCase {
         controller.handleIncoming(userInfo: try LoanMessage.takeoverComplete(TakeoverComplete(epoch: grant.epoch, firstPodStatus: status)).transportDictionary())
         waitForState(controller, .loaned)
 
-        XCTAssertFalse(controller.isPodTakeoverInProgress, "confirmed — the tile may now say 'Pod on Watch'")
+        XCTAssertFalse(controller.isPodTakeoverInProgress, "confirmed — the tile may now say 'On Watch'")
         XCTAssertTrue(controller.podIsOnLoan)
     }
 }
@@ -3192,7 +3195,7 @@ extension PodLoanPhoneControllerTests {
         XCTAssertEqual(revokeCount(), 1, "the watch is told once")
         XCTAssertFalse(MockPumpManager.testConnectionReleased, "the phone holds the pump")
         XCTAssertNotNil(diagMatching("pod link up"))
-        XCTAssertFalse(notices.contains("Couldn't Reach the Pod"))
+        XCTAssertFalse(notices.contains("Couldn't Reach MockPumpManager"))
     }
 
     /// While the take-back reaches for the pod the phone holds the pump but does not dose, and
@@ -3232,7 +3235,7 @@ extension PodLoanPhoneControllerTests {
         controller.reclaimNow()
         waitUntil(timeout: 5, "refused") {
             self.lock.lock(); defer { self.lock.unlock() }
-            return self.notices.contains("Couldn't Reach the Pod")
+            return self.notices.contains("Couldn't Reach MockPumpManager")
         }
 
         XCTAssertEqual(controller.state, .loaned, "the loan carries on")
@@ -3671,7 +3674,7 @@ extension PodLoanPhoneControllerTests {
         waitUntil(timeout: 5, "yield engaged") { controller.yieldingToInferredLoan }
 
         XCTAssertTrue(controller.podIsOnLoan, "the yielded posture IS a loan for every consumer")
-        XCTAssertTrue(controller.isPodLoanedOut, "pill reads Pod on Watch")
+        XCTAssertTrue(controller.isPodLoanedOut, "pill reads On Watch")
         XCTAssertEqual(controller.state, .owner, "…while the state machine stays truthful (retro-ack needs .owner)")
         XCTAssertTrue(MockPumpManager.testConnectionReleased, "authority and radio travel together — BLE released")
         XCTAssertTrue(controller.holdsAutomaticDosing, "automatic dosing held")
@@ -3758,14 +3761,14 @@ extension PodLoanPhoneControllerTests {
         XCTAssertFalse(MockPumpManager.testConnectionReleased, "the pod bid re-armed")
     }
 
-    /// The tile tap reaches Reclaim Now from the veto posture, and the reclaim re-arms the bid.
+    /// The tile tap reaches Take Back from the veto posture, and the reclaim re-arms the bid.
     func testTheTileTapReachesReclaimFromTheVetoPosture() throws {
         _ = seizeCredentialOutstanding()
         let controller = makeController()
         controller.handleIncoming(userInfo: try futureEpochBatch(epoch: 5))
         waitUntil(timeout: 5, "yield engaged") { controller.yieldingToInferredLoan }
 
-        XCTAssertTrue(controller.isPodLoanedOutForUI, "the tile's tap predicate includes the yield → Reclaim Now")
+        XCTAssertTrue(controller.isPodLoanedOutForUI, "the tile's tap predicate includes the yield → Take Back")
         XCTAssertTrue(MockPumpManager.testConnectionReleased, "radio released, interlock armed — as a grant")
         controller.reclaimNow()                        // the tile tap
         waitUntil(timeout: 5, "force landed") {
@@ -3866,7 +3869,7 @@ extension PodLoanPhoneControllerTests {
             epoch: 5, lastDirectGlucoseAge: 60, lastEventSeq: 2,
             podFault: nil, holdsPod: true)).transportDictionary())
         waitUntil(timeout: 5, "yielded on the report") { controller.yieldingToInferredLoan }
-        XCTAssertTrue(controller.isPodLoanedOut, "pill reads Pod on Watch off the report alone")
+        XCTAssertTrue(controller.isPodLoanedOut, "pill reads On Watch off the report alone")
     }
 
     /// A `holdsPod` report abandons a ghost grant into the yield.
@@ -3888,7 +3891,7 @@ extension PodLoanPhoneControllerTests {
         waitUntil(timeout: 5, "ghost abandoned into the yield") {
             controller.state == .owner && controller.yieldingToInferredLoan
         }
-        XCTAssertTrue(controller.isPodLoanedOut, "pill reads Pod on Watch, not Handing over…")
+        XCTAssertTrue(controller.isPodLoanedOut, "pill reads On Watch, not Handing over…")
         XCTAssertTrue(MockPumpManager.testConnectionReleased, "the pod stays released — the live loan needs it")
 
         // The reunion: the seized loan's offer adopts the burned epoch forward (epoch N+1).
@@ -4397,7 +4400,7 @@ extension PodLoanPhoneControllerTests {
 
         XCTAssertEqual(MockPumpManager.testSyncCount, 1)
         XCTAssertEqual(revokeCount(), 1, "the watch is told to stop")
-        XCTAssertFalse(notices.contains("Couldn't Reach the Pod"))
+        XCTAssertFalse(notices.contains("Couldn't Reach MockPumpManager"))
         XCTAssertTrue(urgentNotices.contains("MockPumpManager Deactivated on the Watch"))
     }
 
@@ -4555,7 +4558,7 @@ extension PodLoanPhoneControllerTests {
         waitForState(controller, .owner)
         XCTAssertEqual(statusQueries(), 0, "nothing asked: the watch refuses a grant past its lease")
         // The state changes first, then the notice goes out.
-        waitUntil(timeout: 5, "the notice") { self.lock.lock(); defer { self.lock.unlock() }; return self.notices.contains("The Watch Didn't Take the Pod") }
+        waitUntil(timeout: 5, "the notice") { self.lock.lock(); defer { self.lock.unlock() }; return self.notices.contains("Sport Mode Didn't Start") }
     }
 
     /// The takeover's confirmation acts when it arrives; a later cycle past the lease takes nothing.

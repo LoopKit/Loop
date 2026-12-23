@@ -100,7 +100,12 @@ extension WatchLoopManager: AlertIssuer, PersistedAlertStore {
     func issueAlert(_ alert: LoopKit.Alert) {
         SportLog.event("alert", "alert \(alert.identifier.value) issued: \(alert.backgroundContent.title)")
         WatchAlertPresenter.present(alert)
-        guard pumpManager != nil else { return }
+        guard let pumpManager else { return }
+        // The first alert a pump raises once it is inoperable is the one for the failure itself.
+        if pumpManager.isInoperable,
+           Self.isAlert(alert.identifier.managerIdentifier, ofPump: pumpManager.pluginIdentifier) {
+            DispatchQueue.main.async { if self.pumpFaultAlert == nil { self.pumpFaultAlert = alert } }
+        }
         recordAlert { await $0.recordIssued(alert: alert) }
     }
 
@@ -109,6 +114,7 @@ extension WatchLoopManager: AlertIssuer, PersistedAlertStore {
     func retractAlert(identifier: LoopKit.Alert.Identifier) {
         SportLog.event("alert", "alert \(identifier.value) retracted")
         WatchAlertPresenter.retract(identifier)
+        DispatchQueue.main.async { if self.pumpFaultAlert?.identifier == identifier { self.pumpFaultAlert = nil } }
         recordAlert { try? await $0.recordRetraction(of: identifier) }
     }
 

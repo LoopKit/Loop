@@ -443,7 +443,7 @@ class LoopStatusModalViewModel {
     
     func copy(appName: String) -> (title: String, message: String) {
         if isPodLoanedToWatch {
-            return (titleSportMode, String(format: NSLocalizedString("Apple Watch is running the loop and controlling the pod. %1$@ on this phone will resume automation when the pod is reclaimed.", comment: "message when the pod is loaned to the watch (1: app name)"), appName))
+            return (titleSportMode, String(format: NSLocalizedString("Apple Watch is running the loop. %1$@ on this phone will resume automation when Sport Mode ends.", comment: "message when the pod is loaned to the watch (1: app name)"), appName))
         }
 
         guard loopIconClosed else {
