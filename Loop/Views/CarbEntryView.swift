@@ -83,9 +83,18 @@ struct CarbEntryView: View, HorizontalSizeClassOverride {
                 .inputForm(isFocused: dynamicTypeSize.isAccessibilitySize && focusedField != nil) {
                     focusedField = nil
                 }
+                .toolbar {
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        ToolbarItem(placement: .primaryAction) {
+                            continueActionButton
+                                .buttonStyle(.borderedProminent)
+                                .tint(.accentColor)
+                        }
+                    }
+                }
                 .safeAreaBar(edge: .bottom, spacing: 0) {
-                    if usesCompactActionBar {
-                        compactActionBar
+                    if usesKeyboardDismissButton && (focusedField != nil || expandedRow == .foodType) {
+                        keyboardDismissButton
                     }
                 }
         } else {
@@ -97,7 +106,7 @@ struct CarbEntryView: View, HorizontalSizeClassOverride {
         }
     }
 
-    private var usesCompactActionBar: Bool {
+    private var usesKeyboardDismissButton: Bool {
         guard #available(iOS 26.0, *) else { return false }
         return !dynamicTypeSize.isAccessibilitySize
     }
@@ -187,7 +196,7 @@ struct CarbEntryView: View, HorizontalSizeClassOverride {
             CardSectionDivider()
             
             FoodTypeRow(selectedFavoriteFood: selectedFavoriteFoodBinding, foodType: $viewModel.foodType, absorptionTime: $viewModel.absorptionTime, selectedDefaultAbsorptionTimeEmoji: $viewModel.selectedDefaultAbsorptionTimeEmoji, usesCustomFoodType: $viewModel.usesCustomFoodType, absorptionTimeWasEdited: $viewModel.absorptionTimeWasEdited, isFocused: foodTypeFocused, showClearFavoriteFoodButton: !isNewEntry, defaultAbsorptionTimes: viewModel.defaultAbsorptionTimes)
-                .keyboardDismissAccessoryHidden(usesCompactActionBar)
+                .keyboardDismissAccessoryHidden(usesKeyboardDismissButton)
 
             CardSectionDivider()
             
@@ -415,20 +424,15 @@ extension CarbEntryView {
     }
 
     @available(iOS 26.0, *)
-    private var compactActionBar: some View {
-        HStack(spacing: 8) {
-            if focusedField != nil || expandedRow == .foodType {
-                Button(action: clearExpandedRow) {
-                    Text("Done", comment: "Keyboard toolbar button that dismisses the keyboard")
-                }
-                .buttonStyle(.glass)
-                .controlSize(.regular)
-                .buttonBorderShape(.capsule)
-                .fontWeight(.semibold)
-                .accessibilityIdentifier("button_KeyboardDone")
-            }
-            glassContinueButton
+    private var keyboardDismissButton: some View {
+        Button(action: clearExpandedRow) {
+            Image(systemName: "keyboard.chevron.compact.down")
+                .frame(minWidth: 44, minHeight: 44)
         }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .accessibilityLabel(Text("Dismiss keyboard", comment: "Accessibility label for the keyboard dismissal button"))
+        .accessibilityIdentifier("button_KeyboardDone")
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
