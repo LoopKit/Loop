@@ -86,6 +86,7 @@ public class AlertStore {
     public func recordIssued(alert: Alert, at date: Date = Date()) async {
         await self.managedObjectContext.perform {
             do {
+                try self.replacePending(identifier: alert.identifier, at: date)
                 _ = StoredAlert(from: alert, context: self.managedObjectContext, issuedDate: date)
                 if self.managedObjectContext.hasChanges {
                     try self.managedObjectContext.save()
@@ -317,6 +318,23 @@ extension AlertStore {
         ])
         fetchRequest.fetchLimit = Self.totalFetchLimit
         return try managedObjectContext.fetch(fetchRequest)
+    }
+
+    /// An alert issued again before it has shown replaces the one waiting, so only the new one plays back after a relaunch
+    private func replacePending(identifier: Alert.Identifier, at date: Date) throws {
+        guard let waiting = try lookupLatest(identifier: identifier, predicate: NSPredicate(format: "retractedDate == nil AND acknowledgedDate == nil")) else {
+            return
+        }
+        switch waiting.trigger {
+        case .immediate:
+            return
+        case .delayed(let interval):
+            if waiting.issuedDate + interval > date {
+                managedObjectContext.delete(waiting)
+            }
+        case .repeating:
+            waiting.retractedDate = date
+        }
     }
 
     private func lookupLatest(identifier: Alert.Identifier, predicate: NSPredicate) throws -> StoredAlert? {

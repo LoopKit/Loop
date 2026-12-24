@@ -83,9 +83,8 @@ extension InAppModalAlertScheduler {
             return
         }
         DispatchQueue.main.async {
-            if self.isAlertPending(identifier: alert.identifier) {
-                return
-            }
+            // Issuing an alert again before it shows replaces it
+            self.removePendingAlert(identifier: alert.identifier)
             let timer = self.newTimerFunc(interval, repeats) { [weak self] in
                 self?.show(alert: alert)
                 if !repeats {
@@ -151,11 +150,6 @@ extension InAppModalAlertScheduler {
         alertsPresented[identifier] = nil
     }
 
-    private func isAlertPending(identifier: Alert.Identifier) -> Bool {
-        dispatchPrecondition(condition: .onQueue(.main))
-        return alertsPending.index(forKey: identifier) != nil
-    }
-    
     private func isAlertPresented(identifier: Alert.Identifier) -> Bool {
         dispatchPrecondition(condition: .onQueue(.main))
         return alertsPresented.index(forKey: identifier) != nil

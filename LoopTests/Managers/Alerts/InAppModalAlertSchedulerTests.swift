@@ -205,23 +205,23 @@ class InAppModalAlertSchedulerTests: XCTestCase {
         XCTAssertEqual("FOREGROUND", alertController?.title)
     }
     
-    func testIssueDelayedAlertTwiceOnlyOneWorks() {
+    func testIssueDelayedAlertAgainReplacesIt() {
         let alert = Alert(identifier: alertIdentifier, foregroundContent: foregroundContent, backgroundContent: backgroundContent, trigger: .delayed(interval: 0.1))
         inAppModalAlertScheduler.scheduleAlert(alert)
-        
+
         waitOnMain()
         guard let firstTimer = mockTimer else { XCTFail(); return }
         mockTimer = nil
-        // This should not schedule another timer
-        inAppModalAlertScheduler.scheduleAlert(alert)
-        
+        let updated = Alert(identifier: alertIdentifier, foregroundContent: foregroundContent, backgroundContent: backgroundContent, trigger: .delayed(interval: 0.2))
+        inAppModalAlertScheduler.scheduleAlert(updated)
+
         waitOnMain()
-        XCTAssertNil(mockTimer)
+        XCTAssertFalse(firstTimer.isValid)
+        XCTAssertEqual(0.2, mockTimerTimeInterval)
         XCTAssertNil(mockViewController.viewControllerPresented)
-        firstTimer.fire()
-        
+        mockTimer?.fire()
+
         waitOnMain()
-        XCTAssertNil(mockTimer)
         XCTAssertNotNil(mockViewController.viewControllerPresented)
     }
     
