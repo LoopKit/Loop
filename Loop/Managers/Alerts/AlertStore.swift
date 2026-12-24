@@ -170,6 +170,20 @@ public class AlertStore {
         }
     }
 
+    /// The identifiers of a manager's alerts that have not been retracted. An alert issued more than once
+    /// has a record for each time, so its identifier is repeated.
+    public func lookupAllUnretractedIdentifiers(managerIdentifier: String) async throws -> [Alert.Identifier] {
+        try await managedObjectContext.perform {
+            let fetchRequest: NSFetchRequest<StoredAlert> = StoredAlert.fetchRequest()
+            fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                NSPredicate(format: "managerIdentifier = %@", managerIdentifier),
+                NSPredicate(format: "retractedDate == nil"),
+            ])
+            fetchRequest.sortDescriptors = [ NSSortDescriptor(key: "modificationCounter", ascending: true) ]
+            return try self.managedObjectContext.fetch(fetchRequest).map(\.identifier)
+        }
+    }
+
     public func lookupAllUnacknowledgedUnretracted(
         managerIdentifier: String? = nil,
         filteredByTriggers triggersStoredType: [AlertTriggerStoredType]? = nil
