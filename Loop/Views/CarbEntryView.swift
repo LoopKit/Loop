@@ -78,13 +78,12 @@ struct CarbEntryView: View, HorizontalSizeClassOverride {
     
     @ViewBuilder
     private var content: some View {
+        let inputForm = form.inputForm(focus: $focusedField)
         if #available(iOS 26.0, *) {
-            form
-                .inputForm(isFocused: dynamicTypeSize.isAccessibilitySize && focusedField != nil) {
-                    focusedField = nil
-                }
+            inputForm
+                .keyboardDismissButtonStyle(usesNavigationContinue ? .icon : .text)
                 .toolbar {
-                    if !dynamicTypeSize.isAccessibilitySize {
+                    if usesNavigationContinue {
                         ToolbarItem(placement: .primaryAction) {
                             continueActionButton
                                 .buttonStyle(.borderedProminent)
@@ -92,22 +91,15 @@ struct CarbEntryView: View, HorizontalSizeClassOverride {
                         }
                     }
                 }
-                .safeAreaBar(edge: .bottom, spacing: 0) {
-                    if usesKeyboardDismissButton && (focusedField != nil || expandedRow == .foodType) {
-                        keyboardDismissButton
-                    }
-                }
         } else {
-            form
-                .inputForm(focus: $focusedField)
+            inputForm
                 .actionAreaInset(inlineAtAccessibilitySizes: true) {
                     continueActionButton.buttonStyle(ActionButtonStyle())
                 }
         }
     }
 
-    private var usesKeyboardDismissButton: Bool {
-        guard #available(iOS 26.0, *) else { return false }
+    private var usesNavigationContinue: Bool {
         return !dynamicTypeSize.isAccessibilitySize
     }
 
@@ -151,7 +143,7 @@ struct CarbEntryView: View, HorizontalSizeClassOverride {
                 .accessibility(hidden: true)
 
                 if #available(iOS 26.0, *) {
-                    if dynamicTypeSize.isAccessibilitySize {
+                    if !usesNavigationContinue {
                         glassContinueButton
                             .frame(maxWidth: .infinity, alignment: .trailing)
                             .padding([.horizontal, .bottom])
@@ -196,7 +188,6 @@ struct CarbEntryView: View, HorizontalSizeClassOverride {
             CardSectionDivider()
             
             FoodTypeRow(selectedFavoriteFood: selectedFavoriteFoodBinding, foodType: $viewModel.foodType, absorptionTime: $viewModel.absorptionTime, selectedDefaultAbsorptionTimeEmoji: $viewModel.selectedDefaultAbsorptionTimeEmoji, usesCustomFoodType: $viewModel.usesCustomFoodType, absorptionTimeWasEdited: $viewModel.absorptionTimeWasEdited, isFocused: foodTypeFocused, showClearFavoriteFoodButton: !isNewEntry, defaultAbsorptionTimes: viewModel.defaultAbsorptionTimes)
-                .keyboardDismissAccessoryHidden(usesKeyboardDismissButton)
 
             CardSectionDivider()
             
@@ -421,21 +412,6 @@ extension CarbEntryView {
         }
         .disabled(viewModel.continueButtonDisabled)
         .accessibilityIdentifier("button_Continue")
-    }
-
-    @available(iOS 26.0, *)
-    private var keyboardDismissButton: some View {
-        Button(action: clearExpandedRow) {
-            Image(systemName: "keyboard.chevron.compact.down")
-                .frame(minWidth: 44, minHeight: 44)
-        }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .accessibilityLabel(Text("Dismiss keyboard", comment: "Accessibility label for the keyboard dismissal button"))
-        .accessibilityIdentifier("button_KeyboardDone")
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
     }
 
     @available(iOS 26.0, *)
