@@ -369,6 +369,10 @@ extension AlertManager: AlertManagerResponder {
         try await acknowledgeAlert(identifier: alertIdentifier);
     }
     
+    func didBecomeActive() {
+        modalAlertScheduler.resyncPendingAlerts()
+    }
+
     func acknowledgeAlert(identifier: Alert.Identifier) async throws {
         self.log.default("acknowledgeAlert called for identifier %{public}@", String(describing: identifier))
         analyticsServicesManager.didAcknowledgeAlert()
@@ -380,6 +384,7 @@ extension AlertManager: AlertManagerResponder {
             }
         }
         userNotificationAlertScheduler.alertWasAcknowledged(identifier: identifier)
+        modalAlertScheduler.skipOverdueAlert(identifier: identifier)
         await modalAlertScheduler.removePresentedAlert(identifier: identifier)
         criticalAlertAlarmScheduler.cancelAlarm(for: identifier)
         criticalAlertAudioPlayer.stop(for: identifier)
