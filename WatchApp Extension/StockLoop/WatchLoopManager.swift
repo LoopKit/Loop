@@ -110,10 +110,15 @@ final class WatchLoopManager {
             doseStore.device = pumpManager?.status.device
             // The screens stop showing this watch's state with the pod.
             if pumpManager == nil {
+                pumpFaultAlert = nil
                 ExtensionDelegate.sharedIfAvailable()?.loopManager.wristState = nil
             }
         }
     }
+
+    /// The alert the pump's driver raised when the pump failed, passed on to the phone in the driver's own
+    /// words. On main.
+    var pumpFaultAlert: LoopKit.Alert?
 
     /// The dosing loop both apps run (`LoopCycle.swift`); this manager is its host on the watch.
     private(set) lazy var cycle = LoopCycle(doseStore: doseStore, carbStore: carbStore, glucoseStore: glucoseStore,
