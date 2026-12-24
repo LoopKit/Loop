@@ -17,6 +17,7 @@ struct CarbEntryView: View, HorizontalSizeClassOverride {
 
     @EnvironmentObject private var displayGlucosePreference: DisplayGlucosePreference
     @Environment(\.dismissAction) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.guidanceColors) private var guidanceColors
 
     @ObservedObject var viewModel: CarbEntryViewModel
@@ -75,7 +76,33 @@ struct CarbEntryView: View, HorizontalSizeClassOverride {
         }
     }
     
+    @ViewBuilder
     private var content: some View {
+        if #available(iOS 26.0, *) {
+            form
+                .inputForm(isFocused: dynamicTypeSize.isAccessibilitySize && focusedField != nil) {
+                    focusedField = nil
+                }
+                .safeAreaBar(edge: .bottom, spacing: 0) {
+                    if usesCompactActionBar {
+                        compactActionBar
+                    }
+                }
+        } else {
+            form
+                .inputForm(focus: $focusedField)
+                .actionAreaInset(inlineAtAccessibilitySizes: true) {
+                    continueActionButton.buttonStyle(ActionButtonStyle())
+                }
+        }
+    }
+
+    private var usesCompactActionBar: Bool {
+        guard #available(iOS 26.0, *) else { return false }
+        return !dynamicTypeSize.isAccessibilitySize
+    }
+
+    private var form: some View {
         ZStack {
             Color(.systemGroupedBackground)
                 .edgesIgnoringSafeArea(.all)
@@ -114,14 +141,18 @@ struct CarbEntryView: View, HorizontalSizeClassOverride {
                 .opacity(0)
                 .accessibility(hidden: true)
 
-                ActionAreaInlineSlot()
+                if #available(iOS 26.0, *) {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        glassContinueButton
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .padding([.horizontal, .bottom])
+                    }
+                } else {
+                    ActionAreaInlineSlot()
+                }
             }
         }
         .initialFocus($focusedField, equals: .amountConsumed, when: viewModel.shouldBeginEditingQuantity)
-        .inputForm(focus: $focusedField)
-        .actionAreaInset(inlineAtAccessibilitySizes: true) {
-            continueActionButton
-        }
         .onChange(of: focusedField) { _, field in
             if field != nil {
                 expandedRow = nil
@@ -156,6 +187,7 @@ struct CarbEntryView: View, HorizontalSizeClassOverride {
             CardSectionDivider()
             
             FoodTypeRow(selectedFavoriteFood: selectedFavoriteFoodBinding, foodType: $viewModel.foodType, absorptionTime: $viewModel.absorptionTime, selectedDefaultAbsorptionTimeEmoji: $viewModel.selectedDefaultAbsorptionTimeEmoji, usesCustomFoodType: $viewModel.usesCustomFoodType, absorptionTimeWasEdited: $viewModel.absorptionTimeWasEdited, isFocused: foodTypeFocused, showClearFavoriteFoodButton: !isNewEntry, defaultAbsorptionTimes: viewModel.defaultAbsorptionTimes)
+                .keyboardDismissAccessoryHidden(usesCompactActionBar)
 
             CardSectionDivider()
             
@@ -378,9 +410,38 @@ extension CarbEntryView {
         }) {
             Text("Continue", comment: "Button label for continue")
         }
-        .buttonStyle(ActionButtonStyle())
         .disabled(viewModel.continueButtonDisabled)
         .accessibilityIdentifier("button_Continue")
+    }
+
+    @available(iOS 26.0, *)
+    private var compactActionBar: some View {
+        HStack(spacing: 8) {
+            if focusedField != nil || expandedRow == .foodType {
+                Button(action: clearExpandedRow) {
+                    Text("Done", comment: "Keyboard toolbar button that dismisses the keyboard")
+                }
+                .buttonStyle(.glass)
+                .controlSize(.regular)
+                .buttonBorderShape(.capsule)
+                .fontWeight(.semibold)
+                .accessibilityIdentifier("button_KeyboardDone")
+            }
+            glassContinueButton
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
+    @available(iOS 26.0, *)
+    private var glassContinueButton: some View {
+        continueActionButton
+            .buttonStyle(.glassProminent)
+            .tint(.accentColor)
+            .controlSize(.regular)
+            .buttonBorderShape(.capsule)
+            .fontWeight(.semibold)
     }
     
 }
