@@ -18,7 +18,9 @@ extension PodLoanPhoneController {
     /// Ceiling on the settle, and when the looper is told the pod has not answered.
     static let reclaimSettleTimeout: TimeInterval = .minutes(5)
 
-    static let podUnreachedTitle = NSLocalizedString("iPhone Can't Reach the Pod", comment: "Phone notice title: the phone has the pod again after Sport Mode and has not reached it for five minutes")
+    var podUnreachedTitle: String {
+        String(format: NSLocalizedString("iPhone Can't Reach %@", comment: "Phone notice title: the phone has the pod again after Sport Mode and has not reached it for five minutes (1: the pump manager's title)"), pumpName)
+    }
     static let podUnreachedBody = NSLocalizedString("Nobody is looping. Start Sport Mode again to resume looping.", comment: "Phone notice body: the phone has the pod again after Sport Mode and has not reached it for five minutes")
 
     /// The phone has the pod again, by the looper's End or any other route, and may be out of its reach
@@ -26,7 +28,7 @@ extension PodLoanPhoneController {
     /// loops then, and the looper is told when the settle gives up. Scheduled now and withdrawn at the
     /// pod's answer, so it needs no run time on a phone iOS has suspended.
     func schedulePodUnreachedNotice() {
-        scheduleNotification(id: NotificationID.podUnreached, title: Self.podUnreachedTitle, body: Self.podUnreachedBody,
+        scheduleNotification(id: NotificationID.podUnreached, title: podUnreachedTitle, body: Self.podUnreachedBody,
                              delay: Self.reclaimSettleTimeout, repeats: false, interruptionLevel: .timeSensitive)
     }
 

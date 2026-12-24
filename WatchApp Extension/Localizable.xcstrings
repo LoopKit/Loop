@@ -364,6 +364,12 @@
     "%@ deactivated. Your iPhone ends Sport Mode when it's back. Pair a new one there." : {
       "comment" : "Glance note after the failed device was deactivated on the watch, phone out of reach (1: the pump manager's title)"
     },
+    "%@ didn't answer in time. Your iPhone is still in control. Tap Start to try again." : {
+      "comment" : "Glance: grant lease expired mid-takeover (1: the pump manager's title)"
+    },
+    "%@ didn't answer, so Sport Mode didn't start. Nobody is looping." : {
+      "comment" : "Glance: a start without the phone got no answer from the pod (1: the pump manager's title)"
+    },
     "%@ g saved. Don't bolus again until Loop confirms it." : {
       "comment" : "Watch notification body when carbs were saved but bolus delivery is unconfirmed (1: grams)"
     },
@@ -1281,7 +1287,7 @@
     "Can't reach iPhone. The watch is still looping." : {
       "comment" : "Glance note when an interim hand-back is blocked by an unreachable phone"
     },
-    "Can't reach iPhone. Waiting for it to take the pod." : {
+    "Can't reach iPhone. Waiting for it to take over." : {
       "comment" : "Glance note while a hand-back waits for an UNREACHABLE phone"
     },
     "Can't start: %@ didn't arrive from the phone. Check therapy settings and try again." : {
@@ -1430,9 +1436,6 @@
     "Current Delivery" : {
 
     },
-    "Couldn't build the pod driver from the iPhone's details. Try again." : {
-      "comment" : "Glance: pump snapshot rejected"
-    },
     "Couldn't delete" : {
       "comment" : "Watch carb list error when a delete fails"
     },
@@ -1441,6 +1444,9 @@
     },
     "Couldn't load the insulin history from the iPhone. Try again." : {
       "comment" : "Glance: insulin book seed failed"
+    },
+    "Couldn't set up %@ on the watch. Try again." : {
+      "comment" : "Glance: pump snapshot rejected (1: the pump manager's title)"
     },
     "Crying" : {
       "comment" : "Name of a glucose alarm sound"
@@ -1728,6 +1734,9 @@
     "eventually " : {
 
     },
+    "Found. You can lower your wrist." : {
+      "comment" : "Glance: takeover reached the pod"
+    },
     "g" : {
       "comment" : "Short unit label for gram measurement",
       "localizations" : {
@@ -1948,11 +1957,11 @@
     "iPhone didn't respond. The watch is still looping." : {
       "comment" : "Glance transient: End failed, no ack"
     },
-    "iPhone May Have Taken the Pod" : {
+    "iPhone May Be in Control" : {
       "comment" : "Watch alert title: the pod shows the phone ran it, and the phone does not answer"
     },
-    "Keep your wrist up until the pod is found." : {
-      "comment" : "Glance: first takeover of a pod"
+    "Keep your wrist up until %@ is found." : {
+      "comment" : "Glance: first takeover of a pump (1: the pump manager's title)"
     },
     "Loop has not completed successfully in %@" : {
       "comment" : "The notification alert describing a long-lasting loop failure. The substitution parameter is the time interval since the last loop"
@@ -2442,9 +2451,6 @@
     "Mood Synth" : {
       "comment" : "Name of a glucose alarm sound"
     },
-    "Neither device is looping. Reclaim the pod on the iPhone." : {
-      "comment" : "Watch alert body: released but unconfirmed hand-back"
-    },
     "Net Basal Rate" : {
       "comment" : "HUD row title for Net Basal Rate",
       "extractionState" : "stale",
@@ -2565,14 +2571,14 @@
         }
       }
     },
+    "New %@: keep your wrist up after Start" : {
+      "comment" : "Glance note above Start when this watch has never connected to the current pump (1: the pump manager's title)"
+    },
     "Next Reading" : {
 
     },
     "No Delivery" : {
       "comment" : "Title for increased insulin delivery state state"
-    },
-    "New pod — keep your wrist up after Start" : {
-      "comment" : "Glance note above Start when this watch has never connected to the current pod"
     },
     "No answer from iPhone. Open Loop on the iPhone and try again." : {
       "comment" : "Glance: loan request timed out"
@@ -2987,7 +2993,7 @@
     "Open Loop on the watch and keep it open until it connects." : {
       "comment" : "Watch sensor-search alert body"
     },
-    "Open Loop on the watch to finish starting Sport Mode with the new pod." : {
+    "Open Loop on the watch to finish starting Sport Mode." : {
       "comment" : "New-pod takeover alert body"
     },
     "Open Wrapper" : {
@@ -3213,9 +3219,6 @@
           }
         }
       }
-    },
-    "Pod found — you can lower your wrist." : {
-      "comment" : "Glance: takeover reached the pod"
     },
     "Pre-Meal" : {
       "comment" : "Title for sheet to enable/disable pre-meal on watch",
@@ -4382,10 +4385,10 @@
     "Sport Mode Ended" : {
       "comment" : "Watch alert title on relaunch after the app died mid-loan"
     },
-    "Sport Mode ended. Your iPhone has the pod." : {
+    "Sport Mode ended. Your iPhone is in control." : {
       "comment" : "Glance note after the phone took the pod back"
     },
-    "Sport Mode is ending. Bolus on the iPhone once it has the pod." : {
+    "Sport Mode is ending. Bolus on the iPhone once it's in control." : {
       "comment" : "Watch: a bolus refused while an End is waiting for the phone"
     },
     "Sport Mode is paused on this watch. Check your iPhone." : {
@@ -4394,7 +4397,7 @@
     "Sport Mode resumes if it doesn't answer." : {
       "comment" : "Glance: what happens if the phone does not answer the watch back from off"
     },
-    "Sport Mode start was interrupted. Your iPhone still has the pod. Tap Start to try again." : {
+    "Sport Mode start was interrupted. Your iPhone is still in control. Tap Start to try again." : {
       "comment" : "Glance: start interrupted by relaunch"
     },
     "Spring" : {
@@ -4421,6 +4424,9 @@
     "Synth" : {
       "comment" : "Name of a glucose alarm sound"
     },
+    "Take back control on the iPhone. Nobody is looping." : {
+      "comment" : "Watch alert body: released but unconfirmed hand-back"
+    },
     "taking longer than usual — still sending %@ U" : {
       "comment" : "Glance status when a manual bolus is slow to reach the pod (1: units)"
     },
@@ -4436,11 +4442,8 @@
     "Temp" : {
       "comment" : "Glance complication value: temp basal"
     },
-    "The pod didn't answer in time. Your iPhone still has the pod. Tap Start to try again." : {
-      "comment" : "Glance: grant lease expired mid-takeover"
-    },
-    "The pod didn't answer, so Sport Mode didn't start. Neither device is looping." : {
-      "comment" : "Glance: a start without the phone got no answer from the pod"
+    "taking over…" : {
+      "comment" : "Glance stage: pod takeover in progress"
     },
     "The watch app restarted and couldn't resume looping. Nothing is looping until your iPhone gets the watch's records and takes over." : {
       "comment" : "Watch alert body on relaunch after the app died mid-loan"
@@ -4906,8 +4909,11 @@
     "Voice" : {
       "comment" : "Name of the spoken alarm sound set"
     },
-    "Waiting for iPhone to take the pod. Bolus unavailable until then." : {
+    "Waiting for iPhone to take over. Bolus unavailable until then." : {
       "comment" : "Glance note while a hand-back waits for the phone"
+    },
+    "Waiting for the connection to your iPhone…" : {
+      "comment" : "Glance: a watch back from off cannot ask the phone until their link is up"
     },
     "Waiting for the sensor" : {
       "comment" : "Glance, in the place of Start: the watch cannot read its sensor yet and the CGM does not say why"

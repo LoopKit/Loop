@@ -86,12 +86,13 @@ extension PodLoanWatchController {
             epoch: current,
             lastDirectGlucoseAge: loopManager.latestGlucoseAge,
             lastEventSeq: journal.lastEventSeq,
-            podFault: pumpFaultDescription,
+            podFault: pumpFaultAlert?.title ?? pumpFaultDescription,
             holdsPod: true,
             knowsGrant: true,
             podReachable: podReachedLately,
             loanStartedAt: persisted.deliveredAtTakeoverAt,
-            pumpState: pumpStateReport())))
+            pumpState: pumpStateReport(),
+            podFaultBody: pumpFaultAlert?.body)))
         SportLog.event("seize", "told the phone this watch holds the pod\(podReachedLately == false ? " but cannot reach it" : ""): \(reason)")
     }
 
