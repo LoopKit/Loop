@@ -8,6 +8,7 @@
 
 import UIKit
 import SwiftUI
+import LoopCore
 import LoopKitUI
 import LoopUI
 
@@ -20,13 +21,13 @@ extension StatusTableViewController {
         let subtitle: String
         let unheard = deviceManager.isPodLoanWatchUnheard
         if deviceManager.isPodTakeoverInProgress {
-            subtitle = NSLocalizedString("Handing the pod to Apple Watch…", comment: "The subtitle of the banner while the watch is taking over the pod")
+            subtitle = NSLocalizedString("Handing over to Apple Watch…", comment: "The subtitle of the banner while the watch is taking over the pod")
         } else if deviceManager.isPodLoanReclaiming {
-            subtitle = NSLocalizedString("Reclaiming the pod…", comment: "The subtitle of the banner while the phone is reclaiming the pod")
+            subtitle = NSLocalizedString("Taking back control…", comment: "The subtitle of the banner while the phone is reclaiming the pod")
         } else if unheard {
-            subtitle = NSLocalizedString("Apple Watch isn't answering. Tap to take the pod back.", comment: "The subtitle of the banner when the pod shows the watch ran it and the watch does not answer")
+            subtitle = NSLocalizedString("Apple Watch isn't answering. Tap to take back control.", comment: "The subtitle of the banner when the pod shows the watch ran it and the watch does not answer")
         } else {
-            subtitle = NSLocalizedString("Apple Watch is controlling the pod. Tap to reclaim.", comment: "The subtitle of the banner indicating the pod is controlled by the watch")
+            subtitle = NSLocalizedString("Apple Watch is in control. Tap to take back.", comment: "The subtitle of the banner indicating the pod is controlled by the watch")
         }
         let title = unheard
             ? NSLocalizedString("Sport Mode Probably Active", comment: "The title of the banner when the pod shows the watch ran it and the watch does not answer")
@@ -73,10 +74,10 @@ extension StatusTableViewController {
 
     func presentPodLoanReclaimPrompt() {
         let alert = UIAlertController(
-            title: NSLocalizedString("Pod Is on the Watch", comment: "Title of the reclaim prompt when tapping the pump tile during a loan"),
-            message: NSLocalizedString("Reclaim the pod to this iPhone? Sport Mode on the watch will end.", comment: "Message of the reclaim prompt"),
+            title: NSLocalizedString("Apple Watch Is in Control", comment: "Title of the reclaim prompt when tapping the pump tile during a loan"),
+            message: NSLocalizedString("Take back control on this iPhone? Sport Mode on the watch will end.", comment: "Message of the reclaim prompt"),
             preferredStyle: .actionSheet)
-        alert.addAction(UIAlertAction(title: NSLocalizedString("Reclaim Now", comment: "Button to reclaim the pod from the watch"), style: .default) { [weak self] _ in
+        alert.addAction(UIAlertAction(title: NSLocalizedString("Take Back", comment: "Button to reclaim the pod from the watch"), style: .default) { [weak self] _ in
             self?.deviceManager.reclaimPodLoanFromWatch()
         })
         alert.addAction(UIAlertAction(title: NSLocalizedString("Cancel", comment: "Cancel the reclaim prompt"), style: .cancel))
@@ -85,8 +86,8 @@ extension StatusTableViewController {
 
     func presentPodSettlingNotice() {
         let alert = UIAlertController(
-            title: NSLocalizedString("Finishing Pod Handover", comment: "Title shown when the phone owns the pod but its connection is not re-established"),
-            message: NSLocalizedString("Sport Mode has ended. This iPhone is still reconnecting to the pod. Try again in a few seconds.", comment: "Message shown while the phone is re-establishing the pod connection after a reclaim"),
+            title: String(format: NSLocalizedString("Reconnecting to %@", comment: "Title shown when the phone owns the pod but its connection is not re-established (1: the pump manager's title)"), LoanControl.deviceName(deviceManager.pumpManager?.localizedTitle)),
+            message: NSLocalizedString("Try again in a few seconds. Sport Mode has ended.", comment: "Message shown while the phone is re-establishing the pod connection after a reclaim"),
             preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: NSLocalizedString("OK", comment: "Dismiss the pod-settling notice"), style: .default))
         present(alert, animated: true)

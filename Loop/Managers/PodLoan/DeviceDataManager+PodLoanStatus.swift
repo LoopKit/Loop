@@ -32,7 +32,7 @@ extension DeviceDataManager {
     }
 
     struct PodOnWatchStatusHighlight: DeviceStatusHighlight {
-        var localizedMessage: String = NSLocalizedString("Pod on Watch", comment: "Title text for the pump tile while the pod is loaned to the watch")
+        var localizedMessage: String = NSLocalizedString("On Watch", comment: "Title text for the pump tile while the pod is loaned to the watch")
         var imageName: String = "applewatch"
         var state: DeviceStatusHighlightState = .normalPump
     }
@@ -62,9 +62,9 @@ extension DeviceDataManager {
         init(phase: PodLoanPhoneController.ReclaimProgress.Phase? = nil) {
             switch phase {
             case .reachingPod?:
-                localizedMessage = NSLocalizedString("Reaching pod…", comment: "Title text for the pump tile while a take-back waits for the pod's link")
+                localizedMessage = NSLocalizedString("Connecting…", comment: "Title text for the pump tile while a take-back waits for the pod's link")
             case .reconnectingToPod?, .forceReclaimingPod?, .none:
-                localizedMessage = NSLocalizedString("Reclaiming…", comment: "Title text for the pump tile while the pod is coming back from the watch")
+                localizedMessage = NSLocalizedString("Taking back…", comment: "Title text for the pump tile while the pod is coming back from the watch")
             }
         }
     }

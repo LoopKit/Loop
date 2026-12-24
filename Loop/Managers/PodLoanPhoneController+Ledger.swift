@@ -273,14 +273,14 @@ extension PodLoanPhoneController {
                 residual, Self.unexplainedInsulinBand))
 
             deps.issueUrgentNotice(NSLocalizedString("Unexplained Insulin", comment: "Phone notice title: after Sport Mode the pod delivered more than the watch recorded"),
-                             String(format: NSLocalizedString("Unexpected: the pod delivered %.2f U more than the watch recorded. It isn't counted in insulin on board. Consider reporting it with a Loop Report.", comment: "Phone notice body: unexplained insulin after Sport Mode (1: units)"), residual))
+                             String(format: NSLocalizedString("%1$@ delivered %2$.2f U more than the watch recorded. It isn't in insulin on board. Please send a Loop Report.", comment: "Phone notice body: unexplained insulin after Sport Mode (1: the pump manager's title) (2: units)"), pumpName, residual))
         } else if residual < -Self.warnNegativeResidual {
             handbackDiag(epoch, String(format:
                 "insulin warning: residual %+.3f U is beyond -%.2f U; the records claim more than the pod delivered",
                 residual, Self.warnNegativeResidual))
 
             deps.issueUrgentNotice(Self.overstatedTitle,
-                             String(format: NSLocalizedString("Unexpected: the watch recorded %.2f U more than the pod delivered. Loop may dose cautiously for a few hours. Consider reporting it with a Loop Report.", comment: "Phone notice body: the watch's records claim more insulin than the pod delivered (1: units)"), -residual))
+                             String(format: NSLocalizedString("The watch recorded %1$.2f U more than %2$@ delivered. Loop may dose cautiously for a few hours. Please send a Loop Report.", comment: "Phone notice body: the watch's records claim more insulin than the pod delivered (1: units) (2: the pump manager's title)"), -residual, pumpName))
         }
     }
 

@@ -258,20 +258,20 @@ extension PodLoanWatchController {
         return watchTakeControlNeedsSearch(adopting: configuration, localState: pumpLocalState(for: configuration))
     }
 
-    static let firstContactStartNote = NSLocalizedString(
-        "New pod — keep your wrist up after Start",
-        comment: "Glance note above Start when this watch has never connected to the current pod")
+    static func firstContactStartNote(pump: String) -> String {
+        String(format: NSLocalizedString("New %@: keep your wrist up after Start", comment: "Glance note above Start when this watch has never connected to the current pump (1: the pump manager's title)"), pump)
+    }
 
     /// The hint under the takeover bar; only a first contact needs one.
-    static func takeoverHint(firstContact: Bool, podReached: Bool, nudged: Bool) -> String? {
+    static func takeoverHint(pump: String, firstContact: Bool, podReached: Bool, nudged: Bool) -> String? {
         guard firstContact else { return nil }
         if podReached {
-            return NSLocalizedString("Pod found — you can lower your wrist.", comment: "Glance: takeover reached the pod")
+            return NSLocalizedString("Found. You can lower your wrist.", comment: "Glance: takeover reached the pod")
         }
         if nudged {
             return NSLocalizedString("Raise your wrist to finish connecting.", comment: "Glance: first takeover stuck with the screen off")
         }
-        return NSLocalizedString("Keep your wrist up until the pod is found.", comment: "Glance: first takeover of a pod")
+        return String(format: NSLocalizedString("Keep your wrist up until %@ is found.", comment: "Glance: first takeover of a pump (1: the pump manager's title)"), pump)
     }
 
     /// Tap the wrist only while the pod is unreached and the screen is off, at most twice.
@@ -474,7 +474,7 @@ extension PodLoanWatchController {
               let control = manager as? ExclusiveDeviceControl, manager is PumpDeliveryOdometer else {
             teardownPump()
             returnToRestingPhase()
-            lastIdleNote = NSLocalizedString("Couldn't build the pod driver from the iPhone's details. Try again.", comment: "Glance: pump snapshot rejected")
+            lastIdleNote = String(format: NSLocalizedString("Couldn't set up %@ on the watch. Try again.", comment: "Glance: pump snapshot rejected (1: the pump manager's title)"), pumpName)
             SportLog.event("loan", "takeover failed: could not build the pump manager from the phone's configuration")
             sendMessage(.takeoverFailed(TakeoverFailed(epoch: grant.epoch, reason: "pump configuration rejected")))
             return
@@ -584,10 +584,11 @@ extension PodLoanWatchController {
 
     /// The glance note when the takeover window closes with no pod answer. After a grant the phone takes the
     /// pod back; after a start without the phone (control row 25) the phone is away, so nobody loops.
-    static func takeoverExpiredNote(offlineStart: Bool) -> String {
-        offlineStart
-            ? NSLocalizedString("The pod didn't answer, so Sport Mode didn't start. Neither device is looping.", comment: "Glance: a start without the phone got no answer from the pod")
-            : NSLocalizedString("The pod didn't answer in time. Your iPhone still has the pod. Tap Start to try again.", comment: "Glance: grant lease expired mid-takeover")
+    static func takeoverExpiredNote(offlineStart: Bool, pump: String) -> String {
+        String(format: offlineStart
+            ? NSLocalizedString("%@ didn't answer, so Sport Mode didn't start. Nobody is looping.", comment: "Glance: a start without the phone got no answer from the pod (1: the pump manager's title)")
+            : NSLocalizedString("%@ didn't answer in time. Your iPhone is still in control. Tap Start to try again.", comment: "Glance: grant lease expired mid-takeover (1: the pump manager's title)"),
+               pump)
     }
 
     /// Reads pod status until it answers: again when the pump reports ready, or after 8 s if no
@@ -610,10 +611,11 @@ extension PodLoanWatchController {
 
                 guard self.now() < grant.expiresAt else {
                     let offlineStart = self.pendingSeizeToken != nil
+                    let pump = self.pumpName
                     self.teardownPump()
                     self.returnToRestingPhase()
 
-                    self.lastIdleNote = Self.takeoverExpiredNote(offlineStart: offlineStart)
+                    self.lastIdleNote = Self.takeoverExpiredNote(offlineStart: offlineStart, pump: pump)
                     SportLog.event("loan", "takeover failed: the pod did not answer before the grant expired, after \(attempt + 1) read(s)")
                     self.sendMessage(.takeoverFailed(TakeoverFailed(epoch: grant.epoch, reason: "grant expired mid-takeover")))
                     return

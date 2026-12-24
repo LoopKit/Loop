@@ -98,7 +98,7 @@ extension PodLoanPhoneController {
         // Giving up needs the pump to release; without one, keep holding.
         if waited >= Self.takeBackLinkLimit, let control = deps.pumpManager() as? ExclusiveDeviceControl {
             refuseTakeBack(control: control, why: String(format: "no pod link after %.1f s", waited),
-                           notice: (NSLocalizedString("Couldn't Reach the Pod", comment: "Phone notice title when a take-back found the pod out of reach"),
+                           notice: (String(format: NSLocalizedString("Couldn't Reach %@", comment: "Phone notice title when a take-back found the pod out of reach (1: the pump manager's title)"), pumpName),
                                     NSLocalizedString("The watch is still looping. Try again.", comment: "Phone notice body when a take-back found the pod out of reach")))
             return
         }

@@ -196,7 +196,9 @@ struct GlanceView: View {
     /// A watch back from off with a saved loan asks the phone before looping; nothing to act on meanwhile.
     private var resumeCheckCenter: some View {
         VStack(spacing: 6) {
-            Text(NSLocalizedString("Checking with your iPhone…", comment: "Glance: a watch back from off asks the phone before resuming Sport Mode"))
+            Text(model.resumeQuestionSent
+                 ? NSLocalizedString("Checking with your iPhone…", comment: "Glance: a watch back from off asks the phone before resuming Sport Mode")
+                 : NSLocalizedString("Waiting for the connection to your iPhone…", comment: "Glance: a watch back from off cannot ask the phone until their link is up"))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundColor(.glanceInk)
             Text(NSLocalizedString("Sport Mode resumes if it doesn't answer.", comment: "Glance: what happens if the phone does not answer the watch back from off"))

@@ -186,6 +186,16 @@ final class PodLoanWatchController {
     var pumpControl: ExclusiveDeviceControl? { pumpManager as? ExclusiveDeviceControl }
     var pumpOdometer: PumpDeliveryOdometer? { pumpManager as? PumpDeliveryOdometer }
 
+    /// The pump's own name, for the watch's words about it: this watch's pump manager's, else the phone's.
+    var pumpName: String {
+        LoanControl.deviceName(pumpManager?.localizedTitle ?? ExtensionDelegate.sharedIfAvailable()?.loopManager.activeContext?.pumpTitle)
+    }
+
+    /// The alert the pump's driver raised for a failure, while the pump is inoperable.
+    var pumpFaultAlert: LoopKit.Alert.Content? {
+        pumpManager?.isInoperable == true ? loopManager.pumpFaultAlert?.backgroundContent : nil
+    }
+
     /// For the wire and the debug page: the kit's own words for why the pump is inoperable.
     var pumpFaultDescription: String? {
         guard let pumpManager, pumpManager.isInoperable else { return nil }
@@ -291,7 +301,7 @@ final class PodLoanWatchController {
             case .requested, .takingOver:
                 // A start that never finished: tell the phone, stay startable.
                 pendingInterruptedTakeoverEpoch = _persisted.epoch
-                lastIdleNote = NSLocalizedString("Sport Mode start was interrupted. Your iPhone still has the pod. Tap Start to try again.", comment: "Glance: start interrupted by relaunch")
+                lastIdleNote = NSLocalizedString("Sport Mode start was interrupted. Your iPhone is still in control. Tap Start to try again.", comment: "Glance: start interrupted by relaunch")
                 _persisted.phase = .idle
                 _persisted.epoch = nil
             case .active, .handingBack, .revoked, .recoveredDrain:

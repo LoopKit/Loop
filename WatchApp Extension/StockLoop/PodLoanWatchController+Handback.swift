@@ -158,7 +158,7 @@ extension PodLoanWatchController {
     /// for on the watch is refused, and this says why. Nil when a bolus may go.
     func bolusRefusalWhileEnding() -> String? {
         guard handbackRequested || endWaitingForBolus != nil || phase == .handingBack else { return nil }
-        return NSLocalizedString("Sport Mode is ending. Bolus on the iPhone once it has the pod.", comment: "Watch: a bolus refused while an End is waiting for the phone")
+        return NSLocalizedString("Sport Mode is ending. Bolus on the iPhone once it's in control.", comment: "Watch: a bolus refused while an End is waiting for the phone")
     }
 
     /// Where a bolus asked for on the watch goes. Refused while an End is under way: stock's route
@@ -226,7 +226,7 @@ extension PodLoanWatchController {
             phase = .recoveredDrain
             sendHandbackOffer(recovered: true)
             issueProtocolAlert(title: NSLocalizedString("End Not Confirmed", comment: "Watch alert title: the phone has not confirmed a hand-back"),
-                               body: NSLocalizedString("Neither device is looping. Reclaim the pod on the iPhone.", comment: "Watch alert body: released but unconfirmed hand-back"))
+                               body: NSLocalizedString("Take back control on the iPhone. Nobody is looping.", comment: "Watch alert body: released but unconfirmed hand-back"))
         } else {
             let after = podDeactivatedHere ? "the pod is deactivated; the End is offered again when the phone is in reach" : "Sport Mode continues on the watch"
             SportLog.event("loan", "hand-back \(why); \(after)\(wedgeNote)")
@@ -277,7 +277,7 @@ extension PodLoanWatchController {
             control.releaseControl()
             guard control.isControlReleased else {
                 loopManager.onLane { [loopManager] in loopManager.pumpManager = manager }
-                refuseEnd(saying: LoanControl.unconfirmedCommandRefusal,
+                refuseEnd(saying: LoanControl.unconfirmedCommandRefusal(manager.localizedTitle),
                           why: "the pod driver kept the pod, as a command to it is unconfirmed", at: "the release")
                 return
             }
@@ -498,7 +498,7 @@ extension PodLoanWatchController {
         teardownPump()
         phase = .revoked
         onLoanActiveChanged?(false)
-        lastIdleNote = NSLocalizedString("Sport Mode ended. Your iPhone has the pod.", comment: "Glance note after the phone took the pod back")
+        lastIdleNote = NSLocalizedString("Sport Mode ended. Your iPhone is in control.", comment: "Glance note after the phone took the pod back")
         SportLog.event("loan", "phone took the pod back; sending the remaining records")
         sendHandbackOffer(recovered: true)
     }
@@ -647,13 +647,14 @@ extension PodLoanWatchController {
             epoch: current,
             lastDirectGlucoseAge: loopManager.latestGlucoseAge,
             lastEventSeq: journal.lastEventSeq,
-            podFault: pumpFaultDescription,
+            podFault: pumpFaultAlert?.title ?? pumpFaultDescription,
             holdsPod: phase == .active,
             knowsGrant: true,
             podReachable: phase == .active ? podReachedLately : nil,
             loanStartedAt: persisted.deliveredAtTakeoverAt,
             pumpState: pumpStateReport(),
-            answering: question)
+            answering: question,
+            podFaultBody: pumpFaultAlert?.body)
         sendMessage(.statusReport(report))
     }
 

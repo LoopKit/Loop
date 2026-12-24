@@ -3734,8 +3734,8 @@
         }
       }
     },
-    "The pod hasn't confirmed the last command yet. Try again in a minute." : {
-      "comment" : "Start or End refused: the pod driver keeps the pod while a command to it is unconfirmed"
+    "Try again in a minute. %@ hasn't confirmed the last command." : {
+      "comment" : "End refused: the pod driver keeps the pod while a command to it is unconfirmed (1: the pump manager's title)"
     },
     "Unknown Error: %1$@" : {
       "comment" : "The error message displayed for unknown LoopError errors. (1: unknown error)",
