@@ -310,6 +310,24 @@ class AlertManagerTests: XCTestCase {
         XCTAssertEqual(.critical, mockAlertStore.issuedAlert!.interruptionLevel)
     }
 
+    func testAlertsHeldUntilPlaybackKeepTheirOrder() async {
+        alertManager = AlertManager(alertPresenter: mockPresenter,
+                                    modalAlertScheduler: mockModalScheduler,
+                                    userNotificationAlertScheduler: mockUserNotificationScheduler,
+                                    fileManager: mockFileManager,
+                                    alertStore: mockAlertStore,
+                                    bluetoothProvider: MockBluetoothProvider(),
+                                    analyticsServicesManager: AnalyticsServicesManager())
+        let reissued = Alert(identifier: Self.mockIdentifier, foregroundContent: nil, backgroundContent: Self.backgroundContent, trigger: .delayed(interval: .hours(24)))
+        await alertManager.retractAlert(identifier: Self.mockIdentifier)
+        await alertManager.issueAlert(reissued)
+        XCTAssertEqual([], mockUserNotificationScheduler.actions)
+
+        await alertManager.playbackAlertsFromPersistence()
+
+        XCTAssertEqual([.unschedule(Self.mockIdentifier), .schedule(Self.mockIdentifier)], mockUserNotificationScheduler.actions)
+    }
+
     func testRescheduleMutedLoopNotLoopingAlerts() async {
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         

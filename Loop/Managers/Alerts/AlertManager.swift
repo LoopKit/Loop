@@ -38,9 +38,13 @@ public final class AlertManager {
     private var responders: [String: Weak<AlertResponder>] = [:]
     private var soundVendors: [String: Weak<AlertSoundVendor>] = [:]
 
-    // Defer issuance of new alerts until playback is done
-    private var deferredAlerts: [Alert] = []
-    private var deferredRetractions: [Alert.Identifier] = []
+    private enum DeferredAction {
+        case issue(Alert)
+        case retract(Alert.Identifier)
+    }
+
+    // Defer issuance of new alerts until playback is done, in the order they arrive
+    private var deferredActions: [DeferredAction] = []
     private var playbackFinished: Bool
 
     private let fileManager: FileManager
@@ -408,9 +412,13 @@ extension AlertManager: AlertIssuer {
 
     public func issueAlert(_ alert: Alert) async {
         guard playbackFinished else {
-            deferredAlerts.append(alert)
+            deferredActions.append(.issue(alert))
             return
         }
+        await issueNow(alert)
+    }
+
+    private func issueNow(_ alert: Alert) async {
         if alert.trigger == .immediate {
             analyticsServicesManager.didDisplayAlert(identifier: alert.identifier.value, interruptionLevel: alert.interruptionLevel, scheduled: false)
         }
@@ -421,9 +429,13 @@ extension AlertManager: AlertIssuer {
     public func retractAlert(identifier: Alert.Identifier) async {
         log.default("retractAlert: %{public}@", String(describing: identifier))
         guard playbackFinished else {
-            deferredRetractions.append(identifier)
+            deferredActions.append(.retract(identifier))
             return
         }
+        await retractNow(identifier: identifier)
+    }
+
+    private func retractNow(identifier: Alert.Identifier) async {
         await unscheduleAlertWithSchedulers(identifier: identifier)
         do {
             try await alertStore.recordRetraction(of: identifier)
@@ -606,15 +618,16 @@ extension AlertManager {
         } catch {
             self.log.error("Could not fetch acknowledged unretracted repeating alerts: %@", error.localizedDescription)
         }
-        self.playbackFinished = true
-        Task { @MainActor in
-            for alert in self.deferredAlerts {
-                await self.issueAlert(alert)
-            }
-            for identifier in self.deferredRetractions {
-                await self.retractAlert(identifier: identifier)
+        // Alerts issued or retracted while this runs join the end of the queue
+        while !deferredActions.isEmpty {
+            switch deferredActions.removeFirst() {
+            case .issue(let alert):
+                await issueNow(alert)
+            case .retract(let identifier):
+                await retractNow(identifier: identifier)
             }
         }
+        playbackFinished = true
     }
 }
 
