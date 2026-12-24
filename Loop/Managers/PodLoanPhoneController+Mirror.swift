@@ -168,7 +168,7 @@ extension PodLoanPhoneController {
             deps.pumpControlChanged(false)
             handbackDiag(loan, "the watch's report has no device: it was deactivated on the watch; forgotten here")
             ruleWithoutPod()
-            let device = LoanControl.deviceName(deps.pumpManager()?.localizedTitle)
+            let device = pumpName
             deps.issueUrgentNotice(
                 String(format: NSLocalizedString("%@ Deactivated on the Watch", comment: "Phone notice title: the looper deactivated the failed device on the watch (1: the pump manager's title)"), device),
                 NSLocalizedString("Pair a new one to resume insulin delivery.", comment: "Phone notice body: the looper deactivated the failed device on the watch"))
@@ -221,13 +221,13 @@ extension PodLoanPhoneController {
 
     /// The grant failed before the watch acted on it: tell the watch and keep the pod.
     func abortGrant(reason: String) {
-        sendMessage(.denied(LoanDenied(reason: "Sport Mode couldn't start. The iPhone kept the pod. Try again.")))
+        sendMessage(.denied(LoanDenied(reason: "Sport Mode couldn't start. Your iPhone is still in control. Try again.")))
         reclaimToOwner(alert: nil, reason: "lending failed before the grant left the phone: \(reason)")
     }
 
     static let grantNotTakenNotice = (
-        title: NSLocalizedString("The Watch Didn't Take the Pod", comment: "Phone notice title: a grant the watch never confirmed"),
-        body: NSLocalizedString("Sport Mode didn't start on the watch. This iPhone kept the pod and is looping.", comment: "Phone notice body: a grant the watch never confirmed"))
+        title: NSLocalizedString("Sport Mode Didn't Start", comment: "Phone notice title: a grant the watch never confirmed"),
+        body: NSLocalizedString("This iPhone is still in control and looping.", comment: "Phone notice body: a grant the watch never confirmed"))
 
     /// A grant waits for the watch's word: its confirmation, its failure, or "no such grant", each acted
     /// on when it arrives. No countdown: this phone is usually asleep and would act late. After the
@@ -317,24 +317,24 @@ extension PodLoanPhoneController {
         }
         // The watch does not know this grant: no need to wait out the dead-man.
         if state == .grantOffered, report.knowsGrant == false, !report.holdsPod {
-            sendMessage(.denied(LoanDenied(reason: "The hand-over never reached the watch. The iPhone kept the pod. Tap Start again.")))
+            sendMessage(.denied(LoanDenied(reason: "The hand-over never reached the watch. Your iPhone is still in control. Tap Start again.")))
             reclaimToOwner(alert: nil, reason: "the watch never received the grant")
         }
         if let fault = report.podFault {
             handbackDiag(report.epoch, "the watch reports a pod fault: \(fault)")
-            noticePodFault(fault, epoch: report.epoch)
+            noticePodFault(fault, body: report.podFaultBody, epoch: report.epoch)
         }
     }
 
     /// The watch alarms too, but the user may be nearer the phone.
-    func noticePodFault(_ fault: String, epoch: Int) {
+    func noticePodFault(_ fault: String, body: String?, epoch: Int) {
         let key = "\(epoch) \(fault)"
         guard podFaultNoticed != key else { return }
         podFaultNoticed = key
-        // As the pod's own fault alert reads on the phone outside Sport Mode: the fault, then the stock body.
+        // The driver's own alert, as it reads on the phone outside Sport Mode.
         deps.issueUrgentNotice(
             fault,
-            NSLocalizedString("Insulin delivery stopped. Change Pod now.", comment: "Phone notice body when the watch reports a pod fault during a loan (the pod's own alarm text)"))
+            body ?? NSLocalizedString("Insulin delivery stopped.", comment: "Phone notice body when the watch reports a pump failure during a loan and the pump's driver raised no alert for it"))
     }
 
 }

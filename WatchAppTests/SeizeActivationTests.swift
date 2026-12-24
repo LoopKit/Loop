@@ -258,9 +258,9 @@ final class SeizeActivationTests: XCTestCase {
     /// Control row 25: a start without the phone that gets no pod answer says nobody loops; a granted
     /// Start's timeout keeps saying the phone has the pod, because the phone takes it back.
     func testATakeoverThatTimesOutSaysWhoHasThePod() {
-        XCTAssertEqual(PodLoanWatchController.takeoverExpiredNote(offlineStart: true),
-                       "The pod didn't answer, so Sport Mode didn't start. Neither device is looping.")
-        XCTAssertTrue(PodLoanWatchController.takeoverExpiredNote(offlineStart: false).contains("Your iPhone still has the pod"))
+        XCTAssertEqual(PodLoanWatchController.takeoverExpiredNote(offlineStart: true, pump: "Tandem Mobi"),
+                       "Tandem Mobi didn't answer, so Sport Mode didn't start. Nobody is looping.")
+        XCTAssertTrue(PodLoanWatchController.takeoverExpiredNote(offlineStart: false, pump: "Tandem Mobi").contains("Your iPhone is still in control"))
     }
 
     // MARK: - Reunion-token hygiene

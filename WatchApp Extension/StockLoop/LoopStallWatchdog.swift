@@ -86,7 +86,7 @@ enum TakeoverScreenAlert {
     static func arm() {
         WristAlerts.arm(identifier, after: interval,
                         title: NSLocalizedString("Open Loop", comment: "New-pod takeover alert title: the search needs Loop on screen"),
-                        body: NSLocalizedString("Open Loop on the watch to finish starting Sport Mode with the new pod.", comment: "New-pod takeover alert body"))
+                        body: NSLocalizedString("Open Loop on the watch to finish starting Sport Mode.", comment: "New-pod takeover alert body"))
     }
 
     static func disarm() {
