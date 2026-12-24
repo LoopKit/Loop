@@ -131,6 +131,12 @@ final class GlanceViewModel: ObservableObject {
         ExtensionDelegate.sharedIfAvailable()?.stockLoopSession?.loanController.isResuming ?? false
     }
 
+    /// Back from off: the question to the phone has gone out. It waits for the link to the phone, which
+    /// can take over a minute after a restart.
+    var resumeQuestionSent: Bool {
+        ExtensionDelegate.sharedIfAvailable()?.stockLoopSession?.loanController.resumeCheck != nil
+    }
+
 
     /// The on-screen tick. Two seconds is the page's own clock: the elapsed counters, the bolus
     /// bar and the transient notes' expiries all age against it, and none of them are pushed.
@@ -415,7 +421,7 @@ final class GlanceViewModel: ObservableObject {
                 f.unitsStyle = .abbreviated
                 idle.seizeOfferAgeText = f.string(from: Date().timeIntervalSince(issued)) ?? "?"
             }
-            if snap.pumpFirstContactExpected { idle.firstContactNote = PodLoanWatchController.firstContactStartNote }
+            if snap.pumpFirstContactExpected { idle.firstContactNote = PodLoanWatchController.firstContactStartNote(pump: snap.pumpName) }
             state = idle
         // One UI phase for both, so a slow takeover does not look like a failure.
         case .requested, .takingOver:
@@ -435,8 +441,8 @@ final class GlanceViewModel: ObservableObject {
 
             s.phoneUnreachable = !snap.phoneReachable
             s.idleNote = snap.phoneReachable
-                ? NSLocalizedString("Waiting for iPhone to take the pod. Bolus unavailable until then.", comment: "Glance note while a hand-back waits for the phone")
-                : NSLocalizedString("Can't reach iPhone. Waiting for it to take the pod.", comment: "Glance note while a hand-back waits for an UNREACHABLE phone")
+                ? NSLocalizedString("Waiting for iPhone to take over. Bolus unavailable until then.", comment: "Glance note while a hand-back waits for the phone")
+                : NSLocalizedString("Can't reach iPhone. Waiting for it to take over.", comment: "Glance note while a hand-back waits for an UNREACHABLE phone")
             state = s
         // A parked drain is startable: the idle page plus a note.
         case .recoveredDrain:
@@ -457,7 +463,7 @@ final class GlanceViewModel: ObservableObject {
             }
             restIdle.sensorWait = wait
             restIdle.bgFromOldSensor = phoneReadingFromAnotherSensor
-            if snap.pumpFirstContactExpected { restIdle.firstContactNote = PodLoanWatchController.firstContactStartNote }
+            if snap.pumpFirstContactExpected { restIdle.firstContactNote = PodLoanWatchController.firstContactStartNote(pump: snap.pumpName) }
             state = restIdle
         // The phone took the pod back. Nothing is left to offer the user and nothing is
         // cancellable — only the records are still owed — so the page says exactly that.
@@ -594,7 +600,7 @@ final class GlanceViewModel: ObservableObject {
         }
         s.loopStatusText = NSLocalizedString("starting…", comment: "Glance status while starting Sport Mode")
         s.startingStageText = takingOver
-            ? NSLocalizedString("taking over pod…", comment: "Glance stage: pod takeover in progress")
+            ? NSLocalizedString("taking over…", comment: "Glance stage: pod takeover in progress")
             : NSLocalizedString("reaching iPhone…", comment: "Glance stage: waiting for the loan grant")
 
         s.startedAt = takingOver ? startedAt : nil

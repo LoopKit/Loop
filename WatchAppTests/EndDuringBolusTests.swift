@@ -287,7 +287,44 @@ final class EndDuringBolusTests: XCTestCase {
         XCTAssertFalse(snapshot7.handbackPending)
         XCTAssertEqual(refusalsFelt, 1)
         let snapshot8 = await c.fencedSnapshot()
-        XCTAssertEqual(snapshot8.handbackFailureText, LoanControl.unconfirmedCommandRefusal)
+        XCTAssertEqual(snapshot8.handbackFailureText, LoanControl.unconfirmedCommandRefusal(pump.localizedTitle))
+    }
+
+    /// A failed pump: the report to the phone carries the alert its driver raised, in the driver's own words.
+    func testTheReportCarriesTheDriversAlertForAFailedPump() async throws {
+        let c = await makeController()
+        let pump = try await activeLoan(c)
+        var reports: [StatusReport] = []
+        c.send = { dict in
+            if let m = try? LoanMessage.decode(fromTransport: dict), case .statusReport(let r) = m { reports.append(r) }
+        }
+        func alert(_ id: String, title: String, body: String) -> LoopKit.Alert {
+            let content = LoopKit.Alert.Content(title: title, body: body, acknowledgeActionButtonLabel: "OK")
+            return LoopKit.Alert(identifier: .init(managerIdentifier: pump.pluginIdentifier, alertIdentifier: id),
+                                 foregroundContent: content, backgroundContent: content, trigger: .immediate)
+        }
+        await c.onMain {
+            c.epoch = 7
+            c.loopManager.issueAlert(alert("lowReservoir", title: "Low Reservoir", body: "Change Pod soon."))
+        }
+        await c.onMain { c.sendHoldsPodStatusReport(reason: "test") }
+        XCTAssertEqual(reports.count, 1)
+        XCTAssertNil(reports.last?.podFault, "an alert from a pump that works is not a failure")
+
+        let status = try DetailedStatus(encodedData: Data([0x02, 0x0d, 0, 0, 0, 0x06, 0, 0, 0x8f, 0, 0, 0x03, 0xff,
+                                                           0, 0, 0, 0, 0x03, 0xa2, 0x03, 0x86, 0xa0]))
+        pump.setState { state in
+            var pod = state.podState
+            pod?.fault = status
+            state.updatePodStateFromPodComms(pod)
+        }
+        await c.onMain {
+            c.loopManager.issueAlert(alert("fault", title: "Occlusion Detected", body: "Insulin delivery stopped. Change Pod now."))
+            c.loopManager.issueAlert(alert("later", title: "Something Else", body: "Later."))
+        }
+        await c.onMain { c.sendHoldsPodStatusReport(reason: "test") }
+        XCTAssertEqual(reports.last?.podFault, "Occlusion Detected")
+        XCTAssertEqual(reports.last?.podFaultBody, "Insulin delivery stopped. Change Pod now.")
     }
 
     /// Nobody starts a bolus while the pod is being handed back: with an End waiting, the watch
@@ -298,7 +335,7 @@ final class EndDuringBolusTests: XCTestCase {
         XCTAssertNil(c.bolusRefusalWhileEnding(), "no End waiting: a bolus may go")
 
         await c.onMain { c.handbackRequested = true }
-        XCTAssertEqual(c.bolusRefusalWhileEnding(), "Sport Mode is ending. Bolus on the iPhone once it has the pod.")
+        XCTAssertEqual(c.bolusRefusalWhileEnding(), "Sport Mode is ending. Bolus on the iPhone once it's in control.")
         let snapshot9 = await c.fencedSnapshot()
         XCTAssertTrue(snapshot9.handbackPending, "the End carries on")
 
@@ -317,10 +354,10 @@ final class EndDuringBolusTests: XCTestCase {
         XCTAssertEqual(c.bolusRoute(units: 1), .watchPump)
 
         await c.onMain { c.handbackRequested = true }
-        XCTAssertEqual(c.bolusRoute(units: 1), .refused("Sport Mode is ending. Bolus on the iPhone once it has the pod."))
+        XCTAssertEqual(c.bolusRoute(units: 1), .refused("Sport Mode is ending. Bolus on the iPhone once it's in control."))
 
         await c.onMain { c.handbackRequested = false; c.phase = .handingBack }
-        XCTAssertEqual(c.bolusRoute(units: 1), .refused("Sport Mode is ending. Bolus on the iPhone once it has the pod."),
+        XCTAssertEqual(c.bolusRoute(units: 1), .refused("Sport Mode is ending. Bolus on the iPhone once it's in control."),
                        "dosing stopped, loan not closed: refused, not sent to the phone")
         XCTAssertEqual(c.bolusRoute(units: 0), .stockRouteToPhone, "carbs alone may go")
     }

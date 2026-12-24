@@ -406,7 +406,10 @@ public struct StatusReport: Codable, Equatable {
 
     public let lastDirectGlucoseAge: TimeInterval?
     public let lastEventSeq: Int
+    /// The pump has failed: its driver's alert, title and body. The body is nil when the driver raised none,
+    /// and the title is then the driver's description of the failure.
     public let podFault: String?
+    public let podFaultBody: String?
     public let holdsPod: Bool
 
     public let knowsGrant: Bool?
@@ -429,11 +432,12 @@ public struct StatusReport: Codable, Equatable {
     public init(epoch: Int, lastDirectGlucoseAge: TimeInterval?,
                 lastEventSeq: Int, podFault: String?, holdsPod: Bool, knowsGrant: Bool? = nil,
                 podReachable: Bool? = nil, loanStartedAt: Date? = nil, pumpState: Data? = nil,
-                answering: UUID? = nil) {
+                answering: UUID? = nil, podFaultBody: String? = nil) {
         self.epoch = epoch
         self.lastDirectGlucoseAge = lastDirectGlucoseAge
         self.lastEventSeq = lastEventSeq
         self.podFault = podFault
+        self.podFaultBody = podFaultBody
         self.holdsPod = holdsPod
         self.knowsGrant = knowsGrant
         self.podReachable = podReachable

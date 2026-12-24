@@ -142,17 +142,17 @@ final class PodLoanTimerSeamTests: XCTestCase {
 final class TakeoverDiscoveryHintTests: XCTestCase {
 
     func testAPodWithASavedHandleSaysNothing() {
-        XCTAssertNil(PodLoanWatchController.takeoverHint(firstContact: false, podReached: false, nudged: false))
-        XCTAssertNil(PodLoanWatchController.takeoverHint(firstContact: false, podReached: true, nudged: true),
+        XCTAssertNil(PodLoanWatchController.takeoverHint(pump: "Omnipod DASH", firstContact: false, podReached: false, nudged: false))
+        XCTAssertNil(PodLoanWatchController.takeoverHint(pump: "Omnipod DASH", firstContact: false, podReached: true, nudged: true),
                      "a handle connect needs no screen, so even a slow one asks nothing")
     }
 
     func testFirstContactAsksForTheWristThenReleasesIt() {
-        XCTAssertEqual(PodLoanWatchController.takeoverHint(firstContact: true, podReached: false, nudged: false)?
-            .contains("Keep your wrist up"), true)
-        XCTAssertEqual(PodLoanWatchController.takeoverHint(firstContact: true, podReached: false, nudged: true)?
+        XCTAssertEqual(PodLoanWatchController.takeoverHint(pump: "Omnipod DASH", firstContact: true, podReached: false, nudged: false)?
+            .contains("Keep your wrist up until Omnipod DASH is found."), true)
+        XCTAssertEqual(PodLoanWatchController.takeoverHint(pump: "Omnipod DASH", firstContact: true, podReached: false, nudged: true)?
             .contains("Raise your wrist"), true, "after the tap the ask changes")
-        XCTAssertEqual(PodLoanWatchController.takeoverHint(firstContact: true, podReached: true, nudged: true)?
+        XCTAssertEqual(PodLoanWatchController.takeoverHint(pump: "Omnipod DASH", firstContact: true, podReached: true, nudged: true)?
             .contains("lower your wrist"), true, "once the pod is reached the rest needs no screen")
     }
 

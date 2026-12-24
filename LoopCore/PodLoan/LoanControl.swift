@@ -440,7 +440,11 @@ public enum LoanControl {
 
     /// What the looper is told when the pod driver keeps the pod at an End because a command to it is
     /// unconfirmed (it refuses `releaseControl()`). A Start is not refused for it: the phone lends anyway.
-    public static let unconfirmedCommandRefusal = NSLocalizedString("The pod hasn't confirmed the last command yet. Try again in a minute.", comment: "End refused: the pod driver keeps the pod while a command to it is unconfirmed")
+    /// `device`: the pump manager's title.
+    public static func unconfirmedCommandRefusal(_ device: String?) -> String {
+        String(format: LocalizedString("Try again in a minute. %@ hasn't confirmed the last command.", comment: "End refused: the pod driver keeps the pod while a command to it is unconfirmed (1: the pump manager's title)"),
+               deviceName(device))
+    }
 
     /// What the looper is told when a Start, an End or a Take Back meets a bolus under way.
     public static func bolusRefusal(_ bolus: BolusUnderWay, now: Date) -> String {

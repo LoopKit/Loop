@@ -289,7 +289,7 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 - **Phone sees:** believes it holds the pod · sensor: fresh · pod: holding · heard from the watch: a report, records or an offer for loan n
 - **Watch sees:** believes it holds loan n · sensor: fresh · pod: trying · heard from the phone: nothing
 - **Result:** query: none → answer: — → action: send the stop for loan n again (at most every 20 s)
-- **Afterwards:** pod held by phone · time without looping: none · looper sees: watch: "Sport Mode ended. Your iPhone has the pod"
+- **Afterwards:** pod held by phone · time without looping: none · looper sees: watch: "Sport Mode ended. Your iPhone is in control"
 - **Status:** built · **Code:** phone `+Mirror` `resendRevokeForClosedSession`
 - **Why:** The watch missed the stop; it gets it again.
 
@@ -325,7 +325,7 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 - **Phone sees:** believes the watch holds loan n · sensor: fresh · pod: released · heard from the watch: anything
 - **Watch sees:** believes it holds loan n, or dead · sensor: fresh, or dead · pod: holding, or dead · heard from the phone: the stop
 - **Result:** query: none: a tap needs no query → answer: — → action: take (reach the pod in 5 s, send the stop, check insulin: transfer T; if the pod does not answer, refuse)
-- **Afterwards:** pod held by phone · time without looping: seconds · looper sees: phone: banner gone, active insulin "Pending…" until the insulin check has ruled; watch: "Sport Mode ended. Your iPhone has the pod"
+- **Afterwards:** pod held by phone · time without looping: seconds · looper sees: phone: banner gone, active insulin "Pending…" until the insulin check has ruled; watch: "Sport Mode ended. Your iPhone is in control"
 - **Status:** built · **Code:** phone `+Reclaim`
 - **Why:** A tap is the looper's latest decision.
 
@@ -337,7 +337,7 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 - **Phone sees:** believes the watch holds loan n · sensor: fresh · pod: released · heard from the watch: nothing for more than a cycle
 - **Watch sees:** dead; or asleep: not woken by the sensor, and watchOS may not wake it for the phone's messages
 - **Result:** query: phone → watch, at each cycle once the report is overdue → answer: silence → action: none until the watch has been silent 20 minutes, then tell, once for the silent stretch; the loan stays. If the watch answers "I hold nothing", take at once; record the time as "took over on silence"
-- **Afterwards:** pod held by watch until the looper taps the pod on the phone and takes it back · time without looping: from the watch's last cycle until the tap, unless the watch wakes and loops · looper sees: phone: notification "Watch May Not Be Looping: usually it missed glucose readings. This iPhone can loop: open Loop and tap the pod to take it back."
+- **Afterwards:** pod held by watch until the looper taps the pod on the phone and takes it back · time without looping: from the watch's last cycle until the tap, unless the watch wakes and loops · looper sees: phone: notification "Watch May Not Be Looping: open Loop to take back control. Usually the watch missed glucose readings."
 - **Status:** built · **Code:** phone `+Hold`
 - **Why:** Silence does not prove the watch has stopped. A watch that misses its sensor readings sleeps, and watchOS often declines to wake it for a message, so it can neither loop nor answer, and may loop again at its next reading. A reading or two missed is common, so the looper is told only after 20 minutes. Taking the pod on that guess also met a pod driver that could send the watch's waiting command after the release (2026-11-07). The phone can loop, so it says so and leaves the choice to a tap (rule 2). A watch that answers "I hold nothing" has let the pod go, so nobody is looping it and the phone takes it. When a dead watch comes back after a take-back: row 12.
 
@@ -361,7 +361,7 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 - **Phone sees:** believes it holds the pod · sensor: fresh · pod: holding · heard from the watch: "I hold loan n" (the watch's query)
 - **Watch sees:** believes it holds loan n, as of when it died · sensor: fresh · pod: not touched · heard from the phone: nothing at launch
 - **Result:** query: watch → phone, once its link has started; live when the phone is reachable, and queued → answer: the stop for loan n → action: stand aside, before any dose
-- **Afterwards:** pod held by phone · time without looping: none · looper sees: watch: "Checking with your iPhone…" while it asks, then "Sport Mode ended. Your iPhone has the pod"
+- **Afterwards:** pod held by phone · time without looping: none · looper sees: watch: "Checking with your iPhone…" while it asks, then "Sport Mode ended. Your iPhone is in control"
 - **Status:** built · **Code:** watch `+Resume`, phone `+Mirror`
 - **Why:** The watch was out of the conversation (rule 5); the phone holds the pod; the watch stays out and the looper starts again if wanted. The question waits for the watch's link to the phone to start: a message sent before that is lost. It goes by the live path when the phone is reachable, and queued as well; queued alone, the answer can take longer than the wait, and the watch would loop beside the phone until it arrived. The watch shows that it is checking, and builds nothing that can reach the pod until the check ends.
 
@@ -385,7 +385,7 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 - **Phone sees:** believes the watch holds loan n · sensor: fresh · pod: released · heard from the watch: nothing for more than a cycle (a cycle that cannot reach the pod sends no report)
 - **Watch sees:** believes it holds loan n · sensor: none · pod: unreachable · heard from the phone: the phone's query
 - **Result:** query: phone → watch → answer: "I hold loan n but cannot reach the pod", sent at once, before the watch tries the pod (a read can hang for minutes, and an answer waiting on it reaches the phone as silence); the watch reports again once it reaches the pod → action: as on silence (row 10): told once the watch has been silent 20 minutes
-- **Afterwards:** pod held by watch until the looper taps the pod on the phone and takes it back · time without looping: until the tap · looper sees: phone: notification "Watch May Not Be Looping…"; after the tap, watch: on screen "Sport Mode ended. Your iPhone has the pod"
+- **Afterwards:** pod held by watch until the looper taps the pod on the phone and takes it back · time without looping: until the tap · looper sees: phone: notification "Watch May Not Be Looping…"; after the tap, watch: on screen "Sport Mode ended. Your iPhone is in control"
 - **Status:** built · **Code:** phone `+Hold`, watch `+Handback` (the answer)
 - **Why:** Rule 2 protects a device that is looping. This one holds the loan and cannot act on it now, but it may reach the pod again. The answer carries the fact, and "cannot reach" is acted on like silence: the phone tells the looper, who decides with a tap. The watch could give up the pod by itself after a failed cycle, but it cannot tell whether the phone is there to take it, and giving up with nobody there gains nothing. Rare: a charger by the bed is within reach.
 
@@ -433,7 +433,7 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 - **Phone sees:** believes it holds the pod · sensor: fresh · pod: its driver has stopped at the pod's session count (row 28) · heard from the watch: nothing
 - **Watch sees:** believes dead · sensor: dead · pod: dead · heard from the phone: dead
 - **Result:** as row 28: query: phone → watch → answer: silence → action: stay off the pod, show the loan as probable, tell at once. The looper's tap takes the pod back (row 9), counting what the watch gave
-- **Afterwards:** pod held by nobody until the tap; the pod runs its schedule · time without looping: from the watch's last cycle until the tap · looper sees: phone: the Sport Mode banner, "Sport Mode Probably Active: Apple Watch isn't answering. Tap to take the pod back.", and notification "Watch Probably Looping"
+- **Afterwards:** pod held by nobody until the tap; the pod runs its schedule · time without looping: from the watch's last cycle until the tap · looper sees: phone: the Sport Mode banner, "Sport Mode Probably Active: Apple Watch isn't answering. Tap to take back control.", and notification "Watch Probably Looping"
 - **Status:** built · **Code:** phone `+Hold` (`standAsideUnheard`)
 - **Why:** A dead watch and one asleep after missing readings are both silent (rule 4), and silence never moves the pod. The pod falls back to its schedule, as in row 10, and the looper decides. The phone never heard the watch's loan number, so the tap's stop may not name it; the take-back's time is kept, and when the watch comes back its claim, to a loan started before the tap, is refused with the stop (row 19).
 
@@ -445,7 +445,7 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 - **Phone sees:** believes it holds the pod · sensor: fresh · pod: holding · heard from the watch: "I hold loan n, started at T1"
 - **Watch sees:** believes it holds loan n, as of when it died · sensor: fresh · pod: not touched · heard from the phone: nothing at launch
 - **Result:** query: watch → phone → answer: the stop for loan n → action: stand aside, before any dose
-- **Afterwards:** pod held by phone · time without looping: none · looper sees: watch: "Checking with your iPhone…" while it asks, then "Sport Mode ended. Your iPhone has the pod"
+- **Afterwards:** pod held by phone · time without looping: none · looper sees: watch: "Checking with your iPhone…" while it asks, then "Sport Mode ended. Your iPhone is in control"
 - **Status:** built · **Code:** phone `+Mirror` (`refusesRevivedLoan`)
 - **Why:** Two rules meet. A watch's word normally makes the phone stand aside (rule 2), because a watch that says it holds a loan is usually looping it. But this watch was out of the conversation: the phone queried, got nothing, and has looped since. Its claim is about the time before it died. Standing aside would move control, silently, to a device the looper stopped using, reversing the takeover without a tap (rule 5). The phone tells the cases apart by one fact it holds, when it took over: a loan started before that is a revived claim, refused; one started after is a fresh Start the looper made while the phone was away, honoured (row 17). Accepted cost: if the watch was merely slow to answer, the takeover was a mistake and this keeps it; one tap restores the loan, and the watch says what happened.
 
@@ -505,7 +505,7 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 - **Phone sees:** believes it holds the pod · sensor: fresh · pod: holding, no answer · heard from the watch: the Start request
 - **Watch sees:** believes the phone holds the pod · sensor: fresh · pod: not touched · heard from the phone: nothing yet
 - **Result:** query: the request is the query (watch → phone) → answer: a grant, as in row 1: the phone does not ask the pod → action: the watch's takeover gets no answer from the pod within the grant's 60 s and returns to rest; the phone takes the pod back (transfer G)
-- **Afterwards:** pod held by phone, in name only: nobody loops · time without looping: as long as the pod is silent, as in Loop without Sport Mode · looper sees: watch: on screen "The pod didn't answer in time. Your iPhone still has the pod. Tap Start to try again."; phone: "The Watch Didn't Take the Pod", then Loop's own pod-communication warnings
+- **Afterwards:** pod held by phone, in name only: nobody loops · time without looping: as long as the pod is silent, as in Loop without Sport Mode · looper sees: watch: on screen "Omnipod DASH didn't answer in time. Your iPhone is still in control. Tap Start to try again."; phone: "Sport Mode Didn't Start", then Loop's own pod-communication warnings
 - **Status:** built · **Code:** phone `+Grant`, `+Mirror`, watch `+Start`
 - **Why:** **Highly abnormal.** A device near the body reaches the pod unless the pod itself fails (a dead or faulted pod; in tests, the emulator unplugged). The phone cannot tell a failed pod from a pod it is only out of reach of (section 1), so it does not judge: it lends, and the watch, on the body, finds out.
 
@@ -517,7 +517,7 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 - **Phone sees:** believes it holds the pod (as of when it left), or dead · sensor: none, or dead · pod: out of reach, or dead · heard from the watch: nothing
 - **Watch sees:** believes the phone holds the pod · sensor: fresh · pod: trying, no answer · heard from the phone: nothing
 - **Result:** query: none: the pod read is the check → answer: no pod answer within the 60 s takeover window → action: watch gives up and returns to rest
-- **Afterwards:** pod held by phone, in name only: nobody loops · time without looping: until the pod answers or is replaced · looper sees: watch: on screen "The pod didn't answer, so Sport Mode didn't start. Neither device is looping."
+- **Afterwards:** pod held by phone, in name only: nobody loops · time without looping: until the pod answers or is replaced · looper sees: watch: on screen "Omnipod DASH didn't answer, so Sport Mode didn't start. Nobody is looping."
 - **Status:** built · **Code:** watch `+Start`, `+Seize`
 - **Why:** **Highly abnormal.** The phone at home and a dead or faulted pod (watch Bluetooth off has its own warnings; a pocket that blocks radio is not realistic). In tests: the emulator unplugged with the phone's radios off. Nobody can loop, so the looper needs to learn that the pod is the problem.
 
@@ -565,7 +565,7 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 - **Phone sees:** holds the pod after a take-back, or away
 - **Watch sees:** believes it holds loan n · sensor: fresh · pod: its driver has stopped · heard from the phone: nothing yet
 - **Result:** query: watch → phone (its "I hold loan n"), in the background → answer: the stop → stand aside (row 12); silence at a reading past the wait → stay stopped, tell once, and ask again at each reading
-- **Afterwards:** pod held by the phone, or by nobody until a tap · time without looping: up to the query's wait if the phone took the pod; otherwise until the looper acts on the phone · looper sees: as row 12, or watch: notification "iPhone May Have Taken the Pod: Sport Mode is paused on this watch. Check your iPhone."
+- **Afterwards:** pod held by the phone, or by nobody until a tap · time without looping: up to the query's wait if the phone took the pod; otherwise until the looper acts on the phone · looper sees: as row 12, or watch: notification "iPhone May Be in Control: Sport Mode is paused on this watch. Check your iPhone."
 - **Status:** built · **Code:** watch `+Resume` `considerOtherController`, `otherControllerCheckAtReading`
 - **Why:** A take-back tapped while the watch app sleeps sends its stop queued; the watch's next reading can reach the pod first. The driver stops it there instead of after one command. The looper's latest tap was for the phone: carrying on would reverse it without a tap, and with the phone near both would dose until the phone's next session stopped it. A silent phone may have left; that says the phone is gone, not that the looper chose the watch (rule 4). No button on the watch to carry on (Jeremy, 2026-11-21).
 
@@ -589,7 +589,7 @@ itself has nothing to dose from, so it offers nothing and says so. The offer ans
 - **Phone sees:** believes the watch holds loan n · sensor: none · pod: released, out of reach · heard from the watch: the hand-back offer
 - **Watch sees:** believes it holds loan n · sensor: fresh · pod: holding · heard from the phone: an acknowledgement
 - **Result:** query: the offer is the query (watch → phone) → answer: acknowledged → action: hand back (transfer H). The phone cannot read the pod; five minutes after it has the pod again, still unread, it tells the looper
-- **Afterwards:** pod held by phone, in name only: nobody loops until the phone reaches the pod or the looper starts Sport Mode again · time without looping: until then · looper sees: watch: the phone's page; after five minutes a notice from the phone, shown on the watch as the phone's notifications are: "iPhone can't reach the pod. Nobody is looping. Start Sport Mode again to resume looping."
+- **Afterwards:** pod held by phone, in name only: nobody loops until the phone reaches the pod or the looper starts Sport Mode again · time without looping: until then · looper sees: watch: the phone's page; after five minutes a notice from the phone, shown on the watch as the phone's notifications are: "iPhone Can't Reach Omnipod DASH. Nobody is looping. Start Sport Mode again to resume looping."
 - **Status:** built · **Code:** phone `+Settle`
 - **Why:** End is the looper's tap (rule 2) and returns to the resting state (rule 6); a phone away from the pod is the state of a phone left in another room without Sport Mode. Refusing would override the tap on a guess about where the phone is. The system's part is to say so (rule 7). The notice is scheduled when the pod comes back to the phone and withdrawn when the phone reads the pod or a new loan starts, so it needs no run time on a suspended phone; the same notice follows any other return of the pod that the phone cannot read. The loan's insulin check stays owed and is made when the phone next reads the pod, or on the watch's last reading if a new loan starts first.
 
@@ -624,8 +624,8 @@ delivered total when it is back with the pod.
 
 **Nor while a command to it is unconfirmed.** A command the pod has not confirmed (its answer lost, or still being
 sent) can be settled only by the device that sent it, and the copy of the pump's state handed over leaves it out.
-The pod driver keeps the pod while one is open. At an End the watch is asked: the End is refused with "The pod
-hasn't confirmed the last command yet. Try again in a minute.", and the watch keeps looping, which settles the
+The pod driver keeps the pod while one is open. At an End the watch is asked: the End is refused with "Try
+again in a minute. Omnipod DASH hasn't confirmed the last command.", and the watch keeps looping, which settles the
 command at its next exchange with the pod. A Start is not refused for it: the loan starts, the phone reads the pod
 to settle its command and then lets go, and §8 says what becomes of the command's record.
 
@@ -636,7 +636,7 @@ loan would count the watch's own last doses as insulin it has no record of.
 | Transfer | Step that fails | Who notices | What it sees | What it does | Pod held by | Looper sees | Status |
 |---|---|---|---|---|---|---|---|
 | **G** grant (phone → watch) | the request is lost | watch | silence 10 s after the request | prompt "Start without it?" if it has a stored copy, else "No response from iPhone" | phone | watch: on screen | built |
-| G | the grant is lost or the takeover stalls | phone | no confirmation by its first cycle after the grant's 60 s lease | take back without asking: past the lease the watch refuses the grant | nobody until then (the phone has released; the watch has not taken) | phone: notification "The watch didn't take the pod. This phone kept it." | built |
+| G | the grant is lost or the takeover stalls | phone | no confirmation by its first cycle after the grant's 60 s lease | take back without asking: past the lease the watch refuses the grant | nobody until then (the phone has released; the watch has not taken) | phone: notification "Sport Mode Didn't Start. This iPhone is still in control and looping." | built |
 | G | ″ | phone | the watch says "I know no such grant" | take back at once | phone | ″ | built |
 | G | the phone's own bolus is still being given at the Start | phone | its pump's bolus state | deny the Start: "A bolus is still being given. Try again in N seconds." | phone | watch: on screen, the reason, with a haptic | built |
 | G | a command to the pod is unconfirmed at the Start | watch | its takeover reading of the pod | the loan starts; what the pod delivered beyond the records is counted as a bolus (§8); the phone reads the pod to settle its command, then lets go | watch | — | built |
@@ -646,12 +646,12 @@ loan would count the watch's own last doses as insulin it has no record of.
 | G | the confirmation is lost | phone | the watch's report "I hold loan n" | treat the takeover as complete | watch | — | built |
 | **S** offline start | the pod does not answer within the lease | watch | no pod reading | back to rest | phone (as before) | watch: "Sport Mode start expired before the pod answered" | built |
 | **H** hand-back (watch → phone) | the watch's bolus is still being given at End | watch | its pump's bolus state | an automatic bolus ending within 15 s: the End waits for it, then goes ahead. Any other: refuse the End: "A bolus is still being given. Try again in N seconds."; the loan continues | watch | watch: "ending…" while it waits; a refusal on screen over the bolus progress, with a haptic | built |
-| H | a command to the pod is unconfirmed once dosing has stopped at End | watch | its pod driver keeps the pod when asked to let it go | refuse the End: "The pod hasn't confirmed the last command yet. Try again in a minute."; the watch loops again | watch | watch: on screen, with a haptic | built |
+| H | a command to the pod is unconfirmed once dosing has stopped at End | watch | its pod driver keeps the pod when asked to let it go | refuse the End: "Try again in a minute. Omnipod DASH hasn't confirmed the last command."; the watch loops again | watch | watch: on screen, with a haptic | built |
 | H | the phone is away at End | watch | silence 10 s after the offer | refuse (row 8); an answer within 30 s of the tap starts the End again | watch | row 8 | built |
-| H | the phone answers and cannot reach the pod | phone | no reading of the pod five minutes after it has it again | tell the looper (row 31); the loan's insulin check stays owed until the pod answers or a new loan starts | phone, in name only | notice: "iPhone can't reach the pod. Nobody is looping. Start Sport Mode again to resume looping." | built |
+| H | the phone answers and cannot reach the pod | phone | no reading of the pod five minutes after it has it again | tell the looper (row 31); the loan's insulin check stays owed until the pod answers or a new loan starts | phone, in name only | notice: "iPhone Can't Reach Omnipod DASH. Nobody is looping. Start Sport Mode again to resume looping." | built |
 | H | the phone acknowledged the first offer, later offers go unanswered | watch | no acknowledgement; resends every 15 s | keep resending, by every path, for the 2-min budget | watch, still looping | watch: "ending…" | built |
-| H | the final offer (sent after dosing stopped) is not acknowledged within the budget | watch | no acknowledgement | let the pod go and keep sending records; the phone takes the pod when they land, or when its overdue query is answered "I hold nothing" (counted as silence) | nobody until the phone takes it (seconds, or 6–11 min if every message was lost) | watch: notification "End Not Confirmed: the watch has stopped dosing… open Loop on the iPhone and tap the pod tile" | built. The transfer rule's second half: the watch cannot tell whether its final offer arrived, and resuming would dose beside a phone that may already be taking the pod, so the resting state it is |
-| **T** take-back (phone ← watch's pod) | the pod does not answer within 5 s | phone | no link | refuse; the loan is unchanged | watch | phone: "Couldn't Reach the Pod" | built |
+| H | the final offer (sent after dosing stopped) is not acknowledged within the budget | watch | no acknowledgement | let the pod go and keep sending records; the phone takes the pod when they land, or when its overdue query is answered "I hold nothing" (counted as silence) | nobody until the phone takes it (seconds, or 6–11 min if every message was lost) | watch: notification "End Not Confirmed: take back control on the iPhone. Nobody is looping." | built. The transfer rule's second half: the watch cannot tell whether its final offer arrived, and resuming would dose beside a phone that may already be taking the pod, so the resting state it is |
+| **T** take-back (phone ← watch's pod) | the pod does not answer within 5 s | phone | no link | refuse; the loan is unchanged | watch | phone: "Couldn't Reach Omnipod DASH" | built |
 | T | the pod is giving the watch's bolus when the phone reaches it | phone | the pod's status, read before the stop | a tapped take-back is refused: "A bolus is still being given. Try again in N seconds."; a take-over without a tap (the watch said it holds nothing) lets go, unchanged, and tries again at the first cycle after the bolus ends | watch, until the bolus ends | phone: notification "Wait for the Bolus" (tap); nothing (silence) | built |
 | T | the stop is lost (watch off) | watch, at return | its query is answered with a stop | stand aside (row 12) | phone | row 12 | built |
 | T | the pod is not reached within 12 s of a take-back | phone | link still down | the pod driver searches for the pod by its advertisement, until the pod answers or control is released; connects then go back to the phone's own handle | phone | — | built |
@@ -703,7 +703,7 @@ Failures only a test can produce. They are logged when recognised; no warning is
 - **A watch relaunched before its first unlock** opens its stores late. Messages that arrive meanwhile are held and
   replayed; nothing doses in that time.
 - **A take-back by tap tells nothing on the phone**, since the looper did it; the watch says "Sport Mode ended. Your
-  iPhone has the pod" when next looked at.
+  iPhone is in control" when next looked at.
 - **The phone's Loop Failure and a watch left with the looper.** It reaches the watch through a cellular watch's
   relay; a watch without cellular gets nothing from a phone out of reach, and a dead phone fires nothing either way.
   Row 3's watch warning covers both.

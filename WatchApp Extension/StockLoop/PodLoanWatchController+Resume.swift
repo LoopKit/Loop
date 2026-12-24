@@ -174,7 +174,7 @@ extension PodLoanWatchController {
     /// The watch's notice for a decision that tells the looper.
     func tellLooper(_ tell: LoanControl.Tell) {
         guard case .phoneMayHaveTakenPod = tell else { return }
-        let title = NSLocalizedString("iPhone May Have Taken the Pod", comment: "Watch alert title: the pod shows the phone ran it, and the phone does not answer")
+        let title = NSLocalizedString("iPhone May Be in Control", comment: "Watch alert title: the pod shows the phone ran it, and the phone does not answer")
         let body = NSLocalizedString("Sport Mode is paused on this watch. Check your iPhone.", comment: "Watch alert body: the watch stays off the pod until the phone answers")
         Task { @MainActor in
             loopManager.issueAlert(Alert(

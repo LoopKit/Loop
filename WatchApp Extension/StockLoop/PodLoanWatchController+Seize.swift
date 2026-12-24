@@ -104,12 +104,13 @@ extension PodLoanWatchController {
             epoch: current,
             lastDirectGlucoseAge: loopManager.latestGlucoseAge,
             lastEventSeq: journal.lastEventSeq,
-            podFault: pumpFaultDescription,
+            podFault: pumpFaultAlert?.title ?? pumpFaultDescription,
             holdsPod: true,
             knowsGrant: true,
             podReachable: podReachedLately,
             loanStartedAt: persisted.deliveredAtTakeoverAt,
-            pumpState: forPush ? nil : pumpStateReport())
+            pumpState: forPush ? nil : pumpStateReport(),
+            podFaultBody: pumpFaultAlert?.body)
     }
 
     /// Latest-only: a new copy replaces the old.

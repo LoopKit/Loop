@@ -401,6 +401,9 @@ final class PodLoanPhoneController {
     /// The pod fault already announced, as "epoch fault", so a repeated report stays quiet.
     var podFaultNoticed: String?
 
+    /// The pump's own name, for this phone's words about it.
+    var pumpName: String { LoanControl.deviceName(deps.pumpManager()?.localizedTitle) }
+
     /// Only the force-reclaim flavour persists.
     var pendingHandbackAudit: PendingHandbackAudit? {
         didSet {
