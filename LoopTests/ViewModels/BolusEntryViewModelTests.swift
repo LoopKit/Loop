@@ -115,7 +115,9 @@ class BolusEntryViewModelTests: XCTestCase {
                                                   carbEntryChange: carbEntryChange,
                                                   selectedCarbAbsorptionTimeEmoji: selectedCarbAbsorptionTimeEmoji)
         bolusEntryViewModel.authenticationHandler = { _ in return true }
-        
+        // Keep refused boluses from posting real notifications, which wait on the system service.
+        bolusEntryViewModel.notifyBolusNotDelivered = { _, _ in }
+
         bolusEntryViewModel.maximumBolus = LoopQuantity(unit: .internationalUnit, doubleValue: 10)
 
         bolusEntryViewModel.deliveryDelegate = mockDeliveryDelegate
@@ -727,6 +729,39 @@ class BolusEntryViewModelTests: XCTestCase {
 
         XCTAssertFalse(saveAndDeliverSuccess)
         XCTAssertEqual(.bolusNotDelivered, bolusEntryViewModel.activeAlert)
+    }
+
+    // The fingerstick is saved before the bolus is attempted, so a retry must reuse it: the
+    // glucose store skips a sample it already has.
+    func testRetryAfterARefusedBolusDoesNotSaveTheManualGlucoseAgain() async throws {
+        bolusEntryViewModel.manualGlucoseQuantity = Self.exampleManualGlucoseQuantity
+        delegate.enactBolusError = PumpManagerError.communication(nil)
+
+        try await saveAndDeliver(BolusEntryViewModelTests.exampleBolusQuantity)
+
+        XCTAssertFalse(saveAndDeliverSuccess)
+        XCTAssertEqual(1, delegate.glucoseSamplesAdded.count)
+
+        bolusEntryViewModel.activeAlert = nil
+        delegate.enactBolusError = nil
+
+        try await saveAndDeliver(BolusEntryViewModelTests.exampleBolusQuantity)
+
+        XCTAssertTrue(saveAndDeliverSuccess)
+        XCTAssertEqual(1, delegate.glucoseSamplesAdded.count)
+        XCTAssertEqual(Self.exampleManualGlucoseQuantity, delegate.bolusDosingDecisionsAdded.last?.0.manualGlucoseSample?.quantity)
+    }
+
+    // The fingerstick stays saved when the bolus is refused, so the alert must not say otherwise.
+    func testRefusedBolusWithManualGlucoseSaysTheGlucoseWasSaved() async throws {
+        bolusEntryViewModel.manualGlucoseQuantity = Self.exampleManualGlucoseQuantity
+        delegate.enactBolusError = PumpManagerError.communication(nil)
+
+        try await saveAndDeliver(BolusEntryViewModelTests.exampleBolusQuantity)
+
+        let message = try XCTUnwrap(bolusEntryViewModel.bolusNotDeliveredMessage)
+        XCTAssertFalse(message.contains("Nothing has been saved."))
+        XCTAssertTrue(message.contains("Your glucose entry has been saved"))
     }
 
     // The alert only reaches someone still looking at the screen, so a refused bolus is

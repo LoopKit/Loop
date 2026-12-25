@@ -157,6 +157,9 @@ final class BolusEntryViewModel: ObservableObject {
 
     var manualGlucoseSample: NewGlucoseSample?
 
+    /// The manual glucose entry already saved by an earlier attempt whose bolus was refused.
+    private var savedManualGlucoseSample: StoredGlucoseSample?
+
     // MARK: - Seams
     private weak var delegate: BolusEntryViewModelDelegate?
     weak var deliveryDelegate: DeliveryDelegate?
@@ -376,11 +379,17 @@ final class BolusEntryViewModel: ObservableObject {
         }
 
         if let manualGlucoseSample {
-            do {
-                dosingDecision.manualGlucoseSample = try await delegate.saveGlucose(sample: manualGlucoseSample)
-            } catch {
-                presentAlert(.manualGlucoseEntryPersistenceFailure)
-                return false
+            if let savedManualGlucoseSample, savedManualGlucoseSample.syncIdentifier == manualGlucoseSample.syncIdentifier {
+                dosingDecision.manualGlucoseSample = savedManualGlucoseSample
+            } else {
+                do {
+                    let storedSample = try await delegate.saveGlucose(sample: manualGlucoseSample)
+                    savedManualGlucoseSample = storedSample
+                    dosingDecision.manualGlucoseSample = storedSample
+                } catch {
+                    presentAlert(.manualGlucoseEntryPersistenceFailure)
+                    return false
+                }
             }
         } else {
             self.dosingDecision.manualGlucoseSample = nil
@@ -419,10 +428,15 @@ final class BolusEntryViewModel: ObservableObject {
             await delegate.storeManualBolusDosingDecision(dosingDecision, withDate: now)
             let reason = (certainBolusFailure as? LocalizedError)?.errorDescription
                 ?? certainBolusFailure.localizedDescription
-            let nothingSaved = carbEntryChange == nil
-                ? NSLocalizedString("Nothing has been saved.", comment: "Alert message clause when a failed bolus had no carb entry with it")
-                : NSLocalizedString("Your carb entry has not been saved, so you do not need to enter it again.", comment: "Alert message clause reassuring the user that carbs were not saved behind a failed bolus")
-            bolusNotDeliveredMessage = reason + "\n\n" + nothingSaved + " " + NSLocalizedString("You can try again from this screen.", comment: "Alert message clause telling the user they may retry a failed bolus")
+            let whatWasSaved: String
+            if carbEntryChange != nil {
+                whatWasSaved = NSLocalizedString("Your carb entry has not been saved, so you do not need to enter it again.", comment: "Alert message clause reassuring the user that carbs were not saved behind a failed bolus")
+            } else if dosingDecision.manualGlucoseSample != nil {
+                whatWasSaved = NSLocalizedString("Your glucose entry has been saved.", comment: "Alert message clause when a failed bolus had a manual glucose entry, which was saved, and no carb entry with it")
+            } else {
+                whatWasSaved = NSLocalizedString("Nothing has been saved.", comment: "Alert message clause when a failed bolus had no carb entry with it")
+            }
+            bolusNotDeliveredMessage = reason + "\n\n" + whatWasSaved + " " + NSLocalizedString("You can try again from this screen.", comment: "Alert message clause telling the user they may retry a failed bolus")
             presentAlert(.bolusNotDelivered)
             // The alert only reaches someone still looking. Notify as well, in case they
             // put the phone down expecting the bolus to have gone through.
