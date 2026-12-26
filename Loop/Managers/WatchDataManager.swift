@@ -16,6 +16,7 @@ import LoopCore
 enum WatchDataManagerError: Error {
     case decodingError
     case expiredBolusRecommendation
+    case bolusSinceRecommendation
 }
 
 @MainActor
@@ -505,6 +506,7 @@ final class WatchDataManager: NSObject {
             return userInfo.rawValue
         case GetBolusRecommendationUserInfo.name?, SetBolusUserInfo.name?:
             let handler = WatchCarbEntryRequestHandler(
+                lastManualBolusDate: { self.loopDataManager.lastManualBolus?.startDate },
                 recommend: { entry in
                     await self.createWatchContext(recommendingBolusFor: entry, reason: "fetchBolusRec").rawValue
                 },
@@ -609,6 +611,9 @@ extension WatchDataManager: WCSessionDelegate {
                 replyHandler(try await handleWatchMessage(message))
             } catch is CarbEntryTimeError {
                 replyHandler(["error": "Carb entry exceeds the future-time limit", "carbEntryTimeError": true])
+            } catch WatchDataManagerError.bolusSinceRecommendation {
+                self.log.default("Rejected watch bolus: a bolus was given after its recommendation")
+                replyHandler(["error": "A bolus was given after this recommendation", "bolusSinceRecommendation": true])
             } catch {
                 replyHandler(["error":String(describing: error)])
             }

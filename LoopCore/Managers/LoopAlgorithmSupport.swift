@@ -50,6 +50,7 @@ public extension NewCarbEntry {
         StoredCarbEntry(
             startDate: startDate,
             quantity: quantity,
+            syncIdentifier: syncIdentifier,
             foodType: foodType,
             absorptionTime: absorptionTime,
             userCreatedDate: date
@@ -106,7 +107,7 @@ public extension StoredDataAlgorithmInput {
 
     func addingCarbEntry(carbEntry: CarbType?) -> StoredDataAlgorithmInput {
         var rval = self
-        if let carbEntry {
+        if let carbEntry, carbEntry.syncIdentifier == nil || !carbEntries.contains(where: { $0.syncIdentifier == carbEntry.syncIdentifier }) {
             rval.carbEntries = carbEntries + [carbEntry]
         }
         return rval
