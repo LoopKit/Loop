@@ -28,6 +28,32 @@ struct PresetDetentView: View {
     let roundBasalRate: ((Double) -> Double)?
     let didTapEdit: () -> Void
 
+    private var canStartPreset: Bool {
+        operation == .start && (!preset.isPreMeal || settingsManager.dosingEnabled)
+    }
+
+    private var startPresetHint: Text {
+        if let activePreset = temporaryPresetsManager.activePreset {
+            Text("Starting \(preset.name) will end \(activePreset.name).")
+        } else {
+            Text("Starts \(preset.name).")
+        }
+    }
+
+    private func activePresetStatus(_ activeOverride: TemporaryScheduleOverride) -> Text {
+        let name = activeOverride.createPreset().name
+        switch activeOverride.expectedEndTime {
+        case .scheduled(let endDate):
+            return Text("\(name) is active until \(endDate, style: .time).")
+        case .untilCarbsEntered:
+            return Text("\(name) is active until carbs are added.")
+        case .indefinite:
+            return Text("\(name) is active until turned off.")
+        case nil:
+            return Text("\(name) is active.")
+        }
+    }
+
     var operation: Operation? {
         if temporaryPresetsManager.activeOverride?.presetId == preset.id {
             return .end
@@ -83,13 +109,30 @@ struct PresetDetentView: View {
         VStack(spacing: 12) {
             switch operation {
             case .start:
+                if let activeOverride = temporaryPresetsManager.activeOverride {
+                    NoticeView(
+                        title: activePresetStatus(activeOverride),
+                        caption: startPresetHint
+                    )
+                    .accessibilityIdentifier("text_activePresetReplacementNotice")
+                }
+
                 Button("Start Preset") {
+                    guard canStartPreset else { return }
                     temporaryPresetsManager.startPreset(preset)
                     dismiss()
                 }
                 .buttonStyle(ActionButtonStyle())
-                .disabled((temporaryPresetsManager.activeOverride != nil && preset.id != temporaryPresetsManager.activeOverride?.presetId) || (preset.isPreMeal && settingsManager.dosingEnabled == false))
+                .disabled(!canStartPreset)
+                .accessibilityHint(startPresetHint)
                 .accessibilityIdentifier("button_startPreset")
+
+                if !canStartPreset {
+                    Text("Turn on Closed Loop to start Pre-Meal.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             case .end:
                 Button("End Preset") {
                     temporaryPresetsManager.clearOverride()
@@ -99,8 +142,11 @@ struct PresetDetentView: View {
                 .accessibilityIdentifier("button_endPreset")
                 
                 if preset.duration != .untilCarbsEntered {
-                    NavigationLink("Adjust Preset Duration") {
+                    NavigationLink {
                         EditPresetDurationView()
+                    } label: {
+                        Text("Adjust Preset Duration")
+                            .foregroundStyle(Color.primary)
                     }
                     .buttonStyle(ActionButtonStyle(.tertiary))
                     .accessibilityIdentifier("button_adjustPresetDuration")
