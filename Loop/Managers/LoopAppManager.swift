@@ -722,6 +722,7 @@ class LoopAppManager: NSObject {
         }
         settingsManager?.didBecomeActive()
         deviceDataManager?.didBecomeActive()
+        alertManager?.didBecomeActive()
         Task {
             await alertManager?.inferDeliveredLoopNotRunningNotifications()
         }
