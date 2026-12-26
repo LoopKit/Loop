@@ -95,8 +95,14 @@ final class LoopDataManager: ObservableObject {
     private var notificationObservers: [Any] = []
     private var overrideIntentObserver: NSKeyValueObservation? = nil
 
+    /// Nil while a pod loan's insulin is still being counted (`insulinOnBoardIsPending`).
     var activeInsulin: InsulinValue? {
-        displayState.activeInsulin
+        insulinOnBoardIsPending ? nil : displayState.activeInsulin
+    }
+
+    /// True until the insulin given during a pod loan is counted and the display state includes it.
+    var insulinOnBoardIsPending: Bool {
+        isInsulinOnBoardPending() || displayStateRequest < firstCountedDisplayRequest
     }
     var activeCarbs: CarbValue? {
         displayState.activeCarbs
@@ -349,12 +355,19 @@ final class LoopDataManager: ObservableObject {
     private var displayUpdateRequests = 0
     private var displayUpdatesCompleted = 0
     private var displayUpdateForcePending = false
+    /// The latest request `displayState` answers.
+    private var displayStateRequest = 0
+    /// Requests before this one may have read the doses before a pod loan's insulin was in them.
+    private var firstCountedDisplayRequest = 0
 
     /// Requests that arrive while an update runs share the next one, which starts after them all,
     /// so a burst of store notifications runs the algorithm twice rather than once per notification.
     func updateDisplayState(forceStoreRemoteRecommendation: Bool = false) async {
         displayUpdateRequests += 1
         let request = displayUpdateRequests
+        if isInsulinOnBoardPending() {
+            firstCountedDisplayRequest = request + 1
+        }
         displayUpdateForcePending = displayUpdateForcePending || forceStoreRemoteRecommendation
 
         while displayUpdatesCompleted < request {
@@ -366,7 +379,7 @@ final class LoopDataManager: ObservableObject {
             let force = displayUpdateForcePending
             displayUpdateForcePending = false
             let task = Task { @MainActor in
-                await self.refreshDisplayState(forceStoreRemoteRecommendation: force)
+                await self.refreshDisplayState(request: covers, forceStoreRemoteRecommendation: force)
                 self.displayUpdatesCompleted = covers
                 self.displayUpdateTask = nil
             }
@@ -375,7 +388,7 @@ final class LoopDataManager: ObservableObject {
         }
     }
 
-    private func refreshDisplayState(forceStoreRemoteRecommendation: Bool) async {
+    private func refreshDisplayState(request: Int, forceStoreRemoteRecommendation: Bool) async {
         let newState = await cycle.displayState()
         do {
             lastManualBolus = try await lastStoredManualBolus(since: now.addingTimeInterval(.days(-1)))
@@ -383,6 +396,7 @@ final class LoopDataManager: ObservableObject {
             logger.error("Error fetching last manual bolus: %{public}@", String(describing: error))
         }
         displayState = newState
+        displayStateRequest = request
         publishedMostRecentGlucoseDataDate = glucoseStore.latestGlucose?.startDate
         publishedMostRecentPumpDataDate = mostRecentPumpDataDate
 
@@ -391,7 +405,7 @@ final class LoopDataManager: ObservableObject {
             scheduleOverride: temporaryPresetsManager.scheduleOverride,
             preMealOverride: temporaryPresetsManager.preMealOverride,
             glucoseTargetRangeSchedule: settingsProvider.settings.glucoseTargetRangeSchedule,
-            activeInsulin: displayState.activeInsulin
+            activeInsulin: activeInsulin
         )
 
         await updateRemoteRecommendation(force: forceStoreRemoteRecommendation)
@@ -403,6 +417,12 @@ final class LoopDataManager: ObservableObject {
             .max { $0.startDate < $1.startDate }
             .map { LastManualBolus(amount: $0.volume, startDate: $0.startDate) }
     }
+
+    /// True while the pod is loaned out, or until a force reclaim's audit rules; injected at wiring — see `LoopDataManager+PodLoan.swift`.
+    var isPumpConnectionReleased: () -> Bool = { false }
+
+    /// True after a pod loan until the insulin given during it is counted; injected at wiring.
+    var isInsulinOnBoardPending: () -> Bool = { false }
 
     /// Cancel the active temp basal if it was automatically issued
     func cancelActiveTempBasal(for reason: CancelActiveTempBasalReason) async throws {
@@ -458,7 +478,10 @@ final class LoopDataManager: ObservableObject {
         carbEntryChange: CarbEntryChange? = nil,
         truncatingActiveOverride: Bool = false
     ) async throws -> ManualBolusRecommendation? {
-        try await cycle.recommendManualBolus(manualGlucoseSample: manualGlucoseSample, carbEntryChange: carbEntryChange,
+        guard !insulinOnBoardIsPending else {
+            throw LoopError.pumpDataTooOld(date: mostRecentPumpDataDate ?? .distantPast)
+        }
+        return try await cycle.recommendManualBolus(manualGlucoseSample: manualGlucoseSample, carbEntryChange: carbEntryChange,
                                              truncatingActiveOverride: truncatingActiveOverride)
     }
 
@@ -557,8 +580,10 @@ extension LoopDataManager: LoopCycleHost {
         temporaryPresetsManager.activeOverride
     }
 
+    /// While the pod is lent the cycle computes but never enacts (dosingEnabled is untouched), and the
+    /// watch stores the cycles' decisions; the phone stores none.
     var holdsPump: Bool {
-        true
+        !isPumpConnectionReleased()
     }
 
     var isClosedLoop: Bool {
@@ -667,7 +692,7 @@ extension LoopDataManager {
     }
 
 
-    private func notify(forChange context: LoopUpdateContext) {
+    func notify(forChange context: LoopUpdateContext) {
         NotificationCenter.default.post(name: .LoopDataUpdated,
             object: self,
             userInfo: [
@@ -725,6 +750,8 @@ extension LoopDataManager {
     }
 
     func computeSimpleBolusRecommendation(at date: Date, mealCarbs: LoopQuantity?, manualGlucose: LoopQuantity?) -> BolusDosingDecision? {
+
+        guard !insulinOnBoardIsPending else { return nil }
 
         var dosingDecision = BolusDosingDecision(for: .simpleBolus)
 
@@ -919,7 +946,7 @@ extension LoopDataManager: ServicesManagerDelegate {
 extension LoopDataManager: SimpleBolusViewModelDelegate {
 
     func insulinOnBoard(at date: Date) async -> InsulinValue? {
-        displayState.activeInsulin
+        activeInsulin
     }
 
     var maximumBolus: Double? {
