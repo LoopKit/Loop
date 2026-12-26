@@ -67,6 +67,8 @@ final class BolusEntryViewModel: ObservableObject {
         case manualGlucoseEntryOutOfAcceptableRange
         case manualGlucoseEntryPersistenceFailure
         case forecastInfo
+        case bolusNotDelivered
+        case carbsNotSavedAfterBolus
     }
 
     enum Notice: Equatable {
@@ -125,6 +127,15 @@ final class BolusEntryViewModel: ObservableObject {
     private var dosingDecision = BolusDosingDecision(for: .normalBolus)
 
     @Published var activeAlert: Alert?
+
+    /// Message for `Alert.bolusNotDelivered`, composed when the bolus fails.
+    /// `Alert` is `Int`-backed, so it can't carry the pump's reason itself.
+    private(set) var bolusNotDeliveredMessage: String?
+
+    /// Overridden in tests, like `authenticate`.
+    var notifyBolusNotDelivered: (Error, Double) async throws -> Void = { error, units in
+        try await NotificationManager.sendBolusFailureNotification(for: error, units: units)
+    }
     @Published var activeNotice: Notice?
 
     private let log = OSLog(category: "BolusEntryViewModel")
@@ -145,6 +156,9 @@ final class BolusEntryViewModel: ObservableObject {
     @Published var manualGlucoseQuantity: LoopQuantity?
 
     var manualGlucoseSample: NewGlucoseSample?
+
+    /// The manual glucose entry already saved by an earlier attempt whose bolus was refused.
+    private var savedManualGlucoseSample: StoredGlucoseSample?
 
     // MARK: - Seams
     private weak var delegate: BolusEntryViewModelDelegate?
@@ -365,17 +379,79 @@ final class BolusEntryViewModel: ObservableObject {
         }
 
         if let manualGlucoseSample {
-            do {
-                dosingDecision.manualGlucoseSample = try await delegate.saveGlucose(sample: manualGlucoseSample)
-            } catch {
-                presentAlert(.manualGlucoseEntryPersistenceFailure)
-                return false
+            if let savedManualGlucoseSample, savedManualGlucoseSample.syncIdentifier == manualGlucoseSample.syncIdentifier {
+                dosingDecision.manualGlucoseSample = savedManualGlucoseSample
+            } else {
+                do {
+                    let storedSample = try await delegate.saveGlucose(sample: manualGlucoseSample)
+                    savedManualGlucoseSample = storedSample
+                    dosingDecision.manualGlucoseSample = storedSample
+                } catch {
+                    presentAlert(.manualGlucoseEntryPersistenceFailure)
+                    return false
+                }
             }
         } else {
             self.dosingDecision.manualGlucoseSample = nil
         }
 
         let activationType = BolusActivationType.activationTypeFor(recommendedAmount: recommendedBolus?.doubleValue(for: .internationalUnit), bolusAmount: amountToDeliver)
+
+        dosingDecision.manualBolusRequested = amountToDeliver
+
+        let now = self.now()
+
+        // Deliver before recording the carbs. If the pump tells us the bolus definitely
+        // didn't happen, nothing has been written that the user would have to find and
+        // delete, and they can retry from this screen with their entry still in place.
+        // See LoopKit/Loop#2415: carbs saved behind a silently failed bolus is how users
+        // end up entering the same meal two or three times.
+        var certainBolusFailure: Error?
+        if amountToDeliver > 0 {
+            savedPreMealOverride = nil
+            do {
+                try await delegate.enactBolus(units: amountToDeliver, metadata: DoseMetadata(origin: .user, device: .phone, decisionId: dosingDecision.id), activationType: activationType)
+                self.analyticsServicesManager?.didBolus(source: "Phone")
+            } catch PumpManagerError.uncertainDelivery {
+                // We don't know whether insulin is running, so we must assume it is and
+                // keep the carbs. Delivery uncertainty is surfaced on its own elsewhere.
+                log.error("Bolus delivery uncertain; keeping the carb entry")
+                self.analyticsServicesManager?.didBolus(source: "Phone")
+            } catch {
+                log.error("Failed to enact bolus: %{public}@", String(describing: error))
+                certainBolusFailure = error
+            }
+        }
+
+        if let certainBolusFailure {
+            // Record the attempt, then stay on the screen so the user can retry.
+            await delegate.storeManualBolusDosingDecision(dosingDecision, withDate: now)
+            let reason = (certainBolusFailure as? LocalizedError)?.errorDescription
+                ?? certainBolusFailure.localizedDescription
+            let whatWasSaved: String
+            if carbEntryChange != nil {
+                whatWasSaved = NSLocalizedString("Your carb entry has not been saved, so you do not need to enter it again.", comment: "Alert message clause reassuring the user that carbs were not saved behind a failed bolus")
+            } else if dosingDecision.manualGlucoseSample != nil {
+                whatWasSaved = NSLocalizedString("Your glucose entry has been saved.", comment: "Alert message clause when a failed bolus had a manual glucose entry, which was saved, and no carb entry with it")
+            } else {
+                whatWasSaved = NSLocalizedString("Nothing has been saved.", comment: "Alert message clause when a failed bolus had no carb entry with it")
+            }
+            bolusNotDeliveredMessage = reason + "\n\n" + whatWasSaved + " " + NSLocalizedString("You can try again from this screen.", comment: "Alert message clause telling the user they may retry a failed bolus")
+            presentAlert(.bolusNotDelivered)
+            // The alert only reaches someone still looking. Notify as well, in case they
+            // put the phone down expecting the bolus to have gone through.
+            do {
+                try await notifyBolusNotDelivered(certainBolusFailure, amountToDeliver)
+            } catch {
+                log.error("Error sending bolus failure notification %{public}@", String(describing: error))
+            }
+            // The glucose was saved before the bolus was attempted, so the loop should
+            // still run on it even though no insulin was delivered.
+            if dosingDecision.manualGlucoseSample != nil {
+                Task { await delegate.loopAfterManualGlucose() }
+            }
+            return false
+        }
 
         if let carbEntryChange {
             if case .add = carbEntryChange {
@@ -391,30 +467,24 @@ final class BolusEntryViewModel: ObservableObject {
                 self.dosingDecision.carbEntry = storedCarbEntry
                 self.analyticsServicesManager?.didAddCarbs(source: "Phone", isFavoriteFood: storedCarbEntry.favoriteFoodID != nil)
             } else {
-                self.presentAlert(.carbEntryPersistenceFailure)
+                await delegate.storeManualBolusDosingDecision(dosingDecision, withDate: now)
+                if amountToDeliver > 0 {
+                    enteredBolus = LoopQuantity(unit: .internationalUnit, doubleValue: 0)
+                    self.presentAlert(.carbsNotSavedAfterBolus)
+                } else {
+                    self.presentAlert(.carbEntryPersistenceFailure)
+                }
                 return false
             }
         }
 
-        dosingDecision.manualBolusRequested = amountToDeliver
-
-        let now = self.now()
         await delegate.storeManualBolusDosingDecision(dosingDecision, withDate: now)
-
-        if amountToDeliver > 0 {
-            savedPreMealOverride = nil
-            do {
-                try await delegate.enactBolus(units: amountToDeliver, metadata: DoseMetadata(origin: .user, device: .phone, decisionId: dosingDecision.id), activationType: activationType)
-            } catch {
-                log.error("Failed to enact bolus: %{public}@", String(describing: error))
-            }
-            self.analyticsServicesManager?.didBolus(source: "Phone")
-        }
 
         // After the bolus is sent, so the loop counts it rather than dosing alongside it.
         if dosingDecision.manualGlucoseSample != nil {
             Task { await delegate.loopAfterManualGlucose() }
         }
+
         return true
     }
 

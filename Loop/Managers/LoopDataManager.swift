@@ -939,7 +939,11 @@ extension LoopDataManager: SimpleBolusViewModelDelegate {
 extension LoopDataManager: BolusEntryViewModelDelegate {    
     func saveGlucose(sample: LoopKit.NewGlucoseSample) async throws -> LoopKit.StoredGlucoseSample {
         let storedSamples = try await addGlucose([sample])
-        return storedSamples.first!
+        // The store returns nothing for a sample it already has.
+        guard let storedSample = storedSamples.first else {
+            throw LoopError.missingDataError(.glucose)
+        }
+        return storedSample
     }
 
     func loopAfterManualGlucose() async {

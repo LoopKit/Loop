@@ -25,6 +25,7 @@ class SimpleBolusViewModelTests: XCTestCase {
     var addedCarbEntry: NewCarbEntry?
     var storedBolusDecision: BolusDosingDecision?
     var enactedBolus: (units: Double, activationType: BolusActivationType)?
+    var enactBolusError: Error?
     var currentIOB: InsulinValue = SimpleBolusViewModelTests.noIOB
     var currentRecommendation: Double = 0
     var displayGlucosePreference: DisplayGlucosePreference = DisplayGlucosePreference(displayGlucoseUnit: .milligramsPerDeciliter)
@@ -36,6 +37,7 @@ class SimpleBolusViewModelTests: XCTestCase {
         addedGlucose = []
         addedCarbEntry = nil
         enactedBolus = nil
+        enactBolusError = nil
         currentRecommendation = 0
     }
 
@@ -246,6 +248,73 @@ class SimpleBolusViewModelTests: XCTestCase {
         XCTAssert(!viewModel.bolusRecommended)
     }
     
+    func testRefusedBolusSavesNothingAndKeepsTheScreenOpen() async {
+        let viewModel = SimpleBolusViewModel(delegate: self, displayMealEntry: true, displayGlucosePreference: displayGlucosePreference)
+        viewModel.authenticate = { (description, completion) in
+            completion(.success)
+        }
+        currentRecommendation = 2.5
+        viewModel.enteredCarbString = "20"
+        viewModel.manualGlucoseString = "180"
+        enactBolusError = PumpManagerError.communication(nil)
+
+        let saved = await viewModel.saveAndDeliver()
+
+        XCTAssertFalse(saved, "The screen must stay open so the entry can be sent again")
+        XCTAssertNil(addedCarbEntry, "A refused bolus must leave no carb entry behind")
+        XCTAssert(addedGlucose.isEmpty, "A refused bolus must leave no glucose entry behind")
+        XCTAssertEqual(viewModel.activeAlert, .bolusNotDelivered)
+        XCTAssertNotNil(viewModel.bolusNotDeliveredMessage)
+    }
+
+    func testUncertainDeliverySavesTheEntryAndCloses() async {
+        let viewModel = SimpleBolusViewModel(delegate: self, displayMealEntry: true, displayGlucosePreference: displayGlucosePreference)
+        viewModel.authenticate = { (description, completion) in
+            completion(.success)
+        }
+        currentRecommendation = 2.5
+        viewModel.enteredCarbString = "20"
+        viewModel.manualGlucoseString = "180"
+        enactBolusError = PumpManagerError.uncertainDelivery
+
+        let saved = await viewModel.saveAndDeliver()
+
+        XCTAssert(saved, "Uncertain delivery is not a refusal: assume the insulin is running")
+        XCTAssertEqual(20, addedCarbEntry?.quantity.doubleValue(for: .gram))
+        XCTAssertEqual(180, addedGlucose.first?.quantity.doubleValue(for: .milligramsPerDeciliter))
+        XCTAssertNil(viewModel.activeAlert)
+    }
+
+    func testBolusOnlyRefusalKeepsTheScreenOpen() async {
+        let viewModel = SimpleBolusViewModel(delegate: self, displayMealEntry: false, displayGlucosePreference: displayGlucosePreference)
+        viewModel.authenticate = { (description, completion) in
+            completion(.success)
+        }
+        viewModel.enteredBolusString = "3"
+        enactBolusError = PumpManagerError.communication(nil)
+
+        let saved = await viewModel.saveAndDeliver()
+
+        XCTAssertFalse(saved)
+        XCTAssertEqual(viewModel.activeAlert, .bolusNotDelivered)
+    }
+
+    // The alert is for whoever is still watching; the notification for whoever walked away.
+    func testRefusedBolusIsAlsoNotified() async {
+        let viewModel = SimpleBolusViewModel(delegate: self, displayMealEntry: false, displayGlucosePreference: displayGlucosePreference)
+        viewModel.authenticate = { (description, completion) in
+            completion(.success)
+        }
+        var notified: [Double] = []
+        viewModel.notifyBolusNotDelivered = { _, units in notified.append(units) }
+        viewModel.enteredBolusString = "3"
+        enactBolusError = PumpManagerError.communication(nil)
+
+        let _ = await viewModel.saveAndDeliver()
+
+        XCTAssertEqual([3.0], notified)
+    }
+
     func testMaxBolusWarnings() {
         let viewModel = SimpleBolusViewModel(delegate: self, displayMealEntry: false, displayGlucosePreference: displayGlucosePreference)
         viewModel.enteredBolusString = "20"
@@ -290,6 +359,9 @@ extension SimpleBolusViewModelTests: SimpleBolusViewModelDelegate {
 
     func enactBolus(units: Double, metadata: DoseMetadata, activationType: BolusActivationType) async throws {
         enactedBolus = (units: units, activationType: activationType)
+        if let enactBolusError {
+            throw enactBolusError
+        }
     }
 
 

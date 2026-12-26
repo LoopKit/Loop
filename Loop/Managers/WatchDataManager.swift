@@ -18,6 +18,22 @@ enum WatchDataManagerError: Error {
     case expiredBolusRecommendation
 }
 
+/// A bolus the pump refused outright. The phone composes the whole message, because it
+/// is the side that knows whether a carb entry came with the bolus.
+struct WatchBolusNotDeliveredError: Error {
+    let watchMessage: String
+
+    init(_ error: Error, hadCarbEntry: Bool) {
+        let reason = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        let nothingSaved = hadCarbEntry
+            ? NSLocalizedString("Your carb entry has not been saved, so you do not need to enter it again.", comment: "Reassurance on the watch that a carb entry behind a refused bolus was not saved")
+            : NSLocalizedString("Nothing has been saved.", comment: "Reassurance on the watch that a refused bolus saved nothing")
+        watchMessage = reason + "\n\n" + nothingSaved
+    }
+}
+
+struct WatchCarbsNotSavedAfterBolusError: Error {}
+
 @MainActor
 final class WatchDataManager: NSObject {
 
@@ -476,8 +492,37 @@ final class WatchDataManager: NSObject {
             dosingDecision = BolusDosingDecision(for: .watchBolus)  // The user saved without waiting for recommendation (no bolus)
         }
 
+        // Deliver before saving the carbs. The watch has no way to show what became of
+        // an entry after the sheet closes, so a pump that refuses the bolus must leave
+        // nothing written for the user to wonder about or enter twice.
+        if bolus.value > 0 {
+            do {
+                try await deviceManager.enactBolus(units: bolus.value, metadata: DoseMetadata(origin: .user, device: .watch, decisionId: dosingDecision.id), activationType: bolus.activationType)
+            } catch PumpManagerError.uncertainDelivery {
+                // The pump may still deliver, and Loop reconciles the dose higher up.
+                // Treating it as delivered is the assumption with the least risk.
+                log.error("Watch bolus delivery uncertain; saving the entry as delivered")
+            } catch {
+                log.error("Unable to enact watch bolus: %{public}@", String(describing: error))
+                dosingDecision.carbEntry = nil
+                dosingDecision.manualBolusRequested = bolus.value
+                await loopDataManager.storeManualBolusDosingDecision(dosingDecision, withDate: bolus.startDate)
+                throw WatchBolusNotDeliveredError(error, hadCarbEntry: bolus.carbEntry != nil)
+            }
+            self.analyticsServicesManager?.didBolus(source: "Watch")
+        }
+
         if let carbEntry = bolus.carbEntry {
-            let storedCarbEntry = try await loopDataManager.addCarbEntry(carbEntry)
+            let storedCarbEntry: StoredCarbEntry
+            do {
+                storedCarbEntry = try await loopDataManager.addCarbEntry(carbEntry)
+            } catch where bolus.value > 0 {
+                log.error("Watch bolus sent but carb entry not saved: %{public}@", String(describing: error))
+                dosingDecision.carbEntry = nil
+                dosingDecision.manualBolusRequested = bolus.value
+                await loopDataManager.storeManualBolusDosingDecision(dosingDecision, withDate: bolus.startDate)
+                throw WatchCarbsNotSavedAfterBolusError()
+            }
             dosingDecision.carbEntry = storedCarbEntry
             self.analyticsServicesManager?.didAddCarbs(source: "Watch")
         } else {
@@ -486,13 +531,6 @@ final class WatchDataManager: NSObject {
 
         dosingDecision.manualBolusRequested = bolus.value
         await loopDataManager.storeManualBolusDosingDecision(dosingDecision, withDate: bolus.startDate)
-
-        guard bolus.value > 0 else {
-            return
-        }
-
-        try await deviceManager.enactBolus(units: bolus.value, metadata: DoseMetadata(origin: .user, device: .watch, decisionId: dosingDecision.id), activationType: bolus.activationType)
-        self.analyticsServicesManager?.didBolus(source: "Watch")
     }
 
     func handleWatchMessage(_ message: [String: Any]) async throws -> [String: Any] {
@@ -609,6 +647,10 @@ extension WatchDataManager: WCSessionDelegate {
                 replyHandler(try await handleWatchMessage(message))
             } catch is CarbEntryTimeError {
                 replyHandler(["error": "Carb entry exceeds the future-time limit", "carbEntryTimeError": true])
+            } catch let error as WatchBolusNotDeliveredError {
+                replyHandler(["error": error.watchMessage, "bolusNotDelivered": true])
+            } catch is WatchCarbsNotSavedAfterBolusError {
+                replyHandler(["error": "Carb entry not saved after bolus", "carbsNotSavedAfterBolus": true])
             } catch {
                 replyHandler(["error":String(describing: error)])
             }

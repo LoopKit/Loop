@@ -115,7 +115,9 @@ class BolusEntryViewModelTests: XCTestCase {
                                                   carbEntryChange: carbEntryChange,
                                                   selectedCarbAbsorptionTimeEmoji: selectedCarbAbsorptionTimeEmoji)
         bolusEntryViewModel.authenticationHandler = { _ in return true }
-        
+        // Keep refused boluses from posting real notifications, which wait on the system service.
+        bolusEntryViewModel.notifyBolusNotDelivered = { _, _ in }
+
         bolusEntryViewModel.maximumBolus = LoopQuantity(unit: .internationalUnit, doubleValue: 10)
 
         bolusEntryViewModel.deliveryDelegate = mockDeliveryDelegate
@@ -677,6 +679,114 @@ class BolusEntryViewModelTests: XCTestCase {
         XCTAssertTrue(saveAndDeliverSuccess)
     }
 
+    // LoopKit/Loop#2415. A bolus the pump says definitely didn't happen must not leave
+    // carbs behind: that is how users end up entering the same meal two or three times.
+    func testSaveCarbAndBolusWhenBolusFailsSavesNoCarbsAndKeepsTheScreenOpen() async throws {
+        await setUpViewModel(carbEntryChange: .add(mockPotentialCarbEntry))
+
+        delegate.addCarbEntryResult = .success(mockFinalCarbEntry)
+        delegate.enactBolusError = PumpManagerError.communication(nil)
+
+        try await saveAndDeliver(BolusEntryViewModelTests.exampleBolusQuantity)
+
+        // The bolus was attempted and failed.
+        XCTAssertEqual(1.0, delegate.enactedBolusUnits)
+
+        // Nothing was written, so there is nothing for the user to find and delete.
+        XCTAssertTrue(delegate.carbEntriesAdded.isEmpty)
+
+        // The attempt is still on record as a dosing decision, without a carb entry.
+        XCTAssertEqual(1, delegate.bolusDosingDecisionsAdded.count)
+        XCTAssertNil(delegate.bolusDosingDecisionsAdded.first?.0.carbEntry)
+
+        // The screen stays up, saying so, so the entry can be retried as it stands.
+        XCTAssertFalse(saveAndDeliverSuccess)
+        XCTAssertEqual(.bolusNotDelivered, bolusEntryViewModel.activeAlert)
+        XCTAssertNotNil(bolusEntryViewModel.bolusNotDeliveredMessage)
+    }
+
+    // Uncertain delivery is the opposite case: insulin may well be running, so the carbs
+    // must be kept and the screen must not claim the bolus failed.
+    func testSaveCarbAndBolusWithUncertainDeliverySavesCarbsAndCloses() async throws {
+        await setUpViewModel(carbEntryChange: .add(mockPotentialCarbEntry))
+
+        delegate.addCarbEntryResult = .success(mockFinalCarbEntry)
+        delegate.enactBolusError = PumpManagerError.uncertainDelivery
+
+        try await saveAndDeliver(BolusEntryViewModelTests.exampleBolusQuantity)
+
+        XCTAssertEqual(1, delegate.carbEntriesAdded.count)
+        XCTAssertEqual(mockFinalCarbEntry, delegate.bolusDosingDecisionsAdded.first?.0.carbEntry)
+        XCTAssertTrue(saveAndDeliverSuccess)
+        XCTAssertNil(bolusEntryViewModel.activeAlert)
+    }
+
+    // A bolus-only failure has no carbs to protect, but must still not close silently.
+    func testBolusOnlyFailureKeepsTheScreenOpen() async throws {
+        delegate.enactBolusError = PumpManagerError.communication(nil)
+
+        try await saveAndDeliver(BolusEntryViewModelTests.exampleBolusQuantity)
+
+        XCTAssertFalse(saveAndDeliverSuccess)
+        XCTAssertEqual(.bolusNotDelivered, bolusEntryViewModel.activeAlert)
+    }
+
+    // The fingerstick is saved before the bolus is attempted, so a retry must reuse it: the
+    // glucose store skips a sample it already has.
+    func testRetryAfterARefusedBolusDoesNotSaveTheManualGlucoseAgain() async throws {
+        bolusEntryViewModel.manualGlucoseQuantity = Self.exampleManualGlucoseQuantity
+        delegate.enactBolusError = PumpManagerError.communication(nil)
+
+        try await saveAndDeliver(BolusEntryViewModelTests.exampleBolusQuantity)
+
+        XCTAssertFalse(saveAndDeliverSuccess)
+        XCTAssertEqual(1, delegate.glucoseSamplesAdded.count)
+
+        bolusEntryViewModel.activeAlert = nil
+        delegate.enactBolusError = nil
+
+        try await saveAndDeliver(BolusEntryViewModelTests.exampleBolusQuantity)
+
+        XCTAssertTrue(saveAndDeliverSuccess)
+        XCTAssertEqual(1, delegate.glucoseSamplesAdded.count)
+        XCTAssertEqual(Self.exampleManualGlucoseQuantity, delegate.bolusDosingDecisionsAdded.last?.0.manualGlucoseSample?.quantity)
+    }
+
+    // The fingerstick stays saved when the bolus is refused, so the alert must not say otherwise.
+    func testRefusedBolusWithManualGlucoseSaysTheGlucoseWasSaved() async throws {
+        bolusEntryViewModel.manualGlucoseQuantity = Self.exampleManualGlucoseQuantity
+        delegate.enactBolusError = PumpManagerError.communication(nil)
+
+        try await saveAndDeliver(BolusEntryViewModelTests.exampleBolusQuantity)
+
+        let message = try XCTUnwrap(bolusEntryViewModel.bolusNotDeliveredMessage)
+        XCTAssertFalse(message.contains("Nothing has been saved."))
+        XCTAssertTrue(message.contains("Your glucose entry has been saved"))
+    }
+
+    // The alert only reaches someone still looking at the screen, so a refused bolus is
+    // notified too, for the user who has put the phone away.
+    func testFailedBolusIsAlsoNotified() async throws {
+        var notified: [Double] = []
+        bolusEntryViewModel.notifyBolusNotDelivered = { _, units in notified.append(units) }
+        delegate.enactBolusError = PumpManagerError.communication(nil)
+
+        try await saveAndDeliver(BolusEntryViewModelTests.exampleBolusQuantity)
+
+        XCTAssertEqual([1.0], notified)
+    }
+
+    // ...but uncertain delivery is not a failure, so it says nothing at all.
+    func testUncertainDeliveryIsNotNotified() async throws {
+        var notified: [Double] = []
+        bolusEntryViewModel.notifyBolusNotDelivered = { _, units in notified.append(units) }
+        delegate.enactBolusError = PumpManagerError.uncertainDelivery
+
+        try await saveAndDeliver(BolusEntryViewModelTests.exampleBolusQuantity)
+
+        XCTAssertTrue(notified.isEmpty)
+    }
+
     func testSaveCarbAndBolusClearsSavedPreMealOverride() async throws {
         await setUpViewModel(carbEntryChange: mockCarbEntryEdit)
         // set up user specified pre-meal override
@@ -983,10 +1093,14 @@ fileprivate class MockBolusEntryViewModelDelegate: BolusEntryViewModelDelegate {
     var enactedBolusUnits: Double?
     var enactedBolusActivationType: BolusActivationType?
     var enactedBolusMetadata: DoseMetadata?
+    var enactBolusError: Error?
     func enactBolus(units: Double, metadata: DoseMetadata, activationType: BolusActivationType) async throws {
         enactedBolusUnits = units
         enactedBolusActivationType = activationType
         enactedBolusMetadata = metadata
+        if let enactBolusError {
+            throw enactBolusError
+        }
     }
 
     var enactedBolusUnitsWhenLooped = [Double?]()

@@ -170,6 +170,16 @@ class LoopDataManagerTests: XCTestCase {
         return try! decoder.decode([PredictedGlucoseValue].self, from: try! Data(contentsOf: url))
     }
 
+    // The glucose store returns nothing for a sample it already has.
+    func testSaveGlucoseThrowsWhenTheStoreSkipsTheSample() async {
+        glucoseStore.addGlucoseSamplesResult = []
+        let sample = NewGlucoseSample(date: Date(), quantity: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: 100), condition: nil, trend: nil, trendRate: nil, isDisplayOnly: false, wasUserEntered: true, syncIdentifier: "manual")
+        do {
+            _ = try await loopDataManager.saveGlucose(sample: sample)
+            XCTFail("Expected an error")
+        } catch {}
+    }
+
     // MARK: Tests
     func testForecastFromLiveCaptureInputData() async {
 
