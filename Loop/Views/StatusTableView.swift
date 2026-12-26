@@ -140,6 +140,7 @@ struct StatusTableView: View {
         } tabs: {
             ActionTab(
                 title: "Add Carbs",
+                accessibilityIdentifier: "statusTableViewControllerCarbsButton",
                 icon: "carbs",
                 tintColor: .carbTintColor
             ) {
@@ -148,6 +149,7 @@ struct StatusTableView: View {
             
             ActionTab(
                 title: "Bolus",
+                accessibilityIdentifier: "statusTableViewControllerBolusButton",
                 icon: "bolus",
                 tintColor: .insulinTintColor
             ) {
@@ -156,6 +158,7 @@ struct StatusTableView: View {
             
             ActionTab(
                 title: "Presets",
+                accessibilityIdentifier: "statusTableViewPresetsButton",
                 icon: viewModel.temporaryPresetsManager.activeOverride != nil
                     ? "presets-selected"
                     : "presets",
@@ -166,6 +169,7 @@ struct StatusTableView: View {
             
             ActionTab(
                 title: "Settings",
+                accessibilityIdentifier: "statusTableViewControllerSettingsButton",
                 icon: "settings",
                 tintColor: .secondaryLabel
             ) {
@@ -178,6 +182,7 @@ struct StatusTableView: View {
 struct ActionTab: Identifiable {
     let id = UUID()
     let title: String
+    let accessibilityIdentifier: String
     let icon: String
     let tintColor: UIColor
     let action: () -> Void
@@ -212,11 +217,13 @@ struct ActionTabBar: UIViewRepresentable {
         uiView.isHidden = isHidden
         context.coordinator.tabs = items
         uiView.items = items.enumerated().map { idx, item in
-            UITabBarItem(
+            let tabBarItem = UITabBarItem(
                 title: item.title,
                 image: UIImage(named: item.icon)?.scaledToFit(height: ActionTabBarMetrics.iconHeight).withTintColor(item.tintColor, renderingMode: .alwaysOriginal),
                 tag: idx
             )
+            tabBarItem.accessibilityIdentifier = item.accessibilityIdentifier
+            return tabBarItem
         }
     }
 
@@ -429,6 +436,7 @@ struct VerticalActionBar: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(item.title)
+                .accessibilityIdentifier(item.accessibilityIdentifier)
             }
         }
         .padding(.vertical, 6)
