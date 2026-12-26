@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		FC8D0BDACEFE2E545E2605E1 /* DeviceDataManagerTherapyProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACB490099D0931F6B695C39E /* DeviceDataManagerTherapyProfileTests.swift */; };
+		2E3F5FD7B369167E41E59667 /* DeviceDataManagerScheduledProfileSwitchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AFF676119621CDFDD638367 /* DeviceDataManagerScheduledProfileSwitchTests.swift */; };
 		A34560BF1D144BD4BA541495 /* CarbEntryTimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0F1B6B8F9A84BD0ADB82C3A /* CarbEntryTimeTests.swift */; };
 		2D6C6BECA0934A02962AACF7 /* WatchCarbEntryDateBoundsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5DE3054A65C4783AEC58F3A /* WatchCarbEntryDateBoundsTests.swift */; };
 		6415B486B22C4623A5840866 /* WatchCarbEntryRequestHandlerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2C4579DBE2140BE95D5A5A9 /* WatchCarbEntryRequestHandlerTests.swift */; };
@@ -908,6 +910,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		ACB490099D0931F6B695C39E /* DeviceDataManagerTherapyProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceDataManagerTherapyProfileTests.swift; sourceTree = "<group>"; };
+		0AFF676119621CDFDD638367 /* DeviceDataManagerScheduledProfileSwitchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceDataManagerScheduledProfileSwitchTests.swift; sourceTree = "<group>"; };
 		F0F1B6B8F9A84BD0ADB82C3A /* CarbEntryTimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarbEntryTimeTests.swift; sourceTree = "<group>"; };
 		A5DE3054A65C4783AEC58F3A /* WatchCarbEntryDateBoundsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchCarbEntryDateBoundsTests.swift; sourceTree = "<group>"; };
 		C2C4579DBE2140BE95D5A5A9 /* WatchCarbEntryRequestHandlerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchCarbEntryRequestHandlerTests.swift; sourceTree = "<group>"; };
@@ -1853,6 +1857,8 @@
 				C16575722538AFF6004AE16E /* CGMStalenessMonitorTests.swift */,
 				A91E4C2224F86F1000BE9213 /* CriticalEventLogExportManagerTests.swift */,
 				C188599A2AF15E1B0010F21F /* DeviceDataManagerTests.swift */,
+				ACB490099D0931F6B695C39E /* DeviceDataManagerTherapyProfileTests.swift */,
+				0AFF676119621CDFDD638367 /* DeviceDataManagerScheduledProfileSwitchTests.swift */,
 				C16B983F26B4898800256B05 /* DoseEnactorTests.swift */,
 				E9C58A7124DB489100487A17 /* LoopDataManagerTests.swift */,
 				A1B2C3D40000000000000001 /* GlucoseAlertManagerTests.swift */,
@@ -4244,6 +4250,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FC8D0BDACEFE2E545E2605E1 /* DeviceDataManagerTherapyProfileTests.swift in Sources */,
+				2E3F5FD7B369167E41E59667 /* DeviceDataManagerScheduledProfileSwitchTests.swift in Sources */,
 				A9DF02CB24F72B9E00B7C988 /* CriticalEventLogTests.swift in Sources */,
 				1D80313D24746274002810DF /* AlertStoreTests.swift in Sources */,
 				C1777A6625A125F100595963 /* ManualEntryDoseViewModelTests.swift in Sources */,
