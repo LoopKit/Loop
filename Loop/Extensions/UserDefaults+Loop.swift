@@ -21,6 +21,16 @@ extension UserDefaults {
         case showsActivityPresets = "com.loopkit.Loop.showsActivityPresets"
         case sharesExerciseData = "com.loopkit.Loop.sharesExerciseData"
         case versionHistory = "com.loopkit.Loop.versionHistory"
+        case pumpGap = "com.loopkit.Loop.pumpGap"
+    }
+
+    var pumpGap: PumpGap {
+        get {
+            return data(forKey: Key.pumpGap.rawValue).flatMap { try? JSONDecoder().decode(PumpGap.self, from: $0) } ?? PumpGap()
+        }
+        set {
+            set(try? JSONEncoder().encode(newValue), forKey: Key.pumpGap.rawValue)
+        }
     }
 
     /// Newest first: "<first launch, ISO 8601> <build description>".

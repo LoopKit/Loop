@@ -65,6 +65,15 @@ final class ManualEntryDoseViewModel: ObservableObject {
     @Published var selectedInsulinType: InsulinType
     
     @Published var selectedDoseDate: Date = Date()
+
+    /// Doses can't be entered before this, when set.
+    let earliestDoseDate: Date?
+
+    var selectableDoseDates: ClosedRange<Date> {
+        // Allow 6 hours before & after due to longest DIA
+        let earliest = max(now().addingTimeInterval(-.hours(6)), earliestDoseDate ?? .distantPast)
+        return earliest...now().addingTimeInterval(.hours(6))
+    }
     
     var insulinTypePickerOptions: [InsulinType]
 
@@ -93,12 +102,14 @@ final class ManualEntryDoseViewModel: ObservableObject {
 
     init(
         delegate: ManualDoseViewModelDelegate,
+        earliestDoseDate: Date? = nil,
         now: @escaping () -> Date = { Date() },
         debounceIntervalMilliseconds: Int = 400,
         uuidProvider: @escaping () -> String = { UUID().uuidString },
         timeZone: TimeZone? = nil
     ) {
         self.delegate = delegate
+        self.earliestDoseDate = earliestDoseDate
         self.now = now
         self.screenWidth = UIScreen.main.bounds.width
         self.debounceIntervalMilliseconds = debounceIntervalMilliseconds

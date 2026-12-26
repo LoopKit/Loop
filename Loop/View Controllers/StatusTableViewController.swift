@@ -163,6 +163,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
                 Task { @MainActor [weak self] in
                     self?.refreshContext.update(with: .insulin)
                     await self?.reloadData(animated: true)
+                    self?.askAboutOutsideInsulinIfNeeded()
                 }
             },
         ]
@@ -280,6 +281,8 @@ final class StatusTableViewController: LoopChartsTableViewController {
         analyticsServicesManager?.didDisplayStatusScreen()
 
         deviceManager.checkDeliveryUncertaintyState()
+
+        askAboutOutsideInsulinIfNeeded()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -1476,8 +1479,34 @@ final class StatusTableViewController: LoopChartsTableViewController {
         }
     }
 
-    private func presentManualDoseEntry() {
-        let viewModel = ManualEntryDoseViewModel(delegate: loopManager)
+    /// After more than an hour with no pump, asks once whether insulin was taken another way.
+    private func askAboutOutsideInsulinIfNeeded() {
+        guard onscreen, presentedViewController == nil, let gapStart = deviceManager.pumpGap.unansweredSince else {
+            return
+        }
+
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        formatter.doesRelativeDateFormatting = true
+
+        let alert = UIAlertController(
+            title: NSLocalizedString("Insulin While No Pump Was Attached", comment: "Title of the alert asking about insulin taken while no pump was attached"),
+            message: String(format: NSLocalizedString("Loop has no record of insulin from %1$@ until the pump was attached. Did you take any insulin another way in that time, such as an injection?", comment: "Message of the alert asking about insulin taken while no pump was attached (1: date and time the pump was removed)"), formatter.string(from: gapStart)),
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: NSLocalizedString("No", comment: "Button title to answer that no insulin was taken while no pump was attached"), style: .cancel) { _ in
+            self.deviceManager.pumpGap.markAnswered()
+        })
+        alert.addAction(UIAlertAction(title: NSLocalizedString("Yes, Enter It", comment: "Button title to enter insulin taken while no pump was attached"), style: .default) { _ in
+            self.deviceManager.pumpGap.markAnswered()
+            self.presentManualDoseEntry(earliestDoseDate: gapStart)
+        })
+        present(alert, animated: true)
+    }
+
+    private func presentManualDoseEntry(earliestDoseDate: Date? = nil) {
+        let viewModel = ManualEntryDoseViewModel(delegate: loopManager, earliestDoseDate: earliestDoseDate)
         let manualEntryDoseView = ManualEntryDoseView(viewModel: viewModel)
         let hostingController = DismissibleHostingController(rootView: manualEntryDoseView, isModalInPresentation: false)
         let navigationWrapper = UINavigationController(rootViewController: hostingController)
@@ -2228,7 +2257,9 @@ extension StatusTableViewController: CompletionDelegate {
     func completionNotifyingDidComplete(_ object: CompletionNotifying) {
         if let vc = object as? UIViewController {
             if presentedViewController === vc {
-                dismiss(animated: true, completion: nil)
+                dismiss(animated: true) {
+                    self.askAboutOutsideInsulinIfNeeded()
+                }
             } else {
                 vc.dismiss(animated: true, completion: nil)
             }

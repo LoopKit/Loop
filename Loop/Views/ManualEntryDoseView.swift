@@ -146,11 +146,10 @@ struct ManualEntryDoseView: View {
         )
     }
     private var datePicker: some View {
-        // Allow 6 hours before & after due to longest DIA
         DatePicker(
             NSLocalizedString("Date", comment: "Date picker label"),
             selection: $viewModel.selectedDoseDate,
-            in: Date().addingTimeInterval(-.hours(6))...Date().addingTimeInterval(.hours(6)),
+            in: viewModel.selectableDoseDates,
             displayedComponents: [.date, .hourAndMinute]
         )
     }
