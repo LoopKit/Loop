@@ -1,0 +1,51 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Age" : {
+      "comment" : "Glance complication value: the reading's age"
+    },
+    "BG" : {
+      "comment" : "Glance complication value: glucose"
+    },
+    "Big BG" : {
+      "comment" : "Glance complication: the reading as large as the slot allows"
+    },
+    "COB" : {
+      "comment" : "Glance complication value: carbs on board"
+    },
+    "Eventual" : {
+      "comment" : "Glance complication value: eventual glucose"
+    },
+    "Glance" : {
+      "comment" : "Glance complication: every value of the glance"
+    },
+    "Glucose Graph" : {
+      "comment" : "Watch complication name: glucose chart"
+    },
+    "IOB" : {
+      "comment" : "Glance complication value: insulin on board"
+    },
+    "Loop Glance" : {
+      "comment" : "Watch complication name: values from the Sport glance"
+    },
+    "Loop Status" : {
+      "comment" : "Watch complication name: reading, trend and loop freshness"
+    },
+    "Override" : {
+      "comment" : "Glance complication value: active override"
+    },
+    "Temp" : {
+      "comment" : "Glance complication value: temp basal"
+    },
+    "The reading, with insulin, carbs, its age and more as the slot allows." : {
+      "comment" : "Watch complication description: the Sport glance"
+    },
+    "Your glucose over the last two hours and Loop's prediction." : {
+      "comment" : "Watch complication description: Glucose Graph"
+    },
+    "Your glucose, its trend and how recently Loop ran." : {
+      "comment" : "Watch complication description: Loop Status"
+    }
+  },
+  "version" : "1.1"
+}
