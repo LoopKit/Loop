@@ -76,7 +76,11 @@ public class InAppModalAlertScheduler {
 
     /// Timers don't count the time the phone is asleep. Moves them back to their due dates, so overdue alerts show now.
     func resyncPendingAlerts() {
+        let now = Date()
         for pending in alertsPending.values {
+            if pending.dueDate <= now {
+                log.default("Showing modal alert past its due date: %{public}@", String(describing: pending.alert.identifier))
+            }
             pending.timer.fireDate = pending.dueDate
         }
     }
