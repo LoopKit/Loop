@@ -361,6 +361,10 @@ extension ServicesManager: ServiceDelegate {
             analyticsServicesManager.didBolus(source: "Remote")
         } catch {
             NotificationManager.sendRemoteBolusFailureNotification(for: error, amountInUnits: amountInUnits)
+            if case PumpManagerError.uncertainDelivery = error {
+                // The bolus may have been delivered
+                await remoteDataServicesManager.performUpload(for: .dose)
+            }
             throw error
         }
     }
