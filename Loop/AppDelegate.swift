@@ -33,6 +33,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // The window is owned by the scene, so app manager initialization and launch are
         // deferred to `SceneDelegate.scene(_:willConnectTo:options:)`.
         self.launchOptions = launchOptions
+
+        // iOS stops the app if this happens after launch, and the scene can connect much later.
+        loopAppManager.registerBackgroundTasks()
+
         return true
     }
 
