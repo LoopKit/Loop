@@ -108,8 +108,6 @@ class LoopAppManager: NSObject {
             INPreferences.requestSiriAuthorization { _ in }
         }
 
-        registerBackgroundTasks()
-
         if FeatureFlags.remoteCommandsEnabled {
             DispatchQueue.main.async {
 #if targetEnvironment(simulator)
@@ -432,8 +430,19 @@ class LoopAppManager: NSObject {
 
     // MARK: - Background Tasks
 
-    private func registerBackgroundTasks() {
-        if DeviceDataManager.registerCriticalEventLogHistoricalExportBackgroundTask({ self.deviceDataManager?.handleCriticalEventLogHistoricalExportBackgroundTask($0) }) {
+    func registerBackgroundTasks() {
+        let registered = DeviceDataManager.registerCriticalEventLogHistoricalExportBackgroundTask { task in
+            // iOS can start the app only for this task, before there is a device data manager.
+            guard let deviceDataManager = self.deviceDataManager else {
+                self.log.error("Critical event log export task started before launch completed")
+                task.setTaskCompleted(success: false)
+                return
+            }
+            DispatchQueue.global(qos: .background).async {
+                deviceDataManager.handleCriticalEventLogHistoricalExportBackgroundTask(task)
+            }
+        }
+        if registered {
             log.debug("Critical event log export background task registered")
         } else {
             log.error("Critical event log export background task not registered")
