@@ -4958,7 +4958,8 @@ extension PodLoanPhoneControllerTests {
         let controller = makeController()
         let back = Date()
         readPod(controller, units: 0.55, at: back.addingTimeInterval(-.minutes(6)))
-        controller.pumpWasRemoved()
+        controller.notePump(isPresent: true)
+        controller.notePump(isPresent: false)
         XCTAssertNil(controller.ledgerLast)
         readPod(controller, units: 3.39, at: back.addingTimeInterval(-.minutes(5)))
         drainMainQueue()
@@ -4982,10 +4983,36 @@ extension PodLoanPhoneControllerTests {
         controller.pendingHandbackAudit = .init(epoch: controller.epoch, deliveredAtStart: 10,
                                                 windowStart: Date().addingTimeInterval(-.minutes(30)), expected: nil,
                                                 loanMinutes: 30, watchLatest: nil, flavor: .forceReclaim)
-        controller.pumpWasRemoved()
+        controller.notePump(isPresent: true)
+        controller.notePump(isPresent: false)
         XCTAssertNil(controller.pendingHandbackAudit)
         XCTAssertNil(controller.persisted.pendingForceAudit)
         XCTAssertNil(controller.ledgerLast)
+    }
+
+    /// The app starts before its saved pump is restored: no pump yet is not a pump removed, so the total and a
+    /// check still owed stay.
+    func testStartingBeforeThePumpIsRestoredKeepsTheInsulinCheck() throws {
+        _ = seizeCredentialOutstanding()
+        let controller = makeController()
+        readPod(controller, units: 10.0, at: Date().addingTimeInterval(-.minutes(5)))
+        let last = try XCTUnwrap(controller.ledgerLast)
+        controller.pendingHandbackAudit = .init(epoch: controller.epoch, deliveredAtStart: 10,
+                                                windowStart: Date().addingTimeInterval(-.minutes(30)), expected: nil,
+                                                loanMinutes: 30, watchLatest: nil, flavor: .forceReclaim)
+
+        let restarted = makeController()
+        restarted.notePump(isPresent: false)
+        XCTAssertEqual(restarted.ledgerLast, last)
+        XCTAssertNotNil(restarted.persisted.pendingForceAudit)
+        restarted.notePump(isPresent: true)
+        XCTAssertEqual(restarted.ledgerLast, last)
+        XCTAssertNotNil(restarted.pendingHandbackAudit)
+
+        // Removing it after that still counts.
+        restarted.notePump(isPresent: false)
+        XCTAssertNil(restarted.ledgerLast)
+        XCTAssertNil(restarted.persisted.pendingForceAudit)
     }
 
     /// The pump's report completes only once the reading's verdict is in the store, so the cycle the

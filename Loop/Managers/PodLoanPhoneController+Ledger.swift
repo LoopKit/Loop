@@ -118,9 +118,16 @@ extension PodLoanPhoneController {
         updateState { $0.ledger.last = .init(units: units, at: at) }
     }
 
+    /// Told at every pump change, and once as the app starts, before the saved pump is restored: only a pump
+    /// that was here in this run of the app can have been removed.
+    func notePump(isPresent: Bool) {
+        if pumpWasPresent, !isPresent { pumpWasRemoved() }
+        pumpWasPresent = isPresent
+    }
+
     /// The pump was removed. Its total says nothing about the next pump's, which can be higher: the next
     /// pump's first reading only opens a window, and a check still owed can no longer be made.
-    func pumpWasRemoved() {
+    private func pumpWasRemoved() {
         if ledgerLast != nil {
             PhoneLog.event("loan", "the pump was removed: the next pump's insulin check starts from its first reading")
             updateState { $0.ledger.last = nil }

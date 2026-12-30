@@ -400,6 +400,9 @@ final class PodLoanPhoneController {
     /// The pump's own name, for this phone's words about it.
     var pumpName: String { LoanControl.deviceName(deps.pumpManager()?.localizedTitle) }
 
+    /// Whether a pump was there at the last `notePump(isPresent:)`.
+    var pumpWasPresent = false
+
     /// Only the force-reclaim flavour persists.
     var pendingHandbackAudit: PendingHandbackAudit? {
         didSet {
