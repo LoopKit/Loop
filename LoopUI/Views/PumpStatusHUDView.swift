@@ -14,7 +14,9 @@ public final class PumpStatusHUDView: DeviceStatusHUDView, NibLoadable {
     
     @IBOutlet public weak var basalRateHUD: BasalRateHUDView!
     
-    @IBOutlet public weak var pumpManagerProvidedHUD: BaseHUDView!
+    /// The pump manager's own view, such as a reservoir level. Held strongly: while a status highlight is up it
+    /// is out of the stack, and nothing else keeps it.
+    @IBOutlet public var pumpManagerProvidedHUD: BaseHUDView?
         
     override public var orderPriority: HUDViewOrderPriority {
         return 3
@@ -69,7 +71,7 @@ public final class PumpStatusHUDView: DeviceStatusHUDView, NibLoadable {
                 parts.append(basalRateAccessibilityValue)
             }
             
-            if let pumpManagerProvidedAccessibilityValue = pumpManagerProvidedHUD.accessibilityValue {
+            if let pumpManagerProvidedAccessibilityValue = pumpManagerProvidedHUD?.accessibilityValue {
                 parts.append(pumpManagerProvidedAccessibilityValue)
             }
             accessibilityValue = parts.joined(separator: ", ")
@@ -97,15 +99,16 @@ public final class PumpStatusHUDView: DeviceStatusHUDView, NibLoadable {
         
         statusStackView.removeArrangedSubview(pumpManagerProvidedHUD)
         pumpManagerProvidedHUD.removeFromSuperview()
+        self.pumpManagerProvidedHUD = nil
     }
     
     public func addPumpManagerProvidedHUDView(_ pumpManagerProvidedHUD: BaseHUDView) {
         self.pumpManagerProvidedHUD = pumpManagerProvidedHUD
         guard !isStatusHighlightDisplayed else {
-            self.pumpManagerProvidedHUD.isHidden = true
+            pumpManagerProvidedHUD.isHidden = true
             return
         }
-        statusStackView.addArrangedSubview(self.pumpManagerProvidedHUD)
+        statusStackView.addArrangedSubview(pumpManagerProvidedHUD)
     }
     
     private var isStatusHighlightDisplayed: Bool {

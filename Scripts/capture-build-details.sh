@@ -63,7 +63,7 @@ if [ -e .git ]; then
 fi
 
 plutil -replace com-loopkit-Loop-srcroot -string "${PWD}" "${info_plist_path}"
-plutil -replace com-loopkit-Loop-build-date -string "$(date)" "${info_plist_path}"
+plutil -replace com-loopkit-Loop-build-date -date "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "${info_plist_path}"
 plutil -replace com-loopkit-Loop-xcode-version -string "${xcode_build_version}" "${info_plist_path}"
 
 # Determine the provisioning profile path

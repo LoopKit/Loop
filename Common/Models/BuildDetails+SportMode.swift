@@ -17,10 +17,12 @@ extension BuildDetails {
             ?? (dict["com-loopkit-LoopWorkspace-git-revision"] as? String)
             ?? gitRevision
         guard let sha else { return "sha?" }
-        // "Wed Aug 19 15:59:38 EDT 2026" -> "Aug19 15:59".
-        let parts = (dict["com-loopkit-Loop-build-date"] as? String)?
-            .split(separator: " ").map(String.init) ?? []
-        let stamp = parts.count >= 4 ? " \(parts[1])\(parts[2]) \(parts[3].prefix(5))" : ""
+        // "Aug19 15:59Z": in UTC, so both devices write it the same wherever they are.
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "MMMd HH:mm'Z'"
+        let stamp = buildDate.map { " " + formatter.string(from: $0) } ?? ""
         return sha + stamp
     }
 }
