@@ -29,9 +29,17 @@ enum WatchAlertPresenter {
         requestIdentifier.hasPrefix(requestPrefix)
     }
 
+    static func isWatchAlert(_ requestIdentifier: String, from managerIdentifier: String) -> Bool {
+        requestIdentifier.hasPrefix(Self.requestIdentifier(for: .init(managerIdentifier: managerIdentifier, alertIdentifier: "")))
+    }
+
     /// Uses `backgroundContent`; a `.repeating` trigger becomes a repeating notification. `category` is for an
     /// alert that offers more than Open.
     static func present(_ alert: LoopKit.Alert, category: String? = nil) {
+        add(request(for: alert, category: category))
+    }
+
+    static func request(for alert: LoopKit.Alert, category: String? = nil) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = alert.backgroundContent.title
         content.body = alert.backgroundContent.body
@@ -58,12 +66,20 @@ enum WatchAlertPresenter {
             trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(60, repeatInterval), repeats: true)
         }
 
-        add(UNNotificationRequest(identifier: requestIdentifier(for: alert.identifier), content: content, trigger: trigger))
+        return UNNotificationRequest(identifier: requestIdentifier(for: alert.identifier), content: content, trigger: trigger)
     }
 
     /// Withdraws a pending or delivered alert when the condition clears.
     static func retract(_ identifier: LoopKit.Alert.Identifier) {
         remove([requestIdentifier(for: identifier)])
+    }
+
+    /// Withdraws every pending or delivered alert of one manager, whichever run of the app posted it.
+    static func retractAll(from managerIdentifier: String) async {
+        let center = UNUserNotificationCenter.current()
+        let posted = await center.pendingNotificationRequests().map(\.identifier)
+            + center.deliveredNotifications().map(\.request.identifier)
+        remove(posted.filter { isWatchAlert($0, from: managerIdentifier) })
     }
 
     // MARK: - Acknowledgement
