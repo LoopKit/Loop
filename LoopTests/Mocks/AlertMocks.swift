@@ -46,16 +46,24 @@ class MockModalAlertScheduler: InAppModalAlertScheduler {
 }
 
 class MockUserNotificationAlertScheduler: UserNotificationAlertScheduler {
+    enum Action: Equatable {
+        case schedule(Alert.Identifier)
+        case unschedule(Alert.Identifier)
+    }
+    var actions: [Action] = []
+
     var scheduledAlert: Alert?
     var muted: Bool?
 
     override func scheduleAlert(_ alert: Alert, muted: Bool) {
         scheduledAlert = alert
         self.muted = muted
+        actions.append(.schedule(alert.identifier))
     }
     var unscheduledAlertIdentifier: Alert.Identifier?
     override func unscheduleAlert(identifier: Alert.Identifier) {
         unscheduledAlertIdentifier = identifier
+        actions.append(.unschedule(identifier))
     }
 }
 

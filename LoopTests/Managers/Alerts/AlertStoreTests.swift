@@ -127,6 +127,29 @@ class AlertStoreTests: XCTestCase {
         self.assertEqual([self.alert1, self.alert1], storedAlerts)
     }
 
+    func testRecordIssuedAgainReplacesADelayedAlertThatHasNotShown() async throws {
+        await alertStore.recordIssued(alert: delayedAlert, at: Self.historicDate)
+        await alertStore.recordIssued(alert: delayedAlert, at: Self.historicDate + Self.delayedAlertDelay / 2)
+        let storedAlerts = try await alertStore.fetch(identifier: Self.delayedAlertIdentifier)
+        XCTAssertEqual([Self.historicDate + Self.delayedAlertDelay / 2], storedAlerts.map { $0.issuedDate })
+    }
+
+    func testRecordIssuedAgainKeepsADelayedAlertThatHasShown() async throws {
+        await alertStore.recordIssued(alert: delayedAlert, at: Self.historicDate)
+        await alertStore.recordIssued(alert: delayedAlert, at: Self.historicDate + Self.delayedAlertDelay * 2)
+        let storedAlerts = try await alertStore.fetch(identifier: Self.delayedAlertIdentifier)
+        XCTAssertEqual(2, storedAlerts.count)
+        XCTAssertNil(storedAlerts.first?.retractedDate)
+    }
+
+    func testRecordIssuedAgainRetractsTheEarlierRepeatingAlert() async throws {
+        await alertStore.recordIssued(alert: repeatingAlert, at: Self.historicDate)
+        let reissueDate = Self.historicDate + Self.repeatingAlertDelay * 3
+        await alertStore.recordIssued(alert: repeatingAlert, at: reissueDate)
+        let storedAlerts = try await alertStore.fetch(identifier: Self.repeatingAlertIdentifier)
+        XCTAssertEqual([reissueDate, nil], storedAlerts.sorted { $0.issuedDate < $1.issuedDate }.map { $0.retractedDate })
+    }
+
     func testLookupRecentReturnsMostRecentFirst() async throws {
         let now = Self.historicDate
         await alertStore.recordIssued(alert: alert1, at: now.addingTimeInterval(-120))

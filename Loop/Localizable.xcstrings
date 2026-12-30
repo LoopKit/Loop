@@ -5634,6 +5634,18 @@
         }
       }
     },
+    "Add Item" : {
+      "comment" : "Label for the menu to add a Lock Screen / CarPlay display item",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Item"
+          }
+        }
+      }
+    },
     "Add item to bottom row" : {
       "comment" : "Title for Add item",
       "extractionState" : "stale",
