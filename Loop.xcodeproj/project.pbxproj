@@ -3645,6 +3645,7 @@
 			files = (
 			);
 			inputFileListPaths = (
+				"$(LOOP_PLUGIN_INPUT_FILE_LIST)",
 			);
 			inputPaths = (
 			);
