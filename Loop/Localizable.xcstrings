@@ -923,6 +923,9 @@
         }
       }
     },
+    "%@ Deactivated on the Watch" : {
+      "comment" : "Phone notice title: the looper deactivated the failed device on the watch (1: the pump manager's title)"
+    },
     "%@ of insulin" : {
 
     },
@@ -1563,6 +1566,12 @@
         }
       }
     },
+    "%.2f U booked as a bolus because the watch's records haven't arrived. Its records replace this when the watch is back." : {
+      "comment" : "Phone notice body: insulin booked as an estimate because the watch's records haven't arrived (1: units)"
+    },
+    "%.2f U booked as a bolus: insulin the iPhone didn't record, probably from Sport Mode started on the watch. The watch's records replace it when it's back." : {
+      "comment" : "Phone notice body: insulin the phone didn't record, booked as an estimate (1: units)"
+    },
     "%1$@ %2$@" : {
       "comment" : "Format string combining carb entry quantity and absorption time emoji",
       "localizations" : {
@@ -1980,6 +1989,9 @@
     },
     "%1$@ cannot turn your iPhone's volume up for you. Make sure your volume is turned up — especially overnight — or you may not hear urgent alarms. The Mute All App Sounds feature also silences these alarms while it is active." : {
       "comment" : "Critical alert audio fallback callout message (1: app name)"
+    },
+    "%1$@ delivered %2$.2f U more than the watch recorded. It isn't in insulin on board. Please send a Loop Report." : {
+      "comment" : "Phone notice body: unexplained insulin after Sport Mode (1: the pump manager's title) (2: units)"
     },
     "%1$@ has been active for more than 24 hours. Make sure you still want it enabled, or turn it off in the app." : {
       "comment" : "Active preset reminder alert background body. (1: preset name)"
@@ -2425,6 +2437,9 @@
           }
         }
       }
+    },
+    "%1$@ U is still booked as a bolus at %2$@. The watch's records replace it when it's back." : {
+      "comment" : "Phone reminder body while an unexplained gap bolus stands (1: units, 2: time booked)"
     },
     "%1$@ U left" : {
       "comment" : "Low reservoir alert format string. (1: Number of units remaining)",
@@ -7944,6 +7959,18 @@
     "Apple Health" : {
       "comment" : "Apple Health settings button text\nTitle of the Apple Health access screen"
     },
+    "Apple Watch Is in Control" : {
+      "comment" : "Title of the reclaim prompt when tapping the pump tile during a loan"
+    },
+    "Apple Watch is in control. Tap to take back." : {
+      "comment" : "The subtitle of the banner indicating the pod is controlled by the watch"
+    },
+    "Apple Watch is running the loop. %1$@ on this phone will resume automation when Sport Mode ends." : {
+      "comment" : "message when the pod is loaned to the watch (1: app name)"
+    },
+    "Apple Watch isn't answering. Tap to take back control." : {
+      "comment" : "The subtitle of the banner when the pod shows the watch ran it and the watch does not answer"
+    },
     "Are you sure you want to delete all history entries?" : {
       "comment" : "Action sheet confirmation message for pump history deletion",
       "localizations" : {
@@ -9892,6 +9919,12 @@
         }
       }
     },
+    "Bolus Not Delivered" : {
+      "comment" : "Notification title when a bolus is refused because the pod is on loan"
+    },
+    "Bolus on the watch instead. %1$@ U wasn't delivered." : {
+      "comment" : "Notification body when a bolus is refused because the pod is on loan (1: units)"
+    },
     "Bolus Recommendation Updated" : {
       "comment" : "Alert title for an updated bolus recommendation",
       "localizations" : {
@@ -10516,7 +10549,7 @@
       "comment" : "Focus modes section title (1: app name)"
     },
     "Cancel" : {
-      "comment" : "Button label for cancel\nButton text to cancel\nCancel button for reset loop alert\nCancel export button title\nThe title of the cancel action in an action sheet\nThe title of the cancel button in the plugin picker",
+      "comment" : "Button label for cancel\nButton text to cancel\nCancel export button title\nCancel the reclaim prompt\nThe title of the cancel action in an action sheet\nThe title of the cancel button in the plugin picker",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -13523,6 +13556,9 @@
     "Congratulations! You've finished the Presets training." : {
 
     },
+    "Connecting…" : {
+      "comment" : "Title text for the pump tile while a take-back waits for the pod's link"
+    },
     "Consider an exercise you do regularly and think about how hard you push yourself." : {
 
     },
@@ -13969,6 +14005,9 @@
           }
         }
       }
+    },
+    "Couldn't Reach %@" : {
+      "comment" : "Phone notice title when a take-back found the pod out of reach (1: the pump manager's title)"
     },
     "Create new presets" : {
 
@@ -18601,6 +18640,9 @@
         }
       }
     },
+    "Estimated Insulin Still Booked" : {
+      "comment" : "Phone reminder title while an unexplained gap bolus stands"
+    },
     "Event" : {
 
     },
@@ -21219,6 +21261,12 @@
     "grams" : {
 
     },
+    "Handing over to Apple Watch…" : {
+      "comment" : "The subtitle of the banner while the watch is taking over the pod"
+    },
+    "Handing over…" : {
+      "comment" : "Title text for the pump tile while the pod is being handed over to the watch"
+    },
     "HARDWARE SOUNDS" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -22452,6 +22500,9 @@
         }
       }
     },
+    "Insulin and carbs as of %@" : {
+      "comment" : "Banner line during a loan: the phone has every insulin and carb record made by this time (1: time)"
+    },
     "Insulin Automation" : {
       "comment" : "Closed loop settings button descriptive text"
     },
@@ -22582,6 +22633,15 @@
     },
     "Insulin Delivery Log" : {
 
+    },
+    "Insulin delivery stopped." : {
+      "comment" : "Phone notice body when the watch reports a pump failure during a loan and the pump's driver raised no alert for it"
+    },
+    "Insulin delivery stopped. Change Pod now." : {
+      "comment" : "Phone notice body when the watch reports a pod fault during a loan (the pod's own alarm text)"
+    },
+    "Insulin Estimated After Sport Mode" : {
+      "comment" : "Phone notice title: insulin the watch's missing records would explain is booked as an estimate"
     },
     "Insulin Event" : {
 
@@ -22717,6 +22777,12 @@
           }
         }
       }
+    },
+    "Insulin Not Checked After Sport Mode" : {
+      "comment" : "Phone notice title when a watch session's insulin could not be verified after reclaim"
+    },
+    "Insulin On Board May Be Overstated" : {
+      "comment" : "Phone notice title: the records claim more insulin than the pod delivered"
     },
     "Insulin Pump" : {
       "comment" : "Descriptive text for Insulin Pump",
@@ -23140,6 +23206,9 @@
           }
         }
       }
+    },
+    "Insulin on board may be %.2f U high until the watch's records arrive. Loop will dose cautiously meanwhile." : {
+      "comment" : "Phone notice body: insulin on board may be high until the watch's records arrive (1: units)"
     },
     "Integral Retrospective Correction" : {
       "comment" : "Title for integral retrospective correction experiment description\nTitle of integral retrospective correction experiment",
@@ -23920,6 +23989,9 @@
     },
     "iOS Permissions and Mute All App Sounds" : {
       "comment" : "Alert Permissions descriptive text"
+    },
+    "iPhone Can't Reach %@" : {
+      "comment" : "Phone notice title: the phone has the pod again after Sport Mode and has not reached it for five minutes (1: the pump manager's title)"
     },
     "ISF" : {
 
@@ -25087,6 +25159,9 @@
           }
         }
       }
+    },
+    "Loop can't read a message from the watch. The iPhone and watch apps may be on different versions." : {
+      "comment" : "Phone notice body when a loan message cannot be decoded"
     },
     "Loop Crashed" : {
       "comment" : "Title for crash recovery alert",
@@ -28389,6 +28464,9 @@
         }
       }
     },
+    "Nobody is looping. Start Sport Mode again to resume looping." : {
+      "comment" : "Phone notice body: the phone has the pod again after Sport Mode and has not reached it for five minutes"
+    },
     "None" : {
       "comment" : "Indicates no favorite food is selected",
       "localizations" : {
@@ -28528,6 +28606,9 @@
     },
     "Not Set" : {
       "comment" : "Health sharing status: not determined"
+    },
+    "Not using Sport Mode? Open Loop and tap its banner to take back control. The watch isn't answering." : {
+      "comment" : "Phone notice body: the phone stays off the pod; the looper can take it back"
     },
     "Notification Delivery" : {
       "comment" : "Notification Delivery Status text",
@@ -29222,7 +29303,7 @@
       }
     },
     "OK" : {
-      "comment" : "Alert acknowledgment OK button\nCritical Alert permissions disabled alert button\nDefault action for alert when alert acknowledgment fails\nDismiss the pod-settling notice\nLabel for acknowledging the preset has been active for 24 hours\nNotifications permissions disabled alert button\nText for ok action on notification of upcoming TestFlight expiration\nText for ok action on notification of upcoming profile expiration\nThe title of the notification action to acknowledge a device alert",
+      "comment" : "Acknowledge button on a glucose alert\nAcknowledge button on a test glucose alert\nAlert acknowledgment OK button\nCritical Alert permissions disabled alert button\nDefault action for alert when alert acknowledgment fails\nDismiss the pod-settling notice\nLabel for acknowledging the preset has been active for 24 hours\nNotifications permissions disabled alert button\nText for ok action on notification of upcoming TestFlight expiration\nText for ok action on notification of upcoming profile expiration\nThe title of the notification action to acknowledge a device alert",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -29514,6 +29595,9 @@
     "on until turned off" : {
       "comment" : "The format for the description of an indefinite custom preset end date"
     },
+    "On Watch" : {
+      "comment" : "Title text for the pump tile while the pod is loaned to the watch"
+    },
     "Once saved, Omar’s new preset will display in his Presets lists." : {
 
     },
@@ -29523,6 +29607,9 @@
     "Open iOS Settings" : {
       "comment" : "A button that opens the iOS settings app.",
       "isCommentAutoGenerated" : true
+    },
+    "Open Loop to take back control. Usually the watch missed glucose readings." : {
+      "comment" : "Phone notice body: the watch may not be looping; the looper can take the pod back"
     },
     "Optional Algorithm Changes" : {
       "comment" : "Subtitle for the Algorithm Experiments settings row"
@@ -29659,6 +29746,9 @@
     "Overview" : {
 
     },
+    "Pair a new one to resume insulin delivery." : {
+      "comment" : "Phone notice body: the looper deactivated the failed device on the watch"
+    },
     "Paloma Porpoise sees her glucose is running higher than usual. She creates a preset to help manage her glucose while she is sick." : {
 
     },
@@ -29673,6 +29763,9 @@
     },
     "Pay attention to your insulin needs before and after exercising, playing sports, or doing unusually hard physical labor." : {
 
+    },
+    "Pending…" : {
+      "comment" : "Active insulin on the status screen while the insulin given during Sport Mode is still being counted"
     },
     "Performance History" : {
       "comment" : "The title of the view that shows the user's preset performance history.",
@@ -32671,6 +32764,9 @@
     "Recommended: " : {
 
     },
+    "Reconnecting to %@" : {
+      "comment" : "Title shown when the phone owns the pod but its connection is not re-established (1: the pump manager's title)"
+    },
     "References" : {
       "comment" : "A heading for a list of references.",
       "isCommentAutoGenerated" : true
@@ -34879,6 +34975,15 @@
     "Sound" : {
 
     },
+    "Sport Mode Active" : {
+      "comment" : "The title of the banner indicating the pod is controlled by the watch\ntitle for when the watch is running the loop"
+    },
+    "Sport Mode Didn't Start" : {
+      "comment" : "Phone notice title: a grant the watch never confirmed"
+    },
+    "Sport Mode Probably Active" : {
+      "comment" : "The title of the banner when the pod shows the watch ran it and the watch does not answer"
+    },
     "Stable Glucose" : {
 
     },
@@ -35431,6 +35536,18 @@
           }
         }
       }
+    },
+    "Take Back" : {
+      "comment" : "Button to reclaim the pod from the watch"
+    },
+    "Take back control on this iPhone? Sport Mode on the watch will end." : {
+      "comment" : "Message of the reclaim prompt"
+    },
+    "Taking back control…" : {
+      "comment" : "The subtitle of the banner while the phone is reclaiming the pod"
+    },
+    "Taking back…" : {
+      "comment" : "Title text for the pump tile while the pod is coming back from the watch"
     },
     "Tap “Apps”." : {
       "comment" : "Focus modes step 3"
@@ -36717,6 +36834,9 @@
     "The exercise may not be vigorous enough to produce these results" : {
 
     },
+    "The iPhone couldn't check the insulin the watch gave. Some may be missing from insulin on board. Please send a Loop Report." : {
+      "comment" : "Phone notice when a watch session's insulin could not be verified after reclaim"
+    },
     "The legacy model used by Loop, allowing customization of action duration." : {
       "comment" : "Subtitle description of Walsh insulin model setting",
       "extractionState" : "manual",
@@ -37328,6 +37448,24 @@
     "The sound played when this alarm fires." : {
 
     },
+    "The watch is still looping. To end, turn on iPhone Bluetooth and tap End again." : {
+      "comment" : "Hand-back refused: shown on the watch glance"
+    },
+    "The watch is still looping. Try again." : {
+      "comment" : "Phone notice body when a take-back found the pod out of reach"
+    },
+    "The watch recorded %1$.2f U more than %2$@ delivered. Loop may dose cautiously for a few hours. Please send a Loop Report." : {
+      "comment" : "Phone notice body: the watch's records claim more insulin than the pod delivered (1: units) (2: the pump manager's title)"
+    },
+    "The watch's records arrived. Insulin on board is exact again." : {
+      "comment" : "Notice: the watch's late records corrected an overstated insulin on board"
+    },
+    "The watch's records replaced the estimated %.2f U. Insulin on board is exact again." : {
+      "comment" : "Phone notice body: the watch's records replaced an estimate (1: units)"
+    },
+    "The watch's records replaced the estimated %.2f U. Loop now doses with the watch's insulin and carbs." : {
+      "comment" : "Phone notice body: the watch's records, with carbs, replaced an estimate (1: units)"
+    },
     "Therapy Settings" : {
       "comment" : "Title text for button to Therapy Settings",
       "localizations" : {
@@ -37434,6 +37572,12 @@
     },
     "This dose still has active insulin. Deleting it may cause Loop to make up for the reduced active insulin by dosing more." : {
       "comment" : "Warning when deleting a Loop-recorded dose that still has active insulin"
+    },
+    "This iPhone is still in control and looping." : {
+      "comment" : "Phone notice body: a grant the watch never confirmed"
+    },
+    "This iPhone is taking over. Insulin the watch gave is counted." : {
+      "comment" : "Phone notice body: the phone takes the pod back from a silent watch"
     },
     "This is the development version of Loop, built from the dev branch. Any updates on this branch may contain new, untested features, and may be unsafe. If you are not a tester, please do not use this branch, and switch to main." : {
       "comment" : "Body of the warning shown at launch on development builds",
@@ -37938,6 +38082,9 @@
           }
         }
       }
+    },
+    "Try again in a few seconds. Sport Mode has ended." : {
+      "comment" : "Message shown while the phone is re-establishing the pod connection after a reclaim"
     },
     "Turn off the volume on your iOS device or add %1$@ as an allowed app to each Focus Mode. Time Sensitive and Critical Alerts will still sound, but non-Critical Alerts will be silenced." : {
       "comment" : "Description text for temporarily silencing non-critical alerts (1: app name)",
@@ -38703,6 +38850,9 @@
           }
         }
       }
+    },
+    "Unexplained Insulin" : {
+      "comment" : "Phone notice title: after Sport Mode the pod delivered more than the watch recorded"
     },
     "Unknown" : {
       "comment" : "Event title displayed when StoredPumpEvent.title is not set\nHealth sharing status: unknown\nThe default description to use when an entry has no dose description\nresult when time cannot be formatted",
@@ -40102,6 +40252,9 @@
         }
       }
     },
+    "Wait for the Bolus" : {
+      "comment" : "Phone notice title when a take-back found the watch's bolus still being given"
+    },
     "Walking" : {
 
     },
@@ -40355,6 +40508,21 @@
           }
         }
       }
+    },
+    "Watch May Not Be Looping" : {
+      "comment" : "Phone notice title: the watch has not reported and did not answer, and the phone could loop"
+    },
+    "Watch Message Unreadable" : {
+      "comment" : "Phone notice title when a loan message cannot be decoded"
+    },
+    "Watch Not Looping" : {
+      "comment" : "Phone notice title: the watch did not answer, or cannot reach the pod, and the phone is taking the pod back"
+    },
+    "Watch Probably Looping" : {
+      "comment" : "Phone notice title: the pod shows the watch ran it, and the watch does not answer"
+    },
+    "Watch Records Recovered" : {
+      "comment" : "Phone notice title: the watch's records arrived and replaced an estimate"
     },
     "What are examples of Critical Alerts and Time Sensitive Notifications?" : {
 
