@@ -791,6 +791,21 @@ extension RemoteDataServicesManager: RemoteDataServiceDelegate {
     func fetchDeviceLogs(startDate: Date, endDate: Date) async throws -> [StoredDeviceLogEntry] {
         return try await deviceLog.fetch(startDate: startDate, endDate: endDate)
     }
+
+    func getBoluses(start: Date) async throws -> [DoseEntry] {
+        try await doseStore.getBoluses(start: start)
+    }
+
+    func getCarbEntries(start: Date) async throws -> [StoredCarbEntry] {
+        try await carbStore.getCarbEntries(start: start)
+    }
+
+    func bolusInProgress() async throws -> DoseEntry? {
+        guard let delegate else {
+            throw RemoteActionUnsupportedError()
+        }
+        return await delegate.bolusInProgress()
+    }
 }
 
 //Remote Commands
@@ -826,6 +841,8 @@ extension RemoteDataServicesManager: UploadEventListener { }
 
 protocol RemoteDataServicesManagerDelegate: AnyObject {
     var shouldSyncGlucoseToRemoteService: Bool { get }
+    /// The bolus the pump reports as in progress, with the metadata Loop stored for it
+    func bolusInProgress() async -> DoseEntry?
 }
 
 

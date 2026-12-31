@@ -821,12 +821,18 @@ extension DeviceDataManager {
         metadata.activationType = activationType
         let doseId = await newDoseId(for: metadata)
 
+        // A remote command reports the pump's error, uncertain delivery included, to its sender and sends its own failure notification
+        let isRemote = metadata.origin == .remote
+
         do {
             try await pumpManager.enactBolus(doseId: doseId, units: units, activationType: activationType)
         } catch PumpManagerError.uncertainDelivery {
-            // Treated as delivered: no failure notification, and callers record the bolus.
+            // Treated as delivered: no failure notification, and callers record the bolus. A remote command also reports it to its sender.
+            if isRemote {
+                throw PumpManagerError.uncertainDelivery
+            }
         } catch {
-            if !activationType.isAutomatic, let error = error as? PumpManagerError {
+            if !activationType.isAutomatic, !isRemote, let error = error as? PumpManagerError {
                 do {
                     try await NotificationManager.sendBolusFailureNotification(for: error, units: units, at: Date(), decisionId: metadata.decisionId, activationType: activationType)
                 } catch {
@@ -1380,6 +1386,20 @@ extension DeviceDataManager : RemoteDataServicesManagerDelegate {
             return true
         }
         return cgmManager.shouldSyncToRemoteService
+    }
+
+    func bolusInProgress() async -> DoseEntry? {
+        guard case .inProgress(var dose) = bolusState else {
+            return nil
+        }
+        if dose.metadata == nil, let doseId = dose.doseId {
+            do {
+                dose.metadata = try await doseMetadataStore.metadata(for: doseId)
+            } catch {
+                log.error("Unable to read metadata for dose %{public}@: %{public}@", doseId.uuidString, String(describing: error))
+            }
+        }
+        return dose
     }
 }
 
