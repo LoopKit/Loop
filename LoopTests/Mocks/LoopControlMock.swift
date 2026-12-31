@@ -27,7 +27,10 @@ class LoopControlMock: LoopControl {
         cancelExpectation?.fulfill()
     }    
 
-    func loop() async {
+    @MainActor var loopCount = 0
+
+    @MainActor func loop() async {
+        loopCount += 1
     }
 
 }
