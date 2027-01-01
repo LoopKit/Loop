@@ -1066,7 +1066,9 @@ struct DoseDetailsScreen: View {
                 fact(NSLocalizedString("Your schedule", comment: "Dose details row: the scheduled basal rate at the time"), LoopFormat.rate(scheduled))
             }
         } else if !isSuspend {
-            fact(NSLocalizedString("Asked for", comment: "Dose details row: units the pump was asked to give"), LoopFormat.doseUnits(dose.programmedUnits))
+            if !dose.manuallyEntered {
+                fact(NSLocalizedString("Asked for", comment: "Dose details row: units the pump was asked to give"), LoopFormat.doseUnits(dose.programmedUnits))
+            }
             if let recommended = event?.recommendedUnits {
                 fact(NSLocalizedString("Loop recommended", comment: "Dose details row: units Loop recommended before the person gave the bolus"), LoopFormat.doseUnits(recommended))
             }
