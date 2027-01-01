@@ -22,10 +22,11 @@ enum LoopDesign {
         // Grounds
         static let surface = Color(uiColor: .systemGroupedBackground)
         static let surfaceRaised = Color(uiColor: .secondarySystemGroupedBackground)
-        static let surfaceSunken = Color(uiColor: .systemGray5)
+        /// One step further from the card in a dark sheet, where iOS lifts cards to the grey this is on a page.
+        static let surfaceSunken = Color(uiColor: recessed)
         static let controlThumb = Color("control-thumb")
         static let separator = Color(uiColor: .opaqueSeparator)
-        static let grid = Color(uiColor: .systemGray5)
+        static let grid = Color(uiColor: recessed)
 
         // Text
         static let ink = Color(uiColor: .label)
@@ -33,6 +34,9 @@ enum LoopDesign {
         static let accent = Color("accent")
         static let accentInk = Color("accent-ink")
         static let onFill = Color.black
+        private static let recessed = UIColor { traits in
+            traits.userInterfaceStyle == .dark && traits.userInterfaceLevel == .elevated ? .systemGray4 : .systemGray5
+        }
 
         // Quantities
         static let glucose = Color("glucose")

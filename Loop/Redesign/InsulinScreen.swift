@@ -499,7 +499,7 @@ struct InsulinScreen: View {
 
     private var plan: String? {
         now.scheduledBasalRate.map { rate in
-            if let preset = now.overrideName, rate != now.programmedBasalRate {
+            if let preset = now.preset?.createPreset().name, rate != now.programmedBasalRate {
                 return String(format: NSLocalizedString("Your schedule with %1$@ on is %2$@.", comment: "Insulin screen: the basal rate a preset changes the schedule to. (1: preset name; 2: rate, e.g. 0.65 U/h)"), preset, LoopFormat.rate(rate))
             }
             return String(format: NSLocalizedString("Your schedule is %1$@.", comment: "Insulin screen: the scheduled basal rate at the moment. (1: rate, e.g. 1.25 U/h)"), LoopFormat.rate(rate))

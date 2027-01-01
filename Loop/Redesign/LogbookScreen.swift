@@ -166,15 +166,16 @@ final class LogbookModel: ObservableObject {
                 var parts = [carb.createdByLoop ? sourceManual : NSLocalizedString("Health", comment: "Logbook carb row detail: the entry came from Apple Health")]
                 if let food = carb.foodType, !food.isEmpty { parts.append(food) }
                 if let hours = carb.absorptionHours { parts.append(String(format: NSLocalizedString("absorbs over %1$@ h", comment: "Logbook carb row detail: carb absorption time in hours. (1: hours, e.g. 3 or 2.5)"), hours.formatted(.number.precision(.fractionLength(0...1))))) }
-                let editable = carb.createdByLoop && provider.allowsCarbEditing ? carb.entry : nil
+                let ownEntry = carb.createdByLoop && provider.allowsCarbEditing ? carb.entry : nil
                 entries.append(LogEntry(
                     id: "carbs-\(carb.id)", date: carb.date,
                     title: NSLocalizedString("Carbs", comment: "Logbook row title: a carb entry"), subtitle: joined(parts),
                     amount: LoopFormat.grams(carb.grams), amountColor: P.carbsInk,
                     detail: LoopFormat.time(carb.date),
                     icon: "fork.knife", iconStyle: .solid(P.carbs), filters: [.carbs],
-                    edit: editable,
-                    delete: canDelete ? editable.map { .deleteCarbs($0) } : nil))
+                    // Older entries can only be deleted, as in carbs on board: editing one leads on to a bolus.
+                    edit: ownEntry.flatMap { $0.isInEntryWindow() ? $0 : nil },
+                    delete: canDelete ? ownEntry.map { .deleteCarbs($0) } : nil))
             }
 
             let segments = history.basal.compactMap { $0.clamped(to: day) }

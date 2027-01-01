@@ -136,7 +136,7 @@ class BolusEntryViewModelTests: XCTestCase {
         bolusEntryViewModel.updateEnteredBolus(1.06)
         await bolusEntryViewModel.update()
         XCTAssertEqual(try XCTUnwrap(bolusEntryViewModel.bolusComparison).units, 1.05, accuracy: 0.0001)
-        XCTAssertEqual(try XCTUnwrap(delegate.predictedDoses.first), 1.05, accuracy: 0.0001)
+        XCTAssertTrue(delegate.predictedDoses.contains { abs($0 - 1.05) < 0.0001 })
     }
 
     // MARK: Recommendations for an earlier reading

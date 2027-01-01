@@ -121,20 +121,33 @@ struct SettingsView: View {
                 Group {
                     switch sheet {
                     case .presets:
-                        // REDESIGN: the one place Settings opens Presets.
                         if let carbStore = viewModel.deviceManager?.carbStore, let doseStore = viewModel.deviceManager?.doseStore, let glucoseStore = viewModel.deviceManager?.glucoseStore {
-                            PresetsView(
-                                roundBasalRate: viewModel.deliveryDelegate?.roundBasalRate,
-                                carbStore: carbStore,
-                                doseStore: doseStore,
-                                glucoseStore: glucoseStore,
-                                trainingContent: viewModel.availableSupports.flatMap({ $0.trainingMedia(for: .presets) }),
-                                automationHistory: { viewModel.delegate?.automationHistory ?? [] }
-                            )
+                            if LoopInterfacePreference.useRedesign {
+                                PresetsScreen(
+                                    roundBasalRate: viewModel.deliveryDelegate?.roundBasalRate,
+                                    carbStore: carbStore,
+                                    doseStore: doseStore,
+                                    glucoseStore: glucoseStore,
+                                    trainingContent: viewModel.availableSupports.flatMap({ $0.trainingMedia(for: .presets) }),
+                                    automationHistory: { viewModel.delegate?.automationHistory ?? [] }
+                                )
+                            } else {
+                                PresetsView(
+                                    roundBasalRate: viewModel.deliveryDelegate?.roundBasalRate,
+                                    carbStore: carbStore,
+                                    doseStore: doseStore,
+                                    glucoseStore: glucoseStore,
+                                    trainingContent: viewModel.availableSupports.flatMap({ $0.trainingMedia(for: .presets) }),
+                                    automationHistory: { viewModel.delegate?.automationHistory ?? [] }
+                                )
+                            }
                         }
                     case .favoriteFoods:
-                        // REDESIGN: the one place Settings opens Favorite Foods.
-                        FavoriteFoodsView(insightsDelegate: viewModel.favoriteFoodInsightsDelegate)
+                        if LoopInterfacePreference.useRedesign {
+                            FoodsScreen(insightsDelegate: viewModel.favoriteFoodInsightsDelegate)
+                        } else {
+                            FavoriteFoodsView(insightsDelegate: viewModel.favoriteFoodInsightsDelegate)
+                        }
                     }
                 }
                 .environmentObject(displayGlucosePreference)

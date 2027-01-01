@@ -13,6 +13,15 @@
     " -" : {
 
     },
+    "%1$@ absorbed" : {
+      "comment" : "Carbs on board screen: how much of a meal has been absorbed. (1: amount, e.g. 18 g)"
+    },
+    "%1$@ absorbed in %2$@, entered as %3$@" : {
+      "comment" : "Carbs on board screen: a finished meal. (1: amount absorbed, e.g. 44 g; 2: how long it took, e.g. 2h 50m; 3: the absorption time entered, e.g. 3h)"
+    },
+    "%1$@ absorbed so far, %2$@ expected" : {
+      "comment" : "Favourite food insights: a meal still absorbing. (1: amount absorbed, e.g. 18 g; 2: amount expected by now, e.g. 27 g)"
+    },
     "%1$@ ago" : {
       "comment" : "Carb entry time choice: eaten this long before now. (1: duration, e.g. 15m or 1h)",
       "localizations" : {
@@ -155,6 +164,42 @@
           }
         }
       }
+    },
+    "%1$@ didn't go in" : {
+      "comment" : "Under a stopped bolus on the Now screen: the part that was not delivered. (1: amount of insulin, e.g. 0.55 U)"
+    },
+    "%1$@ every 5 min" : {
+      "comment" : "Axis title of the chart of glucose change from carbs. (1: glucose unit)"
+    },
+    "%1$@ expected by now" : {
+      "comment" : "Carbs on board screen: how much of a meal should have been absorbed by now, going by its absorption time. (1: amount, e.g. 27 g)"
+    },
+    "%1$@ from now" : {
+      "comment" : "How long a preset will last if it is started now. (1: duration, e.g. 1h 30m)"
+    },
+    "%1$@ has set your correction range to %2$@ or higher." : {
+      "comment" : "The format string for the high insulin needs preset warning text on the preset detent screen when stopping a preset. (1: app name)(2: glucose value with unit)"
+    },
+    "%1$@ high" : {
+      "comment" : "Time above range for a period, under the high end of its bar. (1: percent)"
+    },
+    "%1$@ in total" : {
+      "comment" : "On the bolus card on the Now screen while the pump hasn't said how much has gone in. (1: the whole bolus, e.g. 1.20 U)"
+    },
+    "%1$@ is on. End it before you start this one." : {
+      "comment" : "On a preset's sheet when it can't be started because another preset is running. (1: name of the running preset)"
+    },
+    "%1$@ left" : {
+      "comment" : "How long the running preset has to go. (1: duration, e.g. 48m)"
+    },
+    "%1$@ left, battery %2$@" : {
+      "comment" : "Under the pump's name in settings. (1: insulin left with its unit, e.g. 120 U; 2: battery level, e.g. 80%)"
+    },
+    "%1$@ less than your scheduled basal" : {
+      "comment" : "Prediction screen, under Insulin: active insulin is negative because Loop has given less than the basal schedule. (1: amount, e.g. 0.35 U)"
+    },
+    "%1$@ low" : {
+      "comment" : "Time below range for a period, under the low end of its bar. (1: percent)"
     },
     "%1$@ manual, %2$@ automatic" : {
       "comment" : "VoiceOver: how the bolus divides. (1: manual units, 2: automatic units)",
@@ -299,11 +344,59 @@
         }
       }
     },
+    "%1$@ needs closed loop, which is off." : {
+      "comment" : "On the pre-meal preset's sheet when it can't be started in open loop. (1: preset name)"
+    },
+    "%1$@ of %2$@ given" : {
+      "comment" : "Insulin log, under a bolus that was stopped early. (1: units given; 2: units asked for)"
+    },
+    "%1$@ of your usual insulin" : {
+      "comment" : "VoiceOver: how much insulin a preset plans for. (1: percentage)"
+    },
+    "%1$@ over %2$@" : {
+      "comment" : "A favourite food's carbs and how long they take to absorb. (1: amount, e.g. 45 g; 2: duration, e.g. 3h)"
+    },
+    "%1$@ still to absorb" : {
+      "comment" : "Prediction screen, under Carbohydrates: carbs on board. (1: amount, e.g. 32 g)"
+    },
+    "%1$@ still to go in" : {
+      "comment" : "Under a running bolus on the Now screen: the part not delivered yet. (1: amount of insulin, e.g. 0.55 U)"
+    },
+    "%1$@ still working" : {
+      "comment" : "Dose details: how much of a bolus is still active. (1: amount of insulin, e.g. 0.14 U)"
+    },
     "%1$@ takes you below your %2$@ %3$@ safety limit" : {
       "comment" : "Under a predicted low on the bolus screen. (1: amount of insulin, e.g. 9 U; 2: glucose safety limit; 3: glucose unit)"
     },
+    "%1$@ to %2$@ U/h" : {
+      "comment" : "Insulin log: the lowest and highest basal rate over a stretch of time. (1: lowest rate, e.g. 0.00; 2: highest rate, e.g. 1.25)"
+    },
+    "%1$@ will set your correction range to %2$@ or higher when this preset is enabled." : {
+      "comment" : "The format string for the high insulin needs preset warning text on the preset detent screen when starting a preset. (1: app name)(2: glucose value with unit)"
+    },
+    "%1$@, %2$@" : {
+      "comment" : "Dose details: the day and time of a dose. (1: weekday and date; 2: time or times)"
+    },
+    "%1$@, as scheduled" : {
+      "comment" : "Insulin log: a basal rate the same as the schedule. (1: rate, e.g. 1.25 U/h)"
+    },
+    "%1$@, lowered by Loop" : {
+      "comment" : "Insulin log: a basal rate below the schedule. (1: rate, e.g. 0.50 U/h)"
+    },
     "%1$@, over %2$@" : {
       "comment" : "When the meal on the bolus screen was eaten and how long it takes to absorb. (1: time; 2: duration, e.g. 3h)"
+    },
+    "%1$@, raised by Loop" : {
+      "comment" : "Insulin log: a basal rate above the schedule. (1: rate, e.g. 1.60 U/h)"
+    },
+    "%1$@, usually %2$@" : {
+      "comment" : "Under a target range on a preset's sheet. (1: glucose unit; 2: usual target range)"
+    },
+    "%1$@, your usual target" : {
+      "comment" : "Under a target range on a preset's sheet when the preset doesn't change it. (1: glucose unit)"
+    },
+    "%1$lld of %2$lld" : {
+      "comment" : "Favourite food insights: which of the times it was eaten is shown. (1: number; 2: how many)"
     },
     "%1$lld of %2$lld runs completed" : {
       "comment" : "Loop status sheet: how many five-minute slots in the last two hours had a completed Loop run. (1: completed; 2: slots, 24)"
@@ -1386,8 +1479,20 @@
         }
       }
     },
+    "A copy you save or send yourself goes only where you choose, and doesn't include your note." : {
+      "comment" : "Footer explaining that a saved copy of an outcomes share isn't sent to the developers"
+    },
+    "A to Z" : {
+      "comment" : "Sort direction on the Presets screen"
+    },
+    "Above what your sensor can read" : {
+      "comment" : "Under HIGH on the Now screen, in place of the change in glucose"
+    },
     "Add %1$@" : {
       "comment" : "VoiceOver label for the plus button on the bolus screen. (1: amount of insulin, e.g. 0.1 U)"
+    },
+    "After you log this food, you can see here what it did to your glucose." : {
+      "comment" : "Favourite food that hasn't been logged yet"
     },
     "Aim: average under %1$@ %2$@, GMI under 7%%, CV 36%% or less." : {
       "comment" : "Trends Summary footnote: the consensus targets for average glucose, GMI and glucose variability (CV). (1: glucose value, 2: glucose unit)",
@@ -1675,8 +1780,29 @@
         }
       }
     },
+    "Alarms are off" : {
+      "comment" : "Under an alerts row in settings when iOS doesn't allow Loop to set alarms"
+    },
+    "All app sounds are muted until %1$@" : {
+      "comment" : "Under the Alert Management row in settings while sounds are muted. (1: time of day)"
+    },
+    "All presets" : {
+      "comment" : "Heading over the list on the Presets screen"
+    },
     "Amount cleared. Loop now recommends no bolus." : {
       "comment" : "Under the amount on the bolus screen when an update from Loop has cleared the amount the person had entered, and the recommended bolus is now zero"
+    },
+    "Amount to log" : {
+      "comment" : "VoiceOver label for the amount on the screen for logging insulin taken outside Loop"
+    },
+    "As expected" : {
+      "comment" : "Carbs on board screen: a meal is absorbing, or absorbed, at the expected speed"
+    },
+    "Asked for" : {
+      "comment" : "Dose details row: units the pump was asked to give"
+    },
+    "Asks whether to unmute" : {
+      "comment" : "VoiceOver hint for the notice on the Now screen saying app sounds are muted"
     },
     "Automatic %1$@" : {
       "comment" : "Basal and bolus: bolus Loop gave automatically. (1: units, e.g. 5.4 U)",
@@ -1964,6 +2090,9 @@
         }
       }
     },
+    "Average glucose" : {
+      "comment" : "Tile on a preset's history"
+    },
     "average per day" : {
       "comment" : "Trends Basal and bolus card subtitle when the figures are averaged per day over the period",
       "localizations" : {
@@ -2250,6 +2379,9 @@
         }
       }
     },
+    "Basal adjusted today" : {
+      "comment" : "Tile in settings showing how much more or less basal insulin Loop has given than scheduled since midnight"
+    },
     "Basal and bolus" : {
       "comment" : "Trends and day page card title: insulin split into basal and bolus",
       "localizations" : {
@@ -2392,6 +2524,15 @@
           }
         }
       }
+    },
+    "Basal now" : {
+      "comment" : "Tile in settings showing the basal rate being given now"
+    },
+    "Battery %1$@" : {
+      "comment" : "Under the pump's name in settings. (1: battery level, e.g. 80%)"
+    },
+    "Below what your sensor can read" : {
+      "comment" : "Under LOW on the Now screen, in place of the change in glucose"
     },
     "Below your %1$@ %2$@ safety limit" : {
       "comment" : "Under 'Low now' on the bolus screen. (1: glucose safety limit; 2: glucose unit)"
@@ -2542,6 +2683,9 @@
         }
       }
     },
+    "Bolus stopped" : {
+      "comment" : "Title of the bolus card on the Now screen after a bolus was stopped part way"
+    },
     "Boluses" : {
       "comment" : "Trends summary tile for a one-day period: how many manual boluses were given that day",
       "localizations" : {
@@ -2685,11 +2829,26 @@
         }
       }
     },
+    "By %1$@" : {
+      "comment" : "Prediction screen: when Loop's prediction ends. (1: time)"
+    },
     "By %1$@ %2$@" : {
       "comment" : "Under where glucose is heading on the bolus screen. (1: time; 2: 'with 4.4 U' or 'with no bolus')"
     },
+    "By %1$@, against a target of %2$@" : {
+      "comment" : "Prediction screen: when Loop's prediction ends, and the glucose target. (1: time; 2: target or target range, e.g. 4.5–6.0)"
+    },
     "By %1$@, Loop predicts %2$@ %3$@ with %4$@, or %5$@ with no bolus" : {
       "comment" : "VoiceOver summary of the bolus screen's chart. (1: time; 2: predicted glucose with the bolus; 3: glucose unit; 4: amount of insulin; 5: predicted glucose without the bolus)"
+    },
+    "By you" : {
+      "comment" : "Insulin log filter: only what the person did, not what Loop did"
+    },
+    "Carb ratio" : {
+      "comment" : "Label of the carb ratio while a preset is on"
+    },
+    "Carbs on board" : {
+      "comment" : "Title of the screen showing how logged carbs are absorbing"
     },
     "CGM data covers %1$@." : {
       "comment" : "Trends Summary note when glucose readings start partway through the period. (1: days covered, e.g. 5 of 14 days)",
@@ -2834,11 +2993,47 @@
         }
       }
     },
+    "Change end time" : {
+      "comment" : "Button that changes when the running preset ends"
+    },
     "Clear" : {
       "comment" : "Button on the bolus screen that clears the amount when Loop recommends no bolus"
     },
     "Clears the amount so you can type another" : {
       "comment" : "VoiceOver hint for the amount on the bolus screen"
+    },
+    "Closed loop is off, so Loop isn't changing it." : {
+      "comment" : "Under 'Scheduled basal' on the Insulin screen while closed loop is off"
+    },
+    "Closed loop is paused, so Loop isn't changing it." : {
+      "comment" : "Under 'Scheduled basal' on the Insulin screen while closed loop can't run"
+    },
+    "Closed loop on" : {
+      "comment" : "Insulin log: closed loop was switched on"
+    },
+    "Closed loop unavailable" : {
+      "comment" : "Insulin log: closed loop could not run"
+    },
+    "Continues setting up Loop" : {
+      "comment" : "VoiceOver hint for the setup incomplete notice on the Now screen"
+    },
+    "Correction" : {
+      "comment" : "Short name under a bar on the prediction screen: retrospective correction. Keep it short."
+    },
+    "Couldn't load your carbs: %1$@" : {
+      "comment" : "Carbs on board screen when its data can't be read. (1: system error description)"
+    },
+    "Couldn't read your glucose: %1$@" : {
+      "comment" : "On the preset history screen when readings can't be loaded. (1: system error description)"
+    },
+    "Couldn't work out the rest. Go back and open it again." : {
+      "comment" : "On a preset's history when its insulin, carbs and time in range can't be read"
+    },
+    "Create new preset" : {
+      "comment" : "Button on the Presets screen"
+    },
+    "Critical Alerts are off" : {
+      "comment" : "Under an alerts row in settings when iOS doesn't allow Loop's Critical Alerts"
     },
     "Custom" : {
       "comment" : "Carb entry absorption choice Other, before it is chosen: you set the food and absorption time yourself",
@@ -2983,8 +3178,20 @@
         }
       }
     },
+    "Data and services" : {
+      "comment" : "Header of the settings for Apple Health, connected services and usage data"
+    },
+    "Decrease to %1$@" : {
+      "comment" : "VoiceOver label for the minus button on the bolus screen. (1: the amount it sets, e.g. 4.3 U)"
+    },
     "Deliver %1$@" : {
       "comment" : "Button on the bolus screen. (1: amount of insulin, e.g. 4.4 U)"
+    },
+    "Didn't rise above %1$@ %2$@" : {
+      "comment" : "Favourite food insights: glucose stayed at or below where it was at the meal. (1: glucose at the meal; 2: glucose unit)"
+    },
+    "Earlier" : {
+      "comment" : "Key on the preset history screen: earlier uses of a preset"
     },
     "Eaten" : {
       "comment" : "Carb entry section title: when the food was eaten",
@@ -3128,6 +3335,36 @@
           }
         }
       }
+    },
+    "eaten" : {
+      "comment" : "Favourite food chart, x-axis label marking when the food was eaten"
+    },
+    "eaten since %1$@" : {
+      "comment" : "Carbs on board screen, under the day's total carbs. (1: time of the day's first entry)"
+    },
+    "Edit preset" : {
+      "comment" : "VoiceOver label for the button that opens a preset for editing"
+    },
+    "End %1$@ now?" : {
+      "comment" : "Title of the question before the running preset is ended. (1: preset name)"
+    },
+    "End at %1$@" : {
+      "comment" : "Button that saves a new end time for the running preset. (1: time, with the day if it isn't today)"
+    },
+    "End preset" : {
+      "comment" : "Button that ends the running preset"
+    },
+    "Ending soon" : {
+      "comment" : "Under a pump or CGM in settings when its pod or sensor is near the end of its life"
+    },
+    "Enter a fingerstick reading to work out a bolus." : {
+      "comment" : "Notice detail on the Now screen when there is no recent glucose; tapping it opens the bolus screen with a field for a reading"
+    },
+    "Enter a food type" : {
+      "comment" : "Save button of a favourite food while it has no food type"
+    },
+    "Enter a name" : {
+      "comment" : "Save button of a favourite food while it has no name"
     },
     "Enter an amount" : {
       "comment" : "Carb entry Continue button while no amount has been typed"
@@ -3275,8 +3512,44 @@
         }
       }
     },
+    "Faster than expected" : {
+      "comment" : "Carbs on board screen: a meal is absorbing, or absorbed, faster than expected"
+    },
+    "From %1$@ to %2$@ %3$@" : {
+      "comment" : "Glucose at the start and end of a preset. (1: first reading; 2: last reading; 3: glucose unit)"
+    },
+    "From %1$@, %2$@ after eating" : {
+      "comment" : "Favourite food insights, under the highest glucose after the meal. (1: glucose at the meal; 2: how long after eating it peaked, e.g. 1h 40m)"
+    },
+    "From logged carbs" : {
+      "comment" : "Chart legend: glucose change Loop puts down to the carbs that were logged"
+    },
+    "Given" : {
+      "comment" : "Dose details row: units actually given"
+    },
+    "Given by Loop today" : {
+      "comment" : "Tile in settings showing the automatic bolus insulin Loop has given since midnight"
+    },
+    "Given so far" : {
+      "comment" : "Dose details row: units given by a dose that is still running"
+    },
+    "Glucose alerts off: %1$@" : {
+      "comment" : "Under an alerts row in settings, listing the glucose alerts that are switched off. (1: list, e.g. Low and High)"
+    },
+    "Glucose change from carbs" : {
+      "comment" : "Title of the chart of how fast carbs are moving glucose"
+    },
+    "Glucose from %1$@ at %2$@ to %3$@ %4$@ at %5$@" : {
+      "comment" : "VoiceOver summary of a preset's chart. (1: first glucose; 2: its time; 3: last glucose; 4: glucose unit; 5: its time)"
+    },
+    "Half gone by %1$@ and all gone by %2$@, if nothing more is given." : {
+      "comment" : "Under the amount of active insulin on the Insulin screen: when it runs out. (1: time half is left; 2: time none is left)"
+    },
     "Heading for %1$@ %2$@" : {
       "comment" : "Title on the bolus screen: where Loop predicts glucose will end up. (1: predicted glucose; 2: glucose unit)"
+    },
+    "How fast glucose has been moving" : {
+      "comment" : "Prediction screen, under Glucose Momentum: what it is, in a few words"
     },
     "How fast it absorbs" : {
       "comment" : "Carb entry section title: choose how quickly the food's carbs absorb",
@@ -3421,8 +3694,44 @@
         }
       }
     },
+    "How Loop works them out" : {
+      "comment" : "Heading over the explanations of each input at the foot of the prediction screen"
+    },
+    "In %1$@" : {
+      "comment" : "On the screen for logging insulin: the dose is for later. (1: duration, e.g. 2h 5m)"
+    },
+    "in %1$@" : {
+      "comment" : "Under the new end time for the running preset. (1: duration, e.g. 1h 30m)"
+    },
+    "Increase to %1$@" : {
+      "comment" : "VoiceOver label for the plus button on the bolus screen. (1: the amount it sets, e.g. 4.4 U)"
+    },
+    "Insulin is suspended, so Loop can't adjust it." : {
+      "comment" : "Under the closed loop switch in settings while the pump is suspended"
+    },
+    "Insulin suspended for %1$@" : {
+      "comment" : "Title on the Now screen while insulin is suspended. (1: duration, e.g. 12m)"
+    },
+    "It tells Loop about insulin you took another way, such as with a pen, so Loop can allow for it." : {
+      "comment" : "Under the heading on the screen for logging insulin taken outside Loop"
+    },
+    "It would be %1$@ %2$@" : {
+      "comment" : "Title on the prediction screen while an input is ticked off: where glucose would end up without it. (1: predicted glucose; 2: glucose unit)"
+    },
+    "Just now" : {
+      "comment" : "Insulin screen: a bolus was given less than a minute ago"
+    },
     "Last 2 hours" : {
       "comment" : "Loop status sheet: title over the strip of Loop's runs in the last two hours"
+    },
+    "Last automatic bolus" : {
+      "comment" : "Insulin screen row: the latest bolus Loop gave by itself"
+    },
+    "Last change: %1$@" : {
+      "comment" : "Under the Current Setup row in settings. (1: what changed, e.g. Dosing Strategy)"
+    },
+    "Last eaten %1$@" : {
+      "comment" : "Favourite food: when it was last logged. (1: how long ago, e.g. 2 days ago)"
     },
     "Last ran at %1$@" : {
       "comment" : "Loop status sheet: when Loop last completed a run, under a minute ago. (1: time of day)"
@@ -3430,17 +3739,134 @@
     "Last ran at %1$@, %2$@" : {
       "comment" : "Loop status sheet: when Loop last completed a run. (1: time of day; 2: how long ago, e.g. 3 min ago)"
     },
+    "Last reading just now" : {
+      "comment" : "Under the CGM's name in settings when its latest reading is less than a minute old"
+    },
+    "Latest" : {
+      "comment" : "Key on the preset history screen: the most recent use of a preset"
+    },
+    "Less insulin is working than your basal schedule would give." : {
+      "comment" : "Under a negative amount of active insulin on the Insulin screen"
+    },
+    "Less insulin is working than your basal schedule would give. That evens out by %1$@." : {
+      "comment" : "Under a negative amount of active insulin on the Insulin screen. (1: time)"
+    },
+    "Less than entered" : {
+      "comment" : "Carbs on board screen: Loop saw fewer carbs absorbed than were entered"
+    },
     "Less than Loop recommends" : {
       "comment" : "Under the amount on the bolus screen"
     },
+    "Lock Screen, Dynamic Island and CarPlay" : {
+      "comment" : "Header over the switch for Loop's Live Activity"
+    },
+    "Log %1$@" : {
+      "comment" : "Button that logs insulin taken outside Loop. It gives no insulin. (1: amount of insulin, e.g. 2 U)"
+    },
+    "Logged dose" : {
+      "comment" : "Insulin taken outside Loop, such as with a pen, that the person logged"
+    },
+    "Logged for later" : {
+      "comment" : "Insulin log, under a dose logged for a time that hasn't come yet"
+    },
     "Loop can't predict your glucose right now" : {
       "comment" : "In place of the chart on the bolus screen when there is no prediction"
+    },
+    "Loop can't save your glucose or insulin" : {
+      "comment" : "Under the Apple Health row in settings when saving glucose or insulin to Apple Health has been denied"
+    },
+    "Loop can't work out your active insulin right now" : {
+      "comment" : "In place of the chart on the Insulin screen when active insulin isn't known"
+    },
+    "Loop counts on the rest by %1$@" : {
+      "comment" : "Carbs on board screen: when Loop estimates a meal will have finished absorbing. (1: time)"
+    },
+    "Loop gave this by itself." : {
+      "comment" : "Dose details: who gave an automatic bolus"
+    },
+    "Loop goes back to your usual insulin and target." : {
+      "comment" : "Under the question before the running preset is ended"
+    },
+    "Loop has lowered basal" : {
+      "comment" : "Insulin screen row while Loop is giving less basal than scheduled"
+    },
+    "Loop has raised basal" : {
+      "comment" : "Insulin screen row while Loop is giving more basal than scheduled"
+    },
+    "Loop has stopped basal" : {
+      "comment" : "Insulin screen row while Loop has set basal to zero"
+    },
+    "Loop hasn't run for %1$@, so it isn't adjusting your insulin." : {
+      "comment" : "Under the closed loop switch in settings when Loop hasn't completed for over 15 minutes. (1: duration, e.g. 25m)"
+    },
+    "Loop hasn't run yet." : {
+      "comment" : "Under the closed loop switch in settings when Loop has never completed a run"
+    },
+    "Loop is adjusting your insulin. It last ran %1$@ ago." : {
+      "comment" : "Under the closed loop switch in settings when Loop is running on time. (1: duration, e.g. 3m)"
+    },
+    "Loop is adjusting your insulin. It ran just now." : {
+      "comment" : "Under the closed loop switch in settings when Loop ran less than a minute ago"
+    },
+    "Loop isn't adjusting your insulin." : {
+      "comment" : "Under the closed loop switch in settings when it is off"
+    },
+    "Loop isn't changing it right now." : {
+      "comment" : "Under 'Scheduled basal' on the Insulin screen while closed loop is running"
+    },
+    "Loop isn't using this right now." : {
+      "comment" : "Prediction screen, under Retrospective Correction: there is a difference to correct for, but the algorithm has set it aside"
+    },
+    "Loop keeps the last 7 days." : {
+      "comment" : "Footer of the preset history screen"
+    },
+    "Loop last ran %1$@ ago, later than it should have." : {
+      "comment" : "Under the closed loop switch in settings when Loop has missed a run or two. (1: duration, e.g. 11m)"
+    },
+    "Loop needs a recent glucose reading and your therapy settings to predict. Check your CGM, then come back." : {
+      "comment" : "Prediction screen when Loop has no prediction: what to do"
+    },
+    "Loop only counts the insulin you log here." : {
+      "comment" : "Under 'No pump set up' on the Insulin screen"
+    },
+    "Loop predicts %1$@ %2$@ by %3$@, above your target." : {
+      "comment" : "Insulin screen: why Loop is giving more basal. (1: predicted glucose; 2: glucose unit; 3: time)"
+    },
+    "Loop predicts %1$@ %2$@ by %3$@, below your target." : {
+      "comment" : "Insulin screen: why Loop is giving less basal. (1: predicted glucose; 2: glucose unit; 3: time)"
+    },
+    "Loop recommended" : {
+      "comment" : "Dose details row: units Loop recommended before the person gave the bolus"
+    },
+    "Loop recommended %1$@" : {
+      "comment" : "Insulin log, under a bolus the person gave. (1: amount of insulin, e.g. 2.30 U)"
     },
     "Loop recommends %1$@" : {
       "comment" : "Under the amount on the bolus screen when nothing is entered. (1: recommended amount of insulin, e.g. 4.4 U)"
     },
     "Loop recommends no bolus" : {
       "comment" : "Under the amount on the bolus screen when the recommended bolus is zero"
+    },
+    "Loop reminds you after 24 hours" : {
+      "comment" : "On a preset's sheet when the preset has no end time"
+    },
+    "Loop reminds you to start it: %1$@." : {
+      "comment" : "On a preset's sheet when the preset has a reminder set. (1: day and time, e.g. Tue 18:00)"
+    },
+    "Loop set this by itself." : {
+      "comment" : "Dose details: who set a temporary basal rate or suspended insulin"
+    },
+    "Loop will aim for %1$@ instead of %2$@. Your insulin settings stay the same." : {
+      "comment" : "What a preset that changes only the target will do once started. (1: target range with unit; 2: usual target range)"
+    },
+    "Loop will count %1$@ of this as still working." : {
+      "comment" : "On the screen for logging insulin: how much of the dose is still active. (1: amount of insulin, e.g. 1.42 U)"
+    },
+    "Loop will plan for %1$@ of your usual insulin and aim for %2$@ instead of %3$@." : {
+      "comment" : "What a preset will do once started. (1: percentage; 2: target range with unit; 3: usual target range)"
+    },
+    "Loop will plan for %1$@ of your usual insulin. Your target stays the same." : {
+      "comment" : "What a preset that changes only insulin will do once started. (1: percentage)"
     },
     "Loop · %1$@ · tap to list" : {
       "comment" : "Logbook folded automatic boluses row subtitle: Loop gave them, the time span they cover, and tapping lists them. (1: time range, e.g. 15:08 – 16:14)",
@@ -3883,23 +4309,176 @@
         }
       }
     },
+    "Momentum" : {
+      "comment" : "Short name under a bar on the prediction screen: glucose momentum. Keep it short."
+    },
+    "More than entered" : {
+      "comment" : "Carbs on board screen: Loop saw more carbs absorbed than were entered"
+    },
     "More than Loop recommends" : {
       "comment" : "Under the amount on the bolus screen"
+    },
+    "Needs the training first" : {
+      "comment" : "Under the button that creates a preset, until the training is finished"
+    },
+    "New end time" : {
+      "comment" : "VoiceOver label for the wheel that sets when the running preset ends"
+    },
+    "Newest first" : {
+      "comment" : "Sort direction on the Presets screen"
+    },
+    "No basal is going in, and Loop can't adjust insulin." : {
+      "comment" : "Detail on the Now screen while insulin is suspended"
     },
     "no bolus" : {
       "comment" : "Names the line on the bolus screen's chart that shows glucose without the bolus. Keep it short."
     },
+    "No carbs logged today or yesterday. Add them when you eat, and this shows how they absorb." : {
+      "comment" : "Carbs on board screen when there are no entries to show"
+    },
+    "No CGM readings" : {
+      "comment" : "On a preset's chart when there are no glucose readings in that time"
+    },
+    "No presets used in the last 7 days" : {
+      "comment" : "On the preset history screen when there is nothing to show"
+    },
+    "No presets yet. A preset changes your insulin and target for a while: for exercise, when you're ill or before a meal." : {
+      "comment" : "On the Presets screen when there are no presets"
+    },
+    "No pump set up" : {
+      "comment" : "Insulin screen row when Loop has no pump"
+    },
+    "No push" : {
+      "comment" : "Prediction screen: this input doesn't change the prediction itself"
+    },
+    "No readings around this meal" : {
+      "comment" : "Favourite food insights when there is no glucose to compare"
+    },
+    "No readings to compare yet" : {
+      "comment" : "In place of the chart of glucose change from carbs when there are no glucose readings in its window"
+    },
     "No recommendation right now" : {
       "comment" : "Under the amount on the bolus screen when Loop can't recommend a bolus"
+    },
+    "None in the last 24 hours" : {
+      "comment" : "Insulin screen row when there has been no bolus in the last 24 hours"
+    },
+    "None of it is still working" : {
+      "comment" : "Dose details: all of a bolus has been used up"
+    },
+    "Not recorded" : {
+      "comment" : "Dose details: the insulin type isn't known"
+    },
+    "Nothing is working beyond your scheduled basal." : {
+      "comment" : "Under the amount of active insulin on the Insulin screen when it is about zero"
+    },
+    "Notifications are off" : {
+      "comment" : "Under an alerts row in settings when iOS doesn't allow Loop's notifications"
+    },
+    "Notifications wait for a scheduled summary" : {
+      "comment" : "Under an alerts row in settings when iOS holds Loop's notifications back for a scheduled summary"
+    },
+    "Observed" : {
+      "comment" : "Chart legend: glucose change Loop saw that insulin doesn't explain"
+    },
+    "of your usual insulin" : {
+      "comment" : "Under a percentage on a preset's sheet, e.g. 22% of your usual insulin"
+    },
+    "Oldest first" : {
+      "comment" : "Sort direction on the Presets screen"
+    },
+    "on board at %1$@" : {
+      "comment" : "Carbs on board screen, under the amount. (1: when Loop worked it out)"
+    },
+    "On for %1$@ so far" : {
+      "comment" : "How long a preset with no end time has been running. (1: duration, e.g. 3h 10m)"
+    },
+    "On until %1$@" : {
+      "comment" : "When the running preset ends. (1: time, with the day if it isn't today)"
+    },
+    "On until you add carbs" : {
+      "comment" : "When the running pre-meal preset ends"
+    },
+    "On until you end it" : {
+      "comment" : "When the running preset ends, if it has no end time"
+    },
+    "On: %1$@" : {
+      "comment" : "Under the Algorithm Experiments row in settings, listing the experiments that are on. (1: list of names)"
     },
     "Open Settings" : {
       "comment" : "Loop status sheet button that opens Loop's settings"
     },
+    "Opens iPhone Settings" : {
+      "comment" : "VoiceOver hint for the notice on the Now screen saying alarms or notifications are off"
+    },
+    "Opens the bolus screen" : {
+      "comment" : "VoiceOver hint for the no recent glucose notice on the Now screen"
+    },
+    "Opens the entry to change it" : {
+      "comment" : "VoiceOver hint for a meal on the carbs on board screen"
+    },
+    "Opens the preset" : {
+      "comment" : "VoiceOver hint for the active preset row on the Now screen"
+    },
+    "or %1$@ at the latest" : {
+      "comment" : "Follows 'Until you add carbs': the pre-meal preset also ends by itself. (1: time)"
+    },
+    "Order" : {
+      "comment" : "Title of the sort direction on the Presets screen"
+    },
+    "Out of date" : {
+      "comment" : "VoiceOver label of the warning beside a carbs on board figure Loop worked out over 15 minutes ago"
+    },
+    "outside the recommended range" : {
+      "comment" : "VoiceOver: one of a preset's settings has a warning"
+    },
+    "over %1$@" : {
+      "comment" : "Beside a favourite food's carbs: how long they take to absorb. (1: duration, e.g. 3h)"
+    },
+    "Over the next 6 hours" : {
+      "comment" : "Title of the prediction screen's chart of glucose over time"
+    },
     "Over your %1$@ maximum" : {
       "comment" : "Under the amount on the bolus screen when it is above the maximum bolus setting. (1: maximum bolus, e.g. 10 U)"
     },
+    "Period" : {
+      "comment" : "VoiceOver label for the choice between a preset and the 6 hours after it"
+    },
+    "Prediction" : {
+      "comment" : "Title of the screen explaining Loop's glucose prediction"
+    },
+    "Preset ended" : {
+      "comment" : "Insulin log, under a preset's name: the preset was turned off"
+    },
+    "Preset started" : {
+      "comment" : "Insulin log, under a preset's name: the preset was turned on"
+    },
+    "Pump time doesn't match your iPhone" : {
+      "comment" : "Notice title on the Now screen when the pump's clock differs from the phone's"
+    },
+    "Put everything back" : {
+      "comment" : "Button on the prediction screen that ticks every input again"
+    },
+    "Rate" : {
+      "comment" : "Dose details row: basal rate"
+    },
     "Recommendation changed. Amount cleared." : {
       "comment" : "Under the amount on the bolus screen when an update from Loop has cleared the amount the person had entered"
+    },
+    "Remove %1$@" : {
+      "comment" : "VoiceOver label for the button that takes an item off the Live Activity's row. (1: item, e.g. Active Insulin (IOB))"
+    },
+    "Resume insulin" : {
+      "comment" : "Button on the Now screen that starts insulin delivery again after it was suspended"
+    },
+    "Resume the training" : {
+      "comment" : "Row on the Presets screen that opens the training part way through"
+    },
+    "Resuming insulin" : {
+      "comment" : "Title on the Now screen while the pump is being told to start insulin again"
+    },
+    "Rose to %1$@ %2$@" : {
+      "comment" : "Favourite food insights: the highest glucose after the meal. (1: glucose; 2: glucose unit)"
     },
     "Save %1$@ and deliver %2$@" : {
       "comment" : "Button on the bolus screen that saves the carbs and gives the bolus. (1: carbs, e.g. 35 g; 2: amount of insulin, e.g. 4.4 U)"
@@ -3907,11 +4486,20 @@
     "Save %1$@ without a bolus" : {
       "comment" : "Button on the bolus screen that saves the carbs and gives no insulin. (1: carbs, e.g. 35 g)"
     },
+    "Save food" : {
+      "comment" : "Button that saves a favourite food"
+    },
+    "Save or Send a Copy…" : {
+      "comment" : "Button that opens the share sheet with a copy of the outcomes share"
+    },
     "Save reading and deliver %1$@" : {
       "comment" : "Button on the bolus screen that saves a fingerstick reading and gives the bolus. (1: amount of insulin, e.g. 4.4 U)"
     },
     "Save reading without a bolus" : {
       "comment" : "Button on the bolus screen that saves a fingerstick reading and gives no insulin"
+    },
+    "Save the foods you eat often. Choosing one in Add carbs fills in its amount, food type and absorption time." : {
+      "comment" : "Favorite Foods list when there are none yet"
     },
     "Scheduled %1$@" : {
       "comment" : "Basal and bolus: what the basal schedule delivers over the same time, under the basal row. (1: units, e.g. 18.0 U)",
@@ -4056,6 +4644,21 @@
         }
       }
     },
+    "See or delete everything kept from a pump you used before." : {
+      "comment" : "Under the stored pump records row on the Insulin screen"
+    },
+    "Sensitivity" : {
+      "comment" : "Label of the insulin sensitivity while a preset is on"
+    },
+    "Set by you, until %1$@" : {
+      "comment" : "Insulin log, under a temporary basal rate the person set. (1: time it ends)"
+    },
+    "Show activity presets" : {
+      "comment" : "Title of the toggle that shows or hides the built-in activity presets"
+    },
+    "Shows the prediction with or without this. It doesn't change your dosing." : {
+      "comment" : "VoiceOver hint for an input on the prediction screen"
+    },
     "Slow" : {
       "comment" : "Carb entry absorption choice: food that absorbs slowly, such as pizza",
       "localizations" : {
@@ -4199,14 +4802,62 @@
         }
       }
     },
+    "Slow corr." : {
+      "comment" : "Short name under a bar on the prediction screen: slow retrospective correction. Keep it short."
+    },
+    "Slower than expected" : {
+      "comment" : "Carbs on board screen: a meal is absorbing, or absorbed, more slowly than expected"
+    },
+    "start" : {
+      "comment" : "On the preset history chart's time axis: when the preset was started"
+    },
+    "Start one and it shows here straight away, with what your glucose does while it's on and for 6 hours after." : {
+      "comment" : "On the preset history screen when there is nothing to show: when something will appear"
+    },
+    "Start preset" : {
+      "comment" : "Button on a preset's sheet that turns the preset on"
+    },
+    "Start the training" : {
+      "comment" : "Row on the Presets screen that opens the training"
+    },
+    "Stayed in range" : {
+      "comment" : "What glucose did while a preset was on"
+    },
+    "Still running" : {
+      "comment" : "Dose details: the dose is still being given"
+    },
+    "Stop bolus" : {
+      "comment" : "VoiceOver label for the button on the Now screen that stops the bolus being given"
+    },
+    "Stored pump records" : {
+      "comment" : "Row on the Insulin screen when no pump is set up; opens tables of old pump events, reservoir readings and logged doses"
+    },
     "Take off %1$@" : {
       "comment" : "VoiceOver label for the minus button on the bolus screen. (1: amount of insulin, e.g. 0.1 U)"
+    },
+    "Tap an entry to change it, or swipe to delete it. After 12 hours it can only be deleted. Entries from other apps can't be changed here." : {
+      "comment" : "Foot of the carbs on board screen: which entries can be edited or deleted"
     },
     "Target %1$@" : {
       "comment" : "Glucose target on the Now screen hero card when the target range is a single value. (1: glucose value)"
     },
+    "target %1$@ %2$@" : {
+      "comment" : "VoiceOver: what a preset aims for. (1: glucose range; 2: glucose unit)"
+    },
+    "Target, %1$@" : {
+      "comment" : "Key on the Presets screen: the blue bar is what a preset aims for. (1: glucose unit)"
+    },
+    "Technical details" : {
+      "comment" : "Dose details row that shows everything Loop recorded about the dose, for a bug report"
+    },
     "That isn't an amount" : {
       "comment" : "Under the amount on the bolus screen when what was typed isn't a number, e.g. 4..4"
+    },
+    "The last run failed" : {
+      "comment" : "Loop status sheet: title over the error from Loop's last run"
+    },
+    "These are the recommended starting values." : {
+      "comment" : "On a preset's sheet when an activity preset still has its built-in settings"
     },
     "this day" : {
       "comment" : "Trends Basal and bolus card subtitle when the period is one complete day",
@@ -4351,8 +5002,20 @@
         }
       }
     },
+    "This doesn't give insulin" : {
+      "comment" : "Heading on the screen for logging insulin taken outside Loop"
+    },
+    "This is a what-if. Loop still predicts %1$@, and that's what your dosing uses." : {
+      "comment" : "Under the what-if glucose on the prediction screen, while an input is ticked off. (1: Loop's own predicted glucose with its unit)"
+    },
     "This meal" : {
       "comment" : "Label of the carbs being added, under the chart on the bolus screen"
+    },
+    "This preset has ended." : {
+      "comment" : "On a preset's sheet when a one-off preset ended while the sheet was open"
+    },
+    "Tick one off to see the prediction without it. It's only a what-if and never changes your dosing." : {
+      "comment" : "Under the inputs on the prediction screen: ticking one off is for looking only"
     },
     "Time" : {
       "comment" : "Carb entry row label: the exact time the food was eaten",
@@ -4496,6 +5159,18 @@
           }
         }
       }
+    },
+    "Time after" : {
+      "comment" : "VoiceOver label: shows the next time a favourite food was eaten"
+    },
+    "Time before" : {
+      "comment" : "VoiceOver label: shows the previous time a favourite food was eaten"
+    },
+    "Time in automation" : {
+      "comment" : "Tile on a preset's history: the share of the time Loop was automating insulin"
+    },
+    "Time Sensitive Notifications are off" : {
+      "comment" : "Under an alerts row in settings when iOS doesn't allow Loop's Time Sensitive Notifications"
     },
     "today so far" : {
       "comment" : "Trends Basal and bolus card subtitle when the figures are today's total so far",
@@ -4782,6 +5457,9 @@
           }
         }
       }
+    },
+    "Too early to tell" : {
+      "comment" : "Carbs on board screen: a meal eaten too recently to compare with what was expected"
     },
     "Total" : {
       "comment" : "Basal and bolus total row: basal plus bolus",
@@ -5355,11 +6033,26 @@
         }
       }
     },
+    "Treatment" : {
+      "comment" : "Header of the settings that decide how insulin is given: therapy settings, presets and favourite foods"
+    },
     "Type an amount to see when it'll be absorbed" : {
       "comment" : "Carb entry preview before an amount is typed"
     },
+    "Until you add carbs" : {
+      "comment" : "When the pre-meal preset will end if it is started now"
+    },
+    "Until you end it" : {
+      "comment" : "When a preset will end if it is started now and has no end time"
+    },
     "Use %1$@" : {
       "comment" : "Button on the bolus screen that sets the amount to Loop's recommendation. (1: amount of insulin, e.g. 4.4 U)"
+    },
+    "Used %1$@ times" : {
+      "comment" : "On the preset history screen: how often a preset was used in the last 7 days. (1: number, 2 or more)"
+    },
+    "Used once" : {
+      "comment" : "On the preset history screen: how often a preset was used in the last 7 days"
     },
     "Usually %1$@ by %2$@" : {
       "comment" : "Trends: the median insulin delivered by this time of day over the last 14 days. (1: units, e.g. 28.4 U, 2: time of day)",
@@ -5504,8 +6197,68 @@
         }
       }
     },
+    "Waiting for the pump to confirm" : {
+      "comment" : "Dose details: the dose should have finished but the pump hasn't reported it"
+    },
+    "Waiting for your pump to confirm." : {
+      "comment" : "Detail on the Now screen while the pump is being told to start insulin again"
+    },
+    "Waiting for your pump to stop" : {
+      "comment" : "Under the bolus card on the Now screen after Stop was tapped, until the pump confirms"
+    },
+    "was %1$@" : {
+      "comment" : "The value before a setup change, under the value since it. (1: value, e.g. 78%)"
+    },
+    "Was as high as %1$@" : {
+      "comment" : "What glucose did while a preset was on. (1: highest glucose)"
+    },
+    "Was as low as %1$@ and as high as %2$@" : {
+      "comment" : "What glucose did while a preset was on. (1: lowest glucose; 2: highest glucose)"
+    },
+    "Went as low as %1$@" : {
+      "comment" : "What glucose did while a preset was on. (1: lowest glucose)"
+    },
+    "What changes" : {
+      "comment" : "Header on an algorithm experiment's page over how dosing differs while it is on"
+    },
+    "What happened last time" : {
+      "comment" : "Title of the preset history screen"
+    },
+    "What it changed" : {
+      "comment" : "Title of the card with a past preset's settings"
+    },
+    "What it did to your glucose" : {
+      "comment" : "Favourite food: link to how glucose, insulin and absorption went after eating it"
+    },
+    "What it does" : {
+      "comment" : "Header on an algorithm experiment's page over what the experiment is"
+    },
+    "What it shows" : {
+      "comment" : "Header over the choices for what Loop's Live Activity shows"
+    },
+    "What's pushing it" : {
+      "comment" : "Title of the prediction screen's card showing how much each input raises or lowers glucose"
+    },
+    "What-if" : {
+      "comment" : "Prediction chart legend: the prediction with some inputs left out"
+    },
+    "When" : {
+      "comment" : "Dose details row: the day and time of the dose"
+    },
+    "Where the bars rise past the line, something other than your logged carbs is raising glucose." : {
+      "comment" : "Under the chart of glucose change from carbs: how to read it"
+    },
+    "While it was on" : {
+      "comment" : "On a preset's history: show only the time the preset was on"
+    },
+    "Why?" : {
+      "comment" : "Button on a stopped automatic bolus on the Now screen; explains why Loop gave it and offers an issue report"
+    },
     "with %1$@" : {
       "comment" : "Part of the prediction on the bolus screen: the bolus it is for. (1: amount of insulin, e.g. 4.4 U)"
+    },
+    "With 6 hours after" : {
+      "comment" : "On a preset's history: show the time the preset was on and the 6 hours after it"
     },
     "with no bolus" : {
       "comment" : "Part of the prediction on the bolus screen: no bolus is entered"
@@ -5519,8 +6272,80 @@
     "Working out your prediction…" : {
       "comment" : "In place of the chart on the bolus screen while Loop calculates"
     },
+    "Yesterday" : {
+      "comment" : "Carbs on board screen: heading over yesterday's meals"
+    },
+    "You can delete this once it has finished." : {
+      "comment" : "Under the details of a dose that is still running, which can't be deleted"
+    },
+    "You can see this at %1$@, 6 hours after the preset ended." : {
+      "comment" : "On a preset's history before the 6 hours after it have passed. (1: time, with the day if it isn't today)"
+    },
+    "You gave this." : {
+      "comment" : "Dose details: who gave a manual bolus"
+    },
+    "You logged this. Your pump didn't give it." : {
+      "comment" : "Dose details: who gave a dose that was logged by hand"
+    },
+    "You set this on your pump." : {
+      "comment" : "Dose details: who gave a dose programmed on the pump itself"
+    },
+    "You set this rate. It runs until %1$@." : {
+      "comment" : "Under 'Your temp basal' on the Insulin screen. (1: time it ends)"
+    },
+    "You set this." : {
+      "comment" : "Dose details: who set a temporary basal rate or suspended insulin"
+    },
+    "Your basal schedule follows the pump's time." : {
+      "comment" : "Notice detail on the Now screen when the pump's clock differs from the phone's"
+    },
+    "Your CGM gives the glucose alerts" : {
+      "comment" : "Under an alerts row in settings when the CGM's own glucose alerts are used instead of Loop's"
+    },
+    "Your insulin and target stay as they usually are." : {
+      "comment" : "What a preset does when its settings are the same as the person's usual ones"
+    },
+    "Your last bolus" : {
+      "comment" : "Insulin screen row: the latest bolus the person gave or logged themselves"
+    },
     "Your preset changes the recommendation from %1$@ to %2$@." : {
       "comment" : "Under the chart on the bolus screen while a preset is on. (1: recommended bolus without the preset; 2: with it)"
+    },
+    "Your pump didn't say who set this." : {
+      "comment" : "Dose details: the record doesn't say whether Loop or the person gave the dose"
+    },
+    "Your pump gave this from your basal schedule." : {
+      "comment" : "Dose details: where scheduled basal came from"
+    },
+    "Your pump gives nothing until you resume it." : {
+      "comment" : "Under 'Insulin Suspended' on the Insulin screen"
+    },
+    "Your pump hasn't said how much of it went in. Check before you bolus again." : {
+      "comment" : "Under a stopped bolus on the Now screen when the pump doesn't report the amount delivered"
+    },
+    "Your pump isn't giving basal. Check it now." : {
+      "comment" : "Under 'No Delivery' on the Insulin screen"
+    },
+    "Your pump won't give this dose." : {
+      "comment" : "Over the button that logs insulin taken outside Loop"
+    },
+    "Your schedule" : {
+      "comment" : "Dose details row: the scheduled basal rate at the time"
+    },
+    "Your schedule is %1$@." : {
+      "comment" : "Insulin screen: the scheduled basal rate at the moment. (1: rate, e.g. 1.25 U/h)"
+    },
+    "Your schedule with %1$@ on is %2$@." : {
+      "comment" : "Insulin screen: the basal rate a preset changes the schedule to. (1: preset name; 2: rate, e.g. 0.65 U/h)"
+    },
+    "Your temp basal" : {
+      "comment" : "Insulin screen row while a temporary basal rate the person set is running"
+    },
+    "Your usual" : {
+      "comment" : "Key on the Presets screen: the grey bars are the person's usual insulin and target"
+    },
+    "Z to A" : {
+      "comment" : "Sort direction on the Presets screen"
     },
     " - " : {
 
