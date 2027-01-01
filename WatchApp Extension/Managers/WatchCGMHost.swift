@@ -38,6 +38,9 @@ final class WatchCGMHost {
     private(set) var sensorName: String?
     private(set) var statusNote: String?
     private(set) var lastConnection: Date?
+    /// The last CGM's alerts being withdrawn. Its successor's wait for it: both may carry the same identifiers.
+    @ObservationIgnored
+    private var withdrawal: Task<Void, Never>?
 
     private init() {
         if let raw = rawManager, let manager = watchCGMManager(rawValue: raw) {
@@ -77,6 +80,11 @@ final class WatchCGMHost {
         save(manager)
     }
 
+    /// Takes the person's acknowledgement of an alert the watch's CGM raised.
+    func alertResponder(for managerIdentifier: String) -> AlertResponder? {
+        cgmManager?.pluginIdentifier == managerIdentifier ? cgmManager : nil
+    }
+
     private func install(_ manager: CGMManager) {
         manager.cgmManagerDelegate = self
         manager.addStatusObserver(self, queue: .main)
@@ -86,6 +94,9 @@ final class WatchCGMHost {
 
     private func remove() {
         guard let previous = cgmManager else { return }
+        // It has no delegate to withdraw them through once it is let go.
+        let managerIdentifier = previous.pluginIdentifier
+        withdrawal = Task { await WatchAlertPresenter.retractAll(from: managerIdentifier) }
         previous.cgmManagerDelegate = nil
         previous.removeStatusObserver(self)
         Task { await previous.delete() }
@@ -153,12 +164,21 @@ extension WatchCGMHost: CGMManagerDelegate {
 
     nonisolated func deviceManager(_ manager: DeviceManager, recordAnalyticsEvent name: String, properties: [AnyHashable: Any]?) {}
 
-    // The phone issues the sensor's alerts; the watch only logs them.
-    nonisolated func issueAlert(_ alert: Alert) async {
-        os_log("Alert from the watch's CGM, not shown: %{public}@", log: OSLog(category: "WatchCGMHost"), type: .default, alert.identifier.value)
+    // The kit decides what it raises on a watch: what the person has to do here, such as accept a pairing
+    // request. The sensor's own alerts are the phone's. With Loop on screen the status note says what is due now.
+    func issueAlert(_ alert: Alert) async {
+        guard alert.trigger != .immediate || WKApplication.shared().applicationState != .active else {
+            log.default("Alert from the watch's CGM with Loop on screen, not shown: %{public}@", alert.identifier.value)
+            return
+        }
+        log.default("Alert from the watch's CGM: %{public}@", alert.identifier.value)
+        await withdrawal?.value
+        WatchAlertPresenter.present(alert)
     }
 
-    nonisolated func retractAlert(identifier: Alert.Identifier) async {}
+    func retractAlert(identifier: Alert.Identifier) async {
+        WatchAlertPresenter.retract(identifier)
+    }
 
     nonisolated func doesIssuedAlertExist(identifier: Alert.Identifier) async throws -> Bool { false }
 
