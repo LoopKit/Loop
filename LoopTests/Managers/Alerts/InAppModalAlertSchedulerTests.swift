@@ -258,10 +258,74 @@ class InAppModalAlertSchedulerTests: XCTestCase {
         XCTAssertEqual(0.1, mockTimerTimeInterval)
         XCTAssert(mockTimerRepeats == true)
         mockTimer?.fire()
-        
+
         waitOnMain()
         let alertController = mockViewController.viewControllerPresented as? UIAlertController
         XCTAssertNotNil(alertController)
         XCTAssertEqual("FOREGROUND", alertController?.title)
+    }
+
+    // MARK: - Time asleep
+
+    /// Runs the scheduler's timer an hour late, as when the phone sleeps for an hour
+    private func scheduleAlertThenSleep(_ trigger: Alert.Trigger) async throws {
+        timerCreatedExepctation = expectation(description: "Timer created")
+        inAppModalAlertScheduler.scheduleAlert(Alert(identifier: alertIdentifier, foregroundContent: foregroundContent, backgroundContent: backgroundContent, trigger: trigger))
+        await fulfillment(of: [timerCreatedExepctation!])
+        let timer = try XCTUnwrap(mockTimer)
+        timer.fireDate += .hours(1)
+        RunLoop.main.add(timer, forMode: .common)
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertNil(mockViewController.viewControllerPresented)
+    }
+
+    func testResyncShowsAnOverdueDelayedAlert() async throws {
+        try await scheduleAlertThenSleep(.delayed(interval: 0.1))
+        inAppModalAlertScheduler.resyncPendingAlerts()
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual("FOREGROUND", (mockViewController.viewControllerPresented as? UIAlertController)?.title)
+    }
+
+    func testResyncShowsAnOverdueRepeatingAlertAndKeepsItRepeating() async throws {
+        try await scheduleAlertThenSleep(.repeating(repeatInterval: 0.2))
+        inAppModalAlertScheduler.resyncPendingAlerts()
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertNotNil(mockViewController.viewControllerPresented)
+        let timer = try XCTUnwrap(mockTimer)
+        XCTAssertTrue(timer.isValid)
+        XCTAssertLessThan(timer.fireDate.timeIntervalSinceNow, 0.3)
+        timer.invalidate()
+    }
+
+    func testResyncRestoresTheTimeLeftOfAnAlertNotYetDue() async throws {
+        let dueDate = Date() + .minutes(30)
+        try await scheduleAlertThenSleep(.delayed(interval: .minutes(30)))
+        inAppModalAlertScheduler.resyncPendingAlerts()
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertNil(mockViewController.viewControllerPresented)
+        XCTAssertEqual(dueDate.timeIntervalSince1970, try XCTUnwrap(mockTimer).fireDate.timeIntervalSince1970, accuracy: 5)
+    }
+
+    func testOverdueAlertAcknowledgedFromItsNotificationDoesNotShow() async throws {
+        try await scheduleAlertThenSleep(.delayed(interval: 0.1))
+        inAppModalAlertScheduler.skipOverdueAlert(identifier: alertIdentifier)
+        inAppModalAlertScheduler.resyncPendingAlerts()
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertNil(mockViewController.viewControllerPresented)
+    }
+
+    func testAcknowledgingKeepsAnAlertNotYetDue() async throws {
+        try await scheduleAlertThenSleep(.delayed(interval: .minutes(30)))
+        inAppModalAlertScheduler.skipOverdueAlert(identifier: alertIdentifier)
+        XCTAssertEqual(true, mockTimer?.isValid)
+    }
+
+    func testAcknowledgingAnOverdueRepeatingAlertKeepsItRepeating() async throws {
+        try await scheduleAlertThenSleep(.repeating(repeatInterval: 0.1))
+        inAppModalAlertScheduler.skipOverdueAlert(identifier: alertIdentifier)
+        XCTAssertNil(mockViewController.viewControllerPresented)
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertNotNil(mockViewController.viewControllerPresented)
+        mockTimer?.invalidate()
     }
 }
