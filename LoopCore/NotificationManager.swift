@@ -9,7 +9,6 @@
 public enum NotificationManager {
 
     public enum Action: String {
-        case retryBolus
         case acknowledgeAlert
         case startPreset
     }

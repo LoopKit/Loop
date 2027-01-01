@@ -16,19 +16,6 @@ extension NotificationManager {
     private static var notificationCategories: Set<UNNotificationCategory> {
         var categories = [UNNotificationCategory]()
 
-        let retryBolusAction = UNNotificationAction(
-            identifier: Action.retryBolus.rawValue,
-            title: NSLocalizedString("Retry", comment: "The title of the notification action to retry a bolus command"),
-            options: []
-        )
-
-        categories.append(UNNotificationCategory(
-            identifier: LoopNotificationCategory.bolusFailure.rawValue,
-            actions: [retryBolusAction],
-            intentIdentifiers: [],
-            options: []
-        ))
-        
         let acknowledgeAlertAction = UNNotificationAction(
             identifier: Action.acknowledgeAlert.rawValue,
             title: NSLocalizedString("OK", comment: "The title of the notification action to acknowledge a device alert"),
@@ -97,36 +84,20 @@ extension NotificationManager {
 
     // MARK: - Notifications
 
+    /// Tells the user about a bolus the pump refused, for when they have stopped looking
+    /// at the screen that is showing them the same thing. No action is attached: their
+    /// entry is still on that screen, waiting for them to come back and send it again.
     @MainActor
-    static func sendBolusFailureNotification(for error: PumpManagerError, units: Double, at startDate: Date, decisionId: UUID?, activationType: BolusActivationType) async throws {
+    static func sendBolusFailureNotification(for error: Error, units: Double) async throws {
         let notification = UNMutableNotificationContent()
 
-        notification.title = NSLocalizedString("Bolus Issue", comment: "The notification title for a bolus issue")
+        notification.title = NSLocalizedString("Bolus Not Delivered", comment: "The notification title for a bolus the pump refused")
 
-        let fullStopCharacter = NSLocalizedString(".", comment: "Full stop character")
-        let sentenceFormat = NSLocalizedString("%1@%2@", comment: "Adds a full-stop to a statement (1: statement, 2: full stop character)")
-
-        let body = [error.errorDescription, error.failureReason, error.recoverySuggestion].compactMap({ $0 }).map({
-            // Avoids the double period at the end of a sentence.
-            $0.hasSuffix(fullStopCharacter) ? $0 : String(format: sentenceFormat, $0, fullStopCharacter)
-        }).joined(separator: " ")
-
-        notification.body = body
+        let quantityFormatter = QuantityFormatter(for: .internationalUnit)
+        let amount = quantityFormatter.numberFormatter.string(from: units) ?? String(units)
+        let reason = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        notification.body = String(format: NSLocalizedString("Your %1$@ U bolus was not delivered. %2$@", comment: "The notification body for a bolus the pump refused (1: the bolus amount, 2: the reason the pump gave)"), amount, reason)
         notification.sound = .default
-
-        if startDate.timeIntervalSinceNow >= TimeInterval(minutes: -5) {
-            notification.categoryIdentifier = LoopNotificationCategory.bolusFailure.rawValue
-        }
-
-        notification.userInfo = [
-            LoopNotificationUserInfoKey.bolusAmount.rawValue: units,
-            LoopNotificationUserInfoKey.bolusStartDate.rawValue: startDate,
-            LoopNotificationUserInfoKey.bolusActivationType.rawValue: activationType.rawValue
-        ]
-        
-        if let decisionId {
-            notification.userInfo[LoopNotificationUserInfoKey.decisionId.rawValue] = decisionId.uuidString
-        }
 
         let request = UNNotificationRequest(
             // Only support 1 bolus notification at once
@@ -137,7 +108,7 @@ extension NotificationManager {
 
         try await UNUserNotificationCenter.current().add(request)
     }
-    
+
     static func sendRemoteBolusNotification(amount: Double) {
         let notification = UNMutableNotificationContent()
         let quantityFormatter = QuantityFormatter(for: .internationalUnit)

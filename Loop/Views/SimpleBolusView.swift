@@ -303,6 +303,23 @@ struct SimpleBolusView: View {
                 title: Text("Unable to Save Manual Glucose Entry", comment: "Alert title for a manual glucose entry persistence error"),
                 message: Text("An error occurred while trying to save your manual glucose entry.", comment: "Alert message for a manual glucose entry persistence error")
             )
+        case .bolusNotDelivered:
+            return SwiftUI.Alert(
+                title: Text("Bolus Not Delivered", comment: "Alert title when the pump refused the bolus and nothing was saved"),
+                message: Text(viewModel.bolusNotDeliveredMessage ?? "")
+            )
+        case .entryNotSavedAfterBolus:
+            return SwiftUI.Alert(
+                title: Text("Entry Not Saved", comment: "Alert title when the bolus went to the pump but the carb or glucose entry could not be saved"),
+                message: Text("Your bolus was sent to the pump, but your entry could not be saved. Add it again without a bolus.", comment: "Alert message when the bolus went to the pump but the carb or glucose entry could not be saved"),
+                dismissButton: .default(Text("OK", comment: "Button to dismiss an alert")) { dismiss() }
+            )
+        case .carbsNotSavedAfterBolus:
+            return SwiftUI.Alert(
+                title: Text("Carbs Not Saved", comment: "Alert title when the bolus went to the pump but the carb entry could not be saved"),
+                message: Text("Your bolus was sent to the pump, but your carb entry could not be saved. Add the carbs again without a bolus.", comment: "Alert message when the bolus went to the pump but the carb entry could not be saved"),
+                dismissButton: .default(Text("OK", comment: "Button to dismiss an alert")) { dismiss() }
+            )
         case .infoPopup:
             return closedLoopOffInformationalModal()
         }

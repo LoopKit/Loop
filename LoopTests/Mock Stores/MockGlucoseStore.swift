@@ -19,7 +19,12 @@ class MockGlucoseStore: GlucoseStoreProtocol {
         return storedGlucose?.filterDateRange(start, end) ?? []
     }
 
+    var addGlucoseSamplesResult: [StoredGlucoseSample]?
+
     func addGlucoseSamples(_ samples: [NewGlucoseSample]) async throws -> [StoredGlucoseSample] {
+        if let addGlucoseSamplesResult {
+            return addGlucoseSamplesResult
+        }
         // Using the dose store error because we don't need to create GlucoseStore errors just for the mock store
         throw DoseStore.DoseStoreError.configurationError
     }

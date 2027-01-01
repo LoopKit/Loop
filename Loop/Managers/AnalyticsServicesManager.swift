@@ -264,10 +264,6 @@ final class AnalyticsServicesManager {
         updateDailySummary { $0.usage.carbEntryCounts[source, default: 0] += 1 }
     }
 
-    func didRetryBolus() {
-        logEvent("Bolus Retry")
-    }
-
     @MainActor
     func didBolus(source: String) {
         logEvent("Bolus set", withProperties: ["source" : source], outOfSession: source != "Phone")
