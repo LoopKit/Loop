@@ -310,6 +310,15 @@ final class DeviceDataManager {
     }
 
     func instantiateDeviceManagers() {
+        let cgmManagerRawValue = rawCGMManager ?? UserDefaults.appGroup?.legacyCGMManagerRawValue
+        let restoredCGMManager = cgmManagerRawValue.flatMap { cgmManagerFromRawValue($0) }
+
+        // The CGM goes first so a background relaunch gets its Bluetooth restored as early as possible.
+        // A CGM that is also a pump waits, since assigning the pump manager clears a pump-type CGM.
+        if let restoredCGMManager, !(restoredCGMManager is PumpManager) {
+            cgmManager = restoredCGMManager
+        }
+
         if let pumpManagerRawValue = rawPumpManager ?? UserDefaults.appGroup?.legacyPumpManagerRawValue {
             if let restoredPumpManager = pumpManagerFromRawValue(pumpManagerRawValue) {
                 pumpManager = restoredPumpManager
@@ -334,8 +343,8 @@ final class DeviceDataManager {
             pumpManager = nil
         }
 
-        if let cgmManagerRawValue = rawCGMManager ?? UserDefaults.appGroup?.legacyCGMManagerRawValue {
-            if let restoredCGMManager = cgmManagerFromRawValue(cgmManagerRawValue) {
+        if let cgmManagerRawValue, cgmManager == nil {
+            if let restoredCGMManager {
                 cgmManager = restoredCGMManager
             } else if pumpManagerTypeFromRawValue(cgmManagerRawValue) != nil {
                 // Handle case of PumpManager providing CGM

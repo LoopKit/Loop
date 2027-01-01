@@ -111,6 +111,8 @@ class LoopAppManager: NSObject {
 
     private var state: State = .initialize
 
+    private var launchBackgroundTask: UIBackgroundTaskIdentifier = .invalid
+
     private let log = DiagnosticLog(category: "LoopAppManager")
     private let widgetLog = DiagnosticLog(category: "LoopWidgets")
 
@@ -169,6 +171,11 @@ class LoopAppManager: NSObject {
     var isInInitialState: Bool { state == .initialize }
 
     private func resumeLaunch() async {
+        // A Bluetooth relaunch in the background gets only a few seconds before iOS suspends the app,
+        // and nothing wakes it again until its device managers have restored their central managers.
+        beginLaunchBackgroundTask()
+        defer { endLaunchBackgroundTask() }
+
         if state == .checkProtectedDataAvailable {
             checkProtectedDataAvailable()
         }
@@ -186,6 +193,22 @@ class LoopAppManager: NSObject {
         if isLaunchComplete {
             askUserToConfirmLoopReset()
         }
+    }
+
+    private func beginLaunchBackgroundTask() {
+        guard launchBackgroundTask == .invalid else { return }
+        launchBackgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Launch") { [weak self] in
+            MainActor.assumeIsolated {
+                self?.log.error("Launch background task expired in state %{public}@", String(describing: self?.state))
+                self?.endLaunchBackgroundTask()
+            }
+        }
+    }
+
+    private func endLaunchBackgroundTask() {
+        guard launchBackgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(launchBackgroundTask)
+        launchBackgroundTask = .invalid
     }
 
     private func checkProtectedDataAvailable() {
@@ -373,8 +396,6 @@ class LoopAppManager: NSObject {
 
         settingsManager.remoteDataServicesManager = remoteDataServicesManager
 
-        remoteDataServicesManager.triggerAllUploads()
-
         servicesManager = ServicesManager(
             pluginManager: pluginManager,
             alertManager: alertManager,
@@ -450,6 +471,14 @@ class LoopAppManager: NSObject {
         }
 
         deviceDataManager.instantiateDeviceManagers()
+
+        // Services restore after the devices: their initializers can be slow, and in a background
+        // relaunch the CGM has to be listening before iOS suspends the app.
+        servicesManager.restoreServices()
+        statefulPluginManager.restoreStatefulPlugins()
+        deviceDataManager.reportPluginInitializationComplete()
+
+        remoteDataServicesManager.triggerAllUploads()
 
         settingsManager.deviceStatusProvider = deviceDataManager
         settingsManager.displayGlucosePreference = displayGlucosePreference
