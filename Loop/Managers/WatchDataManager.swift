@@ -360,7 +360,7 @@ final class WatchDataManager: NSObject {
             context.glucoseTrendRate = glucoseDisplay.trendRate
         }
 
-        if let sharing = self.deviceManager.cgmManager as? PluginConfigurationSharing, sharing.isConfigurationSharingEnabled {
+        if let sharing = self.deviceManager.cgmManager as? ShareableDeviceControl, sharing.isConfigurationSharingEnabled {
             context.cgmConfiguration = sharing.exportConfiguration().rawValue
         }
 
