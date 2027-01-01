@@ -327,7 +327,7 @@ struct NowHeaderView: View {
                 .accessibilityHint(NSLocalizedString("Opens the preset", comment: "VoiceOver hint for the active preset row on the Now screen"))
             }
             hero
-            actionRow
+            NowActionRow(actions: actions, enabled: model.dosingAvailable)
         }
         // With several notices up, the table cell would otherwise make room by shrinking the glucose value.
         .fixedSize(horizontal: false, vertical: true)
@@ -747,52 +747,6 @@ struct NowHeaderView: View {
         case .downDown: return "chevron.down.2"
         case .downDownDown: return "arrow.down.to.line"
         }
-    }
-
-    /// Tinted rather than solid, so the reading stays the loudest thing on the screen.
-    private var actionRow: some View {
-        AdaptiveRow {
-            Button(action: actions.addCarbs) {
-                actionLabel(NSLocalizedString("Add carbs", comment: "Button on the Now screen that opens carb entry"), systemImage: "fork.knife", tint: P.carbs, ink: P.carbsInk)
-            }
-            .buttonStyle(.plain)
-            .disabled(!model.dosingAvailable)
-            .opacity(model.dosingAvailable ? 1 : 0.4)
-            Button(action: actions.bolus) {
-                actionLabel(NSLocalizedString("Bolus", comment: "Button on the Now screen that opens the bolus screen"), systemImage: "syringe.fill", tint: P.insulin, ink: P.insulinInk)
-            }
-            .buttonStyle(.plain)
-            .disabled(!model.dosingAvailable)
-            .opacity(model.dosingAvailable ? 1 : 0.4)
-            // Pre-meal and the other presets share Loop's Presets screen.
-            Button(action: actions.presets) {
-                actionLabel(NSLocalizedString("Presets", comment: "Button on the Now screen that opens override presets (and pre-meal); also its VoiceOver label and menu item"),
-                            systemImage: "slider.horizontal.3", tint: P.inkMuted, ink: P.ink)
-            }
-            .buttonStyle(.plain)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func actionLabel(_ title: String, systemImage: String, tint: Color, ink: Color) -> some View {
-        // Longer languages ("Agregar carbohidratos") wrap onto a second line rather than truncate.
-        VStack(spacing: 4) {
-            Image(systemName: systemImage)
-                .font(.system(size: 18, weight: .semibold))
-                .accessibilityHidden(true)
-            Text(title)
-                .font(LoopDesign.Typeface.subhead.weight(.semibold))
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.8)
-                .allowsTightening(true)
-        }
-        .foregroundStyle(ink)
-        .padding(.horizontal, LoopDesign.Space.s1)
-        .padding(.vertical, LoopDesign.Space.s3)
-        .frame(maxWidth: .infinity, minHeight: 64, maxHeight: .infinity)
-        .background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: LoopDesign.Radius.lg, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: LoopDesign.Radius.lg, style: .continuous))
     }
 }
 
