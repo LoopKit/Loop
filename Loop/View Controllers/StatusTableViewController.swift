@@ -361,11 +361,15 @@ final class StatusTableViewController: LoopChartsTableViewController {
                     // first progress callback — and gets none at all while the app is in the background.
                     if let progressCell = tableView.cellForRow(at: IndexPath(row: StatusRow.status.rawValue, section: Section.status.rawValue)) as? BolusProgressTableViewCell {
                         progressCell.configuration = .bolusing(delivered: 0, ofTotalVolume: doseNew.programmedUnits)
+                        // A tap acts on the mode, so it has to be about the bolus the row now names.
+                        statusRowMode = .bolusing(dose: doseNew)
                     }
                     // At large text the Bolus button is a screen down, so bring the card with Stop on it into view.
                     if usesRedesign, doseNew.automatic != true {
                         tableView.setContentOffset(CGPoint(x: 0, y: -tableView.adjustedContentInset.top), animated: true)
                     }
+                case .canceling where cancellation == nil:
+                    followCancelFromElsewhere()
                 default:
                     break
                 }
@@ -395,7 +399,11 @@ final class StatusTableViewController: LoopChartsTableViewController {
 
     /// The bolus whose progress is on screen.
     private var bolusObservation: BolusObservation?
-    private var bolusProgressReporter: DoseProgressReporter? { bolusObservation.flatMap { $0.outlastedEstimate ? nil : $0.reporter } }
+    /// Nil as well when its estimate has run out while the pump is still giving the bolus: how much has gone in isn't known.
+    private var bolusProgressReporter: DoseProgressReporter? {
+        guard let bolusObservation else { return nil }
+        return bolusObservation.reporter.progress.isComplete && isPumpGiving(bolusObservation.dose) ? nil : bolusObservation.reporter
+    }
 
     /// The attempt to stop a bolus that the pump hasn't answered yet. Until it does, late updates about that bolus
     /// mustn't bring Stop back.
@@ -412,6 +420,14 @@ final class StatusTableViewController: LoopChartsTableViewController {
                 BolusObservation(dose: dose, reporter: reporter) { [weak self] in self?.bolusDidProgress($0) }
             }
         }
+        checkBolusCompletion()
+    }
+
+    /// A reporter that is already complete never calls.
+    private func checkBolusCompletion() {
+        if let bolusObservation, bolusObservation.reporter.progress.isComplete {
+            bolusDidProgress(bolusObservation)
+        }
     }
 
     private func bolusDidProgress(_ observation: BolusObservation) {
@@ -426,10 +442,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
             // Progress is mostly worked out from the time, and a slow pump can fall behind it. Stop has to stay until the
             // pump itself no longer reports this bolus.
             while observation === bolusObservation, isPumpGiving(observation.dose) {
-                if !observation.outlastedEstimate {
-                    observation.outlastedEstimate = true
-                    updateBannerAndHUDandStatusRows(statusRowMode: determineStatusRowMode(), newSize: nil, animated: true)
-                }
+                updateBolusProgress()
                 try? await Task.sleep(nanoseconds: 2 * NSEC_PER_SEC)
             }
             // Only the bolus this was watching: by now another can have begun, and its card and Stop have to stay.
@@ -474,6 +487,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
         cgmTapped: { [weak self] in self?.executeHUDTapAction(self?.deviceManager.didTapOnCGMStatus(), from: self?.view) },
         loopStatusTapped: { [weak self] in self?.showLoopStatusFromNow() },
         statusTapped: { [weak self] in self?.tapClassicRow(in: .status) },
+        stopBolus: { [weak self] in self?.stopBolus($0) },
         canceledBolusInfo: { [weak self] in self?.presentCanceledAutomaticBolusInfo() },
         presetTapped: { [weak self] in self?.showActivePreset() },
         alarmsTapped: { [weak self] in self?.tapClassicRow(in: .alertWarning) }
@@ -483,6 +497,12 @@ final class StatusTableViewController: LoopChartsTableViewController {
     /// unmuting work the same way in both interfaces.
     private func tapClassicRow(in section: Section) {
         tableView(tableView, didSelectRowAt: IndexPath(row: 0, section: section.rawValue))
+    }
+
+    /// Another bolus can have taken this one's place on screen since the button was drawn.
+    private func stopBolus(_ dose: DoseEntry) {
+        guard case .bolusing(let current) = statusRowMode, current.isSameDelivery(as: dose) else { return }
+        cancelBolus(current)
     }
 
     private func showActivePreset() {
@@ -500,7 +520,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
         case .hidden: status = nil
         case .enactingBolus: status = .bolus(.starting, nil)
         case .bolusing(let dose):
-            status = .bolus(.running, BolusProgress(delivered: bolusProgressReporter?.progress.deliveredUnits, programmed: dose.programmedUnits, automatic: dose.automatic == true))
+            status = .bolus(.running, BolusProgress(delivered: bolusProgressReporter?.progress.deliveredUnits, programmed: dose.programmedUnits, automatic: dose.automatic == true, dose: dose))
         case .cancelingBolus:
             // Insulin goes in until the pump stops, so the amount keeps counting.
             status = .bolus(.stopping, nowModel.status?.bolusProgress.map {
@@ -692,6 +712,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
 
         if visible && active {
             bolusObservation.map { $0.reporter.addObserver($0) }
+            checkBolusCompletion()
         } else {
             bolusObservation.map { $0.reporter.removeObserver($0) }
         }
@@ -1000,7 +1021,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
             statusRowMode = .pumpSuspended(resuming: false)
         } else if case .resuming = basalDeliveryState {
             statusRowMode = .pumpSuspended(resuming: true)
-        } else if case .inProgress(let dose) = bolusState, bolusObservation?.outlastedEstimate == true || bolusProgressReporter?.progress.isComplete == false {
+        } else if case .inProgress(let dose) = bolusState, isPumpGiving(dose) || bolusProgressReporter?.progress.isComplete == false {
             // the isComplete check should be tested on DIY
             statusRowMode = .bolusing(dose: dose)
         } else if usesRedesign, case .initiating = bolusState {
@@ -1647,6 +1668,20 @@ final class StatusTableViewController: LoopChartsTableViewController {
         updateBannerAndHUDandStatusRows(statusRowMode: determineStatusRowMode(), newSize: nil, animated: true)
         if error == nil, reported == .initiating || isPumpGiving(attempt.dose) {
             presentErrorCancelingBolus(nil)
+        }
+    }
+
+    /// Follows a stop that this screen didn't ask for, or that the screen before it did.
+    private func followCancelFromElsewhere() {
+        Task { [weak self] in
+            while let self, self.cancellation == nil, self.bolusState == .canceling {
+                if let reported = self.deviceManager.pumpManager?.status.bolusState, reported != .canceling {
+                    self.bolusState = reported
+                    self.updateBannerAndHUDandStatusRows(statusRowMode: self.determineStatusRowMode(), newSize: nil, animated: true)
+                    return
+                }
+                try? await Task.sleep(nanoseconds: NSEC_PER_SEC)
+            }
         }
     }
 
@@ -2606,8 +2641,6 @@ private final class BolusObservation: DoseProgressObserver {
     let reporter: DoseProgressReporter
     /// The reporter has nothing more to say.
     var hasCompleted = false
-    /// It said so while the pump was still giving the bolus, so how much has gone in isn't known.
-    var outlastedEstimate = false
     private let didProgress: (BolusObservation) -> Void
 
     init(dose: DoseEntry, reporter: DoseProgressReporter, didProgress: @escaping (BolusObservation) -> Void) {

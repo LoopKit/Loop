@@ -159,7 +159,7 @@ final class InsulinScreenTests: XCTestCase {
 
     func testABolusIsOnlyCountedAsGivenOnceConfirmed() {
         func bolus(delivered: Double?, isMutable: Bool) -> DoseEntry {
-            DoseEntry(type: .bolus, startDate: noon, value: 2, unit: .units, deliveredUnits: delivered, isMutable: isMutable)
+            DoseEntry(type: .bolus, startDate: noon, endDate: at(3), value: 2, unit: .units, deliveredUnits: delivered, isMutable: isMutable)
         }
         XCTAssertNil(bolus(delivered: nil, isMutable: true).confirmedUnits)
         XCTAssertEqual(bolus(delivered: 0.6, isMutable: true).confirmedUnits, 0.6)
@@ -171,6 +171,9 @@ final class InsulinScreenTests: XCTestCase {
         let split = InsulinSplit(basal: 1, boluses: doses.compactMap { BolusEvent(dose: $0, in: day) }, now: at(1))
         XCTAssertEqual(split.total, 1.6, accuracy: 0.001, "Only what has been taken and confirmed")
         XCTAssertEqual(split.unconfirmedBolus, 2, accuracy: 0.001)
+        let finished = InsulinSplit(basal: 1, boluses: doses.compactMap { BolusEvent(dose: $0, in: day) }, now: at(4))
+        XCTAssertEqual(finished.total, 3.6, accuracy: 0.001, "A bolus that should have finished is never missing")
+        XCTAssertEqual(finished.unconfirmedBolus, 0)
     }
 
     // MARK: Logging a dose

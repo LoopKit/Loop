@@ -284,8 +284,9 @@ struct NowActions {
     var pumpTapped: () -> Void = {}
     var cgmTapped: () -> Void = {}
     var loopStatusTapped: () -> Void = {}
-    /// Whatever the status card or notice offers: stop the bolus, resume insulin, finish setup or enter a reading.
+    /// Whatever the status card or notice offers: resume insulin, finish setup or enter a reading.
     var statusTapped: () -> Void = {}
+    var stopBolus: (DoseEntry) -> Void = { _ in }
     var canceledBolusInfo: () -> Void = {}
     var presetTapped: () -> Void = {}
     var alarmsTapped: () -> Void = {}
@@ -306,7 +307,7 @@ struct NowHeaderView: View {
             // What needs a tap comes before the pills, and a running bolus before everything, so Stop is on the first
             // screen at any text size.
             if case .bolus(let phase, let progress)? = model.status {
-                BolusCard(phase: phase, progress: progress, stop: actions.statusTapped, showInfo: actions.canceledBolusInfo)
+                BolusCard(phase: phase, progress: progress, stop: { progress?.dose.map(actions.stopBolus) }, showInfo: actions.canceledBolusInfo)
             }
             if let alarms = model.alarms {
                 notice(alarmsItem(alarms))
