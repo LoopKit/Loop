@@ -849,7 +849,7 @@ class LoopAppManager: NSObject {
     func userActivity(_ userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
         if userActivity.activityType == NewCarbEntryIntent.className {
             log.default("Restoring %{public}@ intent", userActivity.activityType)
-            rootViewController?.restoreUserActivityState(.forNewCarbEntry())
+            openCarbEntry(.forNewCarbEntry())
             return true
         }
 
@@ -864,6 +864,13 @@ class LoopAppManager: NSObject {
         default:
             return false
         }
+    }
+
+    /// Opens Add carbs, filled in when the activity carries a meal. The status screen is hosted in SwiftUI, and a
+    /// UIHostingController doesn't pass activities on to it, so it is asked directly, as it is for a deeplink.
+    private func openCarbEntry(_ activity: NSUserActivity) {
+        (rootViewController as? MainTabBarController)?.showNow()
+        statusTableViewController?.restoreUserActivityState(activity)
     }
 
     // MARK: - Interface
@@ -1179,7 +1186,8 @@ extension LoopAppManager: UNUserNotificationCenterDelegate {
                 let mealTime = userInfo[LoopNotificationUserInfoKey.missedMealTime.rawValue] as? Date,
                 let carbAmount = userInfo[LoopNotificationUserInfoKey.missedMealCarbAmount.rawValue] as? Double
             {
-                let missedEntry = NewCarbEntry(syncIdentifier: UUID().uuidString, quantity: LoopQuantity(unit: .gram,
+                // Add carbs takes the meal's time from `date`, which would otherwise be now.
+                let missedEntry = NewCarbEntry(date: mealTime, syncIdentifier: UUID().uuidString, quantity: LoopQuantity(unit: .gram,
                                                                          doubleValue: carbAmount),
                                                     startDate: mealTime,
                                                     foodType: nil,
@@ -1187,7 +1195,7 @@ extension LoopAppManager: UNUserNotificationCenterDelegate {
                 carbActivity.update(from: missedEntry, isMissedMeal: true)
             }
             
-            rootViewController?.restoreUserActivityState(carbActivity)
+            openCarbEntry(carbActivity)
             
         default:
             let userInfo = response.notification.request.content.userInfo
