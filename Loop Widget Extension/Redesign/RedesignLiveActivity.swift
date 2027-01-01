@@ -27,16 +27,19 @@ enum RedesignLiveActivity {
         (context.state.isMmol ? LoopUnit.millimolesPerLiter : LoopUnit.milligramsPerDeciliter).localizedShortUnitString
     }
 
-    private static func format(_ value: Double, _ context: Context) -> String {
-        NumberFormatter.glucoseFormatter(for: context.state.isMmol ? .millimolesPerLiter : .milligramsPerDeciliter).string(from: value) ?? "–"
+    private static func format(_ value: Double?, _ context: Context) -> String {
+        guard let value else { return "–" }
+        return NumberFormatter.glucoseFormatter(for: context.state.isMmol ? .millimolesPerLiter : .milligramsPerDeciliter).string(from: value) ?? "–"
     }
 
     static func range(_ context: Context) -> WidgetDesign.Range? {
-        WidgetDesign.Range(context.state.currentGlucose, isMmol: context.state.isMmol)
+        context.state.currentGlucose.flatMap { WidgetDesign.Range($0, isMmol: context.state.isMmol) }
     }
 
+    /// An open loop is aged by the latest reading. Without a reading, `date` is only when the activity was updated.
     static func status(_ context: Context) -> WidgetDesign.LoopStatus {
-        WidgetDesign.LoopStatus(closedLoop: context.state.isCloseLoop, lastCompleted: context.state.isCloseLoop ? context.state.lastCompleted : context.state.date)
+        let latestReading = context.state.currentGlucose == nil ? nil : context.state.date
+        return WidgetDesign.LoopStatus(closedLoop: context.state.isCloseLoop, lastCompleted: context.state.isCloseLoop ? context.state.lastCompleted : latestReading)
     }
 
     /// Low and high in words, otherwise the unit and the change, as under the Now screen's number.
@@ -50,7 +53,7 @@ enum RedesignLiveActivity {
             .font(.caption.weight(.semibold))
             .foregroundStyle(P.ink)
         } else {
-            Text(WidgetDesign.readingDetail(unit: unitName(context), delta: context.state.delta))
+            Text(WidgetDesign.readingDetail(unit: unitName(context), delta: context.state.currentGlucose == nil ? nil : context.state.delta))
                 .font(.caption)
                 .foregroundStyle(P.inkMuted)
                 .lineLimit(1)
@@ -229,7 +232,7 @@ enum RedesignLiveActivity {
                     Text(range.text)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(range.color)
-                } else {
+                } else if context.state.currentGlucose != nil {
                     Text(context.state.delta)
                         .font(.system(.caption, design: .rounded).weight(.medium).monospacedDigit())
                         .foregroundStyle(Color(white: 0.75))
@@ -301,7 +304,7 @@ struct RedesignActivityChart: View {
 
     var body: some View {
         Chart {
-            ForEach(context.state.glucoseRanges.filter { $0.endDate > window.lowerBound && $0.startDate < window.upperBound }) { band in
+            ForEach(context.state.glucoseRanges.filter { $0.endDate > window.lowerBound && $0.startDate < window.upperBound }, id: \.self) { band in
                 RectangleMark(xStart: .value("Start", max(band.startDate, window.lowerBound)), xEnd: .value("End", min(band.endDate, window.upperBound)),
                               yStart: .value("Low", clamp(band.minValue)), yEnd: .value("High", clamp(max(band.maxValue, band.minValue + domainPadding))))
                     .foregroundStyle(band.isOverride ? P.accent.opacity(0.25) : P.targetBand)
