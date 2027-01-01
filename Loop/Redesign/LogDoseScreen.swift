@@ -229,7 +229,9 @@ struct LogDoseScreen: View {
 
     /// What Loop will make of the dose. The same prediction Loop's other log screen charts, in words.
     private var effect: some View {
-        LoopCard {
+        // What is worked out for an earlier amount, time or type isn't shown for this one.
+        let isCurrent = viewModel.predictedDose?.isFor(units: units, date: viewModel.selectedDoseDate, insulinType: viewModel.selectedInsulinType) == true
+        return LoopCard {
             VStack(alignment: .leading, spacing: 2) {
                 if let low {
                     Label(String(format: NSLocalizedString("Low around %1$@", comment: "On the bolus screen when glucose is predicted to drop below the glucose safety limit. (1: time it does)"), LoopFormat.time(low.date)), systemImage: "exclamationmark.triangle.fill")
@@ -246,16 +248,17 @@ struct LogDoseScreen: View {
                     Text(String(format: NSLocalizedString("Loop will count it from %1$@.", comment: "On the screen for logging insulin: the dose is for later. (1: time)"), LoopFormat.time(dose.date)))
                         .foregroundStyle(P.inkMuted)
                 } else if let dose = viewModel.predictedDose {
-                    Text(String(format: NSLocalizedString("Loop will count %1$@ of this as still working.", comment: "On the screen for logging insulin: how much of the dose is still active. (1: amount of insulin, e.g. 1.42 U)"), LoopFormat.doseUnits(dose.stillActive)))
+                    Text(String(format: NSLocalizedString("Loop will count %1$@ of this as still working.", comment: "On the screen for logging insulin: how much of the dose is still active. (1: amount of insulin, e.g. 1.42 U)"), LoopFormat.doseUnits(dose.stillActive(at: Date()))))
                         .foregroundStyle(P.inkMuted)
                 }
             }
             .font(LoopDesign.Typeface.subhead)
             .fixedSize(horizontal: false, vertical: true)
+            .opacity(isCurrent ? 1 : 0)
+            .overlay(alignment: .leading) { if !isCurrent { ProgressView() } }
         }
-        // Still working out the amount on screen.
-        .opacity(viewModel.predictedDose?.isFor(units: units, date: viewModel.selectedDoseDate, insulinType: viewModel.selectedInsulinType) == true ? 1 : 0.5)
         .accessibilityElement(children: .combine)
+        .accessibilityHidden(!isCurrent)
     }
 
     /// Nothing is predicted from an old reading.

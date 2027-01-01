@@ -4456,6 +4456,9 @@
     "Period" : {
       "comment" : "VoiceOver label for the choice between a preset and the 6 hours after it"
     },
+    "Plus %1$@ asked for, not confirmed yet" : {
+      "comment" : "Insulin screen, under the day's total: boluses the pump hasn't reported on, which the total leaves out. (1: amount of insulin, e.g. 2.00 U)"
+    },
     "Prediction" : {
       "comment" : "Title of the screen explaining Loop's glucose prediction"
     },

@@ -157,6 +157,8 @@ struct InsulinSplit: Equatable {
     var automaticBolus = 0.0
     /// Bolus that doesn't say whether it was manual or automatic; while there is any, the split isn't shown.
     var unclassifiedBolus = 0.0
+    /// Asked for, but not in the total until the pump has confirmed how much went in.
+    var unconfirmedBolus = 0.0
 
     var bolus: Double { manualBolus + automaticBolus + unclassifiedBolus }
     var total: Double { basal + bolus }
@@ -168,10 +170,13 @@ struct InsulinSplit: Equatable {
 }
 
 extension InsulinSplit {
-    init(basal: Double, boluses: [BolusEvent]) {
+    init(basal: Double, boluses: [BolusEvent], now: Date = Date()) {
         self.basal = basal
-        for bolus in boluses {
-            if !bolus.automaticKnown {
+        // A dose can be logged for later, and hasn't been taken until then.
+        for bolus in boluses where bolus.date <= now {
+            if let dose = bolus.dose, dose.confirmedUnits == nil {
+                unconfirmedBolus += bolus.units
+            } else if !bolus.automaticKnown {
                 unclassifiedBolus += bolus.units
             } else if bolus.automatic {
                 automaticBolus += bolus.units
@@ -337,6 +342,11 @@ enum LoopFormat {
 }
 
 // MARK: - Store conversion boundaries
+
+extension DoseEntry {
+    /// What a bolus has given, or nil while only the pump knows: one that hasn't finished can still stop part way.
+    var confirmedUnits: Double? { deliveredUnits ?? (isMutable ? nil : programmedUnits) }
+}
 
 extension BolusEvent {
     init?(dose: DoseEntry, in interval: DateInterval) {

@@ -152,9 +152,6 @@ extension InsulinDeliveryLogEvent {
 }
 
 extension DoseEntry {
-    /// What a bolus has given, or nil while only the pump knows: one that hasn't finished can still stop part way.
-    var confirmedUnits: Double? { deliveredUnits ?? (isMutable ? nil : programmedUnits) }
-
     var isTempBasalSetByHand: Bool { type == .tempBasal && automatic == false }
 
     /// Units given inside `interval` by `now`. A temp basal is recorded with the whole time it is set to run.
@@ -643,6 +640,11 @@ struct InsulinScreen: View {
                 }
                 .accessibilityElement(children: .combine)
                 InsulinSplitLine(split: split, partial: model.isToday)
+            }
+            if let unconfirmed = model.log?.split.unconfirmedBolus, unconfirmed >= 0.005 {
+                Text(String(format: NSLocalizedString("Plus %1$@ asked for, not confirmed yet", comment: "Insulin screen, under the day's total: boluses the pump hasn't reported on, which the total leaves out. (1: amount of insulin, e.g. 2.00 U)"), LoopFormat.doseUnits(unconfirmed)))
+                    .font(LoopDesign.Typeface.footnote.monospacedDigit())
+                    .foregroundStyle(P.inkMuted)
             }
         }
         .padding(.vertical, LoopDesign.Space.s1)

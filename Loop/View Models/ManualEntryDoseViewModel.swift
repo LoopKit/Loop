@@ -53,8 +53,13 @@ final class ManualEntryDoseViewModel: ObservableObject {
         let units: Double
         let date: Date
         let insulinType: InsulinType
-        /// How much of it is working now, which is none of a dose for later.
-        let stillActive: Double
+        let insulinModel: InsulinModel
+
+        /// How much of it is working at `now`, which is none of a dose for later.
+        func stillActive(at now: Date) -> Double {
+            let elapsed = now.timeIntervalSince(date)
+            return elapsed < 0 ? 0 : units * insulinModel.percentEffectRemaining(at: elapsed)
+        }
 
         func isFor(units: Double, date: Date, insulinType: InsulinType) -> Bool {
             self.units == units && self.date == date && self.insulinType == insulinType
@@ -287,9 +292,7 @@ final class ManualEntryDoseViewModel: ObservableObject {
         } else {
             predictedGlucoseValues = []
         }
-        let elapsed = now().timeIntervalSince(enteredBolusDose.startDate)
-        predictedDose = PredictedDose(units: enteredBolusDose.volume, date: enteredBolusDose.startDate, insulinType: insulinType,
-                                      stillActive: elapsed < 0 ? 0 : enteredBolusDose.volume * insulinModel.percentEffectRemaining(at: elapsed))
+        predictedDose = PredictedDose(units: enteredBolusDose.volume, date: enteredBolusDose.startDate, insulinType: insulinType, insulinModel: insulinModel)
 
         updateSettings()
     }

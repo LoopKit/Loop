@@ -164,6 +164,13 @@ final class InsulinScreenTests: XCTestCase {
         XCTAssertNil(bolus(delivered: nil, isMutable: true).confirmedUnits)
         XCTAssertEqual(bolus(delivered: 0.6, isMutable: true).confirmedUnits, 0.6)
         XCTAssertEqual(bolus(delivered: nil, isMutable: false).confirmedUnits, 2)
+
+        let day = DateInterval(start: at(-60), end: at(600))
+        let logged = DoseEntry(type: .bolus, startDate: at(120), value: 4, unit: .units, manuallyEntered: true)
+        let doses = [bolus(delivered: nil, isMutable: true), bolus(delivered: 0.6, isMutable: true), logged]
+        let split = InsulinSplit(basal: 1, boluses: doses.compactMap { BolusEvent(dose: $0, in: day) }, now: at(1))
+        XCTAssertEqual(split.total, 1.6, accuracy: 0.001, "Only what has been taken and confirmed")
+        XCTAssertEqual(split.unconfirmedBolus, 2, accuracy: 0.001)
     }
 
     // MARK: Logging a dose
@@ -180,7 +187,7 @@ final class InsulinScreenTests: XCTestCase {
             try await Task.sleep(nanoseconds: NSEC_PER_SEC)
             let dose = try XCTUnwrap(viewModel.predictedDose)
             XCTAssertEqual(dose.units, 2)
-            return dose.stillActive
+            return dose.stillActive(at: noon)
         }
 
         let later = try await stillActive(takenAt: 60)
