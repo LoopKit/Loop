@@ -109,7 +109,14 @@ final class BolusEntryViewModel: ObservableObject {
     /// Set by a screen that shows `bolusComparison`; each update then predicts a second time, without the bolus.
     var comparesPredictionWithoutBolus = false
     @Published private(set) var bolusComparison: BolusComparison?
-    private var comparisonRevision = 0
+    private var predictionRevision = 0
+
+    /// False from a change of fingerstick reading until Loop has recommended for it, while `recommendedBolus` is still
+    /// the one for the reading before.
+    @Published private(set) var isRecommendationCurrent = false
+    private var readingRevision = 0
+    private var recommendationRevision = 0
+    private var appliedRecommendationRevision = 0
 
     var glucoseSafetyLimit: LoopQuantity? {
         delegate?.settings.suspendThreshold?.quantity
@@ -134,6 +141,10 @@ final class BolusEntryViewModel: ObservableObject {
     @Published var enteredBolus = LoopQuantity(unit: .internationalUnit, doubleValue: 0)
     var enteredBolusAmount: Double {
         enteredBolus.doubleValue(for: .internationalUnit)
+    }
+    /// What the pump can give of the entered amount.
+    var deliverableBolusAmount: Double {
+        deliveryDelegate?.roundBolusVolume(units: enteredBolusAmount) ?? enteredBolusAmount
     }
     private var userChangedBolusAmount = false
     @Published var isInitiatingSaveOrBolus = false
@@ -261,6 +272,8 @@ final class BolusEntryViewModel: ObservableObject {
 
                 // Clear out any entered bolus whenever the glucose entry changes
                 self.enteredBolus = LoopQuantity(unit: .internationalUnit, doubleValue: 0)
+                self.readingRevision += 1
+                self.isRecommendationCurrent = false
 
                 Task {
                     await self.updatePredictedGlucoseValues()
@@ -545,9 +558,10 @@ final class BolusEntryViewModel: ObservableObject {
             return
         }
 
-        comparisonRevision += 1
-        let revision = comparisonRevision
-        let units = enteredBolusAmount
+        predictionRevision += 1
+        let revision = predictionRevision
+        // A screen that says what the bolus does has to predict for what the pump will give, not for what was typed.
+        let units = comparesPredictionWithoutBolus ? deliverableBolusAmount : enteredBolusAmount
 
         do {
             let startDate = now()
@@ -559,7 +573,7 @@ final class BolusEntryViewModel: ObservableObject {
                 automatic: false,
                 startDate: startDate,
                 endDate: startDate,
-                volume: enteredBolus.doubleValue(for: .internationalUnit),
+                volume: units,
                 insulinModel: AlgorithmInsulinModel(insulinModel)
             )
 
@@ -569,6 +583,8 @@ final class BolusEntryViewModel: ObservableObject {
                 manualGlucose: manualGlucoseSample
             )
 
+            // A later update has newer inputs, so an earlier one finishing after it must not replace its result.
+            guard revision == predictionRevision else { return }
             storedGlucoseValues = glucoseHistory
             predictedGlucoseValues = prediction
             dosingDecision.predictedGlucose = prediction
@@ -577,11 +593,10 @@ final class BolusEntryViewModel: ObservableObject {
                 await updateBolusComparison(units: units, withBolus: prediction, revision: revision)
             }
         } catch {
+            guard revision == predictionRevision else { return }
             predictedGlucoseValues = []
             dosingDecision.predictedGlucose = []
-            if revision == comparisonRevision {
-                bolusComparison = nil
-            }
+            bolusComparison = nil
         }
 
     }
@@ -594,7 +609,7 @@ final class BolusEntryViewModel: ObservableObject {
                 potentialDose: nil,
                 manualGlucose: manualGlucoseSample
             ) else {
-                if revision == comparisonRevision {
+                if revision == predictionRevision {
                     bolusComparison = nil
                 }
                 return
@@ -602,8 +617,7 @@ final class BolusEntryViewModel: ObservableObject {
             withoutBolus = prediction
         }
 
-        // A later update has newer inputs, so an earlier one finishing after it must not replace its result.
-        guard revision == comparisonRevision else { return }
+        guard revision == predictionRevision else { return }
         bolusComparison = BolusComparison(units: units, withBolus: withBolus, withoutBolus: withoutBolus)
     }
 
@@ -643,7 +657,12 @@ final class BolusEntryViewModel: ObservableObject {
             return
         }
 
+        recommendationRevision += 1
+        let revision = recommendationRevision
+        let reading = readingRevision
+
         var recommendation: ManualBolusRecommendation?
+        var presetEffect = presetEffectedRecommendation
         let recommendedBolus: LoopQuantity?
         let notice: Notice?
         do {
@@ -651,7 +670,7 @@ final class BolusEntryViewModel: ObservableObject {
 
             if let recommendation, deliveryDelegate != nil {
                 if let originalAmount = try await computeBolusRecommendation(truncatingActiveOverride: true)?.amount {
-                    presetEffectedRecommendation = PresetEffectedRecommendation(originalAmount: originalAmount, recommendedAmount: recommendation.amount)
+                    presetEffect = PresetEffectedRecommendation(originalAmount: originalAmount, recommendedAmount: recommendation.amount)
                 }
                 recommendedBolus = LoopQuantity(unit: .internationalUnit, doubleValue: recommendation.amount)
                 switch recommendation.notice {
@@ -687,6 +706,14 @@ final class BolusEntryViewModel: ObservableObject {
             }
         }
 
+        // One worked out for an earlier reading, or overtaken by a later update, must not replace the one that applies.
+        guard reading == readingRevision, revision > appliedRecommendationRevision else { return }
+        appliedRecommendationRevision = revision
+
+        // After a new reading the recommendation is expected to change, whichever update gets there first.
+        let followsReadingChange = !isRecommendationCurrent
+        isRecommendationCurrent = true
+        presetEffectedRecommendation = presetEffect
         let priorRecommendedBolus = self.recommendedBolus
         self.recommendedBolus = recommendedBolus
         self.dosingDecision.manualBolusRecommendation = recommendation.map { ManualBolusRecommendationWithDate(recommendation: $0, date: now()) }
@@ -695,7 +722,8 @@ final class BolusEntryViewModel: ObservableObject {
         if priorRecommendedBolus != nil,
            priorRecommendedBolus != recommendedBolus,
            !self.enacting,
-           !isUpdatingFromUserInput
+           !isUpdatingFromUserInput,
+           !followsReadingChange
         {
             self.presentAlert(.recommendationChanged)
         }

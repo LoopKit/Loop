@@ -100,7 +100,7 @@ struct BolusScreen: View {
         }
         .onChange(of: viewModel.enacting) { _, enacting in
             // A recommendation that arrived while the bolus was being confirmed was held back. It wasn't given, so apply it now.
-            guard !enacting, amount.isOutOfDate(with: viewModel.recommendedBolusAmount) else { return }
+            guard !enacting, viewModel.isRecommendationCurrent, amount.isOutOfDate(with: viewModel.recommendedBolusAmount) else { return }
             recommendationUpdated(viewModel.recommendedBolus)
             if viewModel.activeAlert == nil { viewModel.activeAlert = .recommendationChanged }
         }
@@ -153,8 +153,12 @@ struct BolusScreen: View {
         change { $0.follow(viewModel.recommendedBolusAmount, format: viewModel.formatBolusAmount) }
     }
 
+    private func nextStep(up: Bool) -> Double {
+        BolusAmount.step(from: viewModel.enteredBolusAmount, up: up, by: Self.step, maximum: maximum)
+    }
+
     private func nudge(up: Bool) {
-        let units = BolusAmount.step(from: viewModel.enteredBolusAmount, up: up, by: Self.step, maximum: maximum)
+        let units = nextStep(up: up)
         change { $0.edit(units > 0 ? viewModel.formatBolusAmount(units) : "") }
     }
 
@@ -168,7 +172,7 @@ struct BolusScreen: View {
 
     /// What the pump will be asked for, which is the typed amount rounded to what it can deliver.
     private var deliverable: Double {
-        let rounded = viewModel.deliveryDelegate?.roundBolusVolume(units: viewModel.enteredBolusAmount) ?? 0
+        let rounded = viewModel.deliverableBolusAmount
         return rounded > 0 ? rounded : viewModel.enteredBolusAmount
     }
 
@@ -267,9 +271,9 @@ struct BolusScreen: View {
         .disabled(!enabled)
         .frame(width: 56)
         .accessibilityLabel(String(format: up
-                                   ? NSLocalizedString("Add %1$@", comment: "VoiceOver label for the plus button on the bolus screen. (1: amount of insulin, e.g. 0.1 U)")
-                                   : NSLocalizedString("Take off %1$@", comment: "VoiceOver label for the minus button on the bolus screen. (1: amount of insulin, e.g. 0.1 U)"),
-                                   units(Self.step)))
+                                   ? NSLocalizedString("Increase to %1$@", comment: "VoiceOver label for the plus button on the bolus screen. (1: the amount it sets, e.g. 4.4 U)")
+                                   : NSLocalizedString("Decrease to %1$@", comment: "VoiceOver label for the minus button on the bolus screen. (1: the amount it sets, e.g. 4.3 U)"),
+                                   units(nextStep(up: up))))
         .accessibilityValue(units(viewModel.enteredBolusAmount))
         .accessibilityIdentifier(up ? "button_BolusMore" : "button_BolusLess")
     }
@@ -326,7 +330,8 @@ struct BolusScreen: View {
             : String(format: NSLocalizedString("Low around %1$@", comment: "On the bolus screen when glucose is predicted to drop below the glucose safety limit. (1: time it does)"), LoopFormat.time(low.date))
     }
 
-    private var recommended: Double? { viewModel.recommendedBolusAmount }
+    /// Nothing while Loop works one out for a new reading, so the one for the reading before can't be used.
+    private var recommended: Double? { viewModel.isRecommendationCurrent ? viewModel.recommendedBolusAmount : nil }
 
     private var matchesRecommendation: Bool {
         guard let recommended else { return false }
@@ -351,7 +356,7 @@ struct BolusScreen: View {
         if isUnreadable {
             return NSLocalizedString("That isn't an amount", comment: "Under the amount on the bolus screen when what was typed isn't a number, e.g. 4..4")
         }
-        guard hasLoaded else {
+        guard hasLoaded, viewModel.isRecommendationCurrent else {
             return NSLocalizedString("Working out a recommendation…", comment: "Under the amount on the bolus screen while Loop calculates")
         }
         guard let recommended else {
@@ -381,7 +386,7 @@ struct BolusScreen: View {
 
     private var actionButton: some View {
         // Saving without the bolus Loop recommends mustn't look like the usual next tap.
-        let skipsRecommendation = viewModel.actionButtonAction == .saveWithoutBolusing && (recommended ?? 0) > 0
+        let skipsRecommendation = viewModel.actionButtonAction == .saveWithoutBolusing && (!viewModel.isRecommendationCurrent || (recommended ?? 0) > 0)
         let prominent = viewModel.primaryButton == .actionButton && viewModel.actionButtonAction != .enterBolus && !isOverMaximum && !skipsRecommendation
         let disabled = viewModel.enacting || isOverMaximum || isUnreadable || !hasLoaded
         return Button {
@@ -425,7 +430,7 @@ struct BolusScreen: View {
 
     /// Says exactly what the tap does, with the amounts.
     private var actionTitle: String {
-        let carbs = viewModel.carbEntryChange.map { LoopFormat.grams($0.quantity.doubleValue(for: .gram)) }
+        let carbs = viewModel.carbEntryChange.map { LoopFormat.enteredGrams($0.quantity.doubleValue(for: .gram)) }
         switch viewModel.actionButtonAction {
         case .deliver:
             return String(format: NSLocalizedString("Deliver %1$@", comment: "Button on the bolus screen. (1: amount of insulin, e.g. 4.4 U)"), units(deliverable))
@@ -455,7 +460,7 @@ struct BolusScreen: View {
     /// The prediction on screen is for an earlier amount while a new one is worked out.
     private var outcomeIsCatchingUp: Bool {
         guard let comparison = viewModel.bolusComparison else { return false }
-        return abs(comparison.units - viewModel.enteredBolusAmount) > 0.0001
+        return abs(comparison.units - viewModel.deliverableBolusAmount) > 0.0001
     }
 
     /// The chart takes the height the rest of the screen leaves it, and gives some up to the number pad.
@@ -487,20 +492,21 @@ struct BolusScreen: View {
             }
             .padding(LoopDesign.Space.s4)
 
+            // What the recommendation leaves out or allows for is said while an amount is typed too.
+            if !FeatureFlags.usePositiveMomentumAndRCForManualBoluses {
+                forecastInfo
+            }
+            if let presetText {
+                Text(presetText)
+                    .font(LoopDesign.Typeface.footnote)
+                    .foregroundStyle(P.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding([.horizontal, .bottom], LoopDesign.Space.s4)
+            }
             // The number pad would cut these off, so they make way for it.
             if !typing {
-                if !FeatureFlags.usePositiveMomentumAndRCForManualBoluses {
-                    forecastInfo
-                }
                 Rectangle().fill(Self.hairline).frame(height: 0.5)
                 inputs
-                if let presetText {
-                    Text(presetText)
-                        .font(LoopDesign.Typeface.footnote)
-                        .foregroundStyle(P.inkMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding([.horizontal, .bottom], LoopDesign.Space.s4)
-                }
             }
         }
         .background(P.surfaceRaised, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -565,7 +571,7 @@ struct BolusScreen: View {
         AdaptiveRow(spacing: 0) {
             if viewModel.carbEntryChange != nil {
                 input(NSLocalizedString("This meal", comment: "Label of the carbs being added, under the chart on the bolus screen"),
-                      value: viewModel.carbEntryAmountAndEmojiString ?? "–", color: P.carbsInk, detail: viewModel.carbEntryChange.map(mealTime))
+                      value: viewModel.carbEntryChange.map(meal) ?? "–", color: P.carbsInk, detail: viewModel.carbEntryChange.map(mealTime))
             } else {
                 input(NSLocalizedString("Glucose", comment: "Label of the latest reading, under the chart on the bolus screen"),
                       value: viewModel.glucoseValues.last.map { unit.format($0.quantity.doubleValue(for: .milligramsPerDeciliter)) } ?? "–", color: P.ink,
@@ -579,6 +585,12 @@ struct BolusScreen: View {
                   value: viewModel.activeCarbs.map { LoopFormat.grams($0.doubleValue(for: .gram)) } ?? "–", color: P.carbsInk)
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func meal(_ change: CarbEntryChange) -> String {
+        let amount = LoopFormat.enteredGrams(change.quantity.doubleValue(for: .gram))
+        guard let emoji = change.foodType ?? viewModel.selectedCarbAbsorptionTimeEmoji else { return amount }
+        return String(format: NSLocalizedString("%1$@ %2$@", comment: "Format string combining carb entry quantity and absorption time emoji"), amount, emoji)
     }
 
     private func mealTime(_ change: CarbEntryChange) -> String {
@@ -623,6 +635,14 @@ struct BolusScreen: View {
                       units(effect.originalAmount), units(effect.recommendedAmount))
     }
 
+    /// A pre-meal preset ends when carbs are saved, so for a meal it has no say in what comes after.
+    private func activeInterval(of override: TemporaryScheduleOverride) -> DateInterval {
+        let interval = override.activeInterval
+        guard viewModel.carbEntryChange != nil, override.context == .preMeal else { return interval }
+        let end = min(interval.end, max(Date(), interval.start))
+        return DateInterval(start: interval.start, end: end)
+    }
+
     /// The schedule's targets, with an active preset's target over the time it applies.
     private func targetBands(in window: DateInterval) -> [TargetBand] {
         guard let schedule = viewModel.targetGlucoseSchedule else { return [] }
@@ -634,7 +654,7 @@ struct BolusScreen: View {
         }
         guard let override = viewModel.preMealOverride ?? viewModel.scheduleOverride,
               let target = override.settings.targetRange,
-              let active = override.activeInterval.intersection(with: window), active.duration > 0 else {
+              let active = activeInterval(of: override).intersection(with: window), active.duration > 0 else {
             return scheduled.filter { $0.end > $0.start }
         }
         let outside = scheduled.flatMap { band in

@@ -131,6 +131,32 @@ class BolusEntryViewModelTests: XCTestCase {
         }
     }
 
+    func testBolusIsComparedForWhatThePumpCanGive() async throws {
+        bolusEntryViewModel.comparesPredictionWithoutBolus = true
+        bolusEntryViewModel.updateEnteredBolus(1.06)
+        await bolusEntryViewModel.update()
+        XCTAssertEqual(try XCTUnwrap(bolusEntryViewModel.bolusComparison).units, 1.05, accuracy: 0.0001)
+        XCTAssertEqual(try XCTUnwrap(delegate.predictedDoses.first), 1.05, accuracy: 0.0001)
+    }
+
+    // MARK: Recommendations for an earlier reading
+
+    func testRecommendationForAnEarlierReadingIsDropped() async throws {
+        await bolusEntryViewModel.generateRecommendationAndStartObserving()
+        XCTAssertTrue(bolusEntryViewModel.isRecommendationCurrent)
+        let before = bolusEntryViewModel.recommendedBolus
+
+        // The reading is deleted while Loop is still recommending for it.
+        delegate.recommendationResult = .success(ManualBolusRecommendation(amount: 7, notice: nil))
+        delegate.duringRecommendation = { [unowned self] in
+            self.delegate.duringRecommendation = nil
+            self.bolusEntryViewModel.manualGlucoseQuantity = nil
+        }
+        await bolusEntryViewModel.update()
+        XCTAssertFalse(bolusEntryViewModel.isRecommendationCurrent)
+        XCTAssertEqual(bolusEntryViewModel.recommendedBolus, before)
+    }
+
     func testBolusIsNotComparedUnlessAsked() async throws {
         bolusEntryViewModel.enteredBolus = Self.exampleBolusQuantity
         await bolusEntryViewModel.update()
@@ -1135,6 +1161,8 @@ fileprivate class MockBolusEntryViewModelDelegate: BolusEntryViewModelDelegate {
 
     var recommendationResult: Result<ManualBolusRecommendation?, Error> = .success(nil)
 
+    /// Runs while a recommendation is being worked out, for what can change meanwhile.
+    var duringRecommendation: (@MainActor () async -> Void)?
     var manualGlucoseSampleForBolusRecommendation: NewGlucoseSample?
     var carbEntryChangeForBolusRecommendation: CarbEntryChange?
 
@@ -1146,6 +1174,7 @@ fileprivate class MockBolusEntryViewModelDelegate: BolusEntryViewModelDelegate {
 
         manualGlucoseSampleForBolusRecommendation = manualGlucoseSample
         carbEntryChangeForBolusRecommendation = carbEntryChange
+        await duringRecommendation?()
 
         switch recommendationResult {
         case .success(let recommendation):
