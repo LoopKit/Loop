@@ -53,6 +53,15 @@ final class DeviceDataManager {
     /// Remember the launch date of the app for diagnostic reporting
     private let launchDate = Date()
 
+    /// Time with no pump attached that the user may be asked about.
+    var pumpGap = UserDefaults.standard.pumpGap {
+        didSet {
+            if pumpGap != oldValue {
+                UserDefaults.standard.pumpGap = pumpGap
+            }
+        }
+    }
+
     /// The last error recorded by a device manager
     private(set) var lastError: (date: Date, error: Error)?
 
@@ -1135,6 +1144,7 @@ extension DeviceDataManager: PumpManagerDelegate {
         let removal = NewPumpEvent(date: now, dose: nil, raw: Data("PumpRemoved \(pumpManager.pluginIdentifier) \(now.timeIntervalSince1970)".utf8), title: "Pump Removed", type: .pumpRemoved)
         do {
             try await doseStore.addPumpEvents([removal], lastReconciliation: doseStore.lastPumpEventsReconciliation, replacePendingEvents: false)
+            pumpGap.record([removal])
         } catch {
             log.error("Failed to record pump removal: %{public}@", String(describing: error))
         }
@@ -1169,6 +1179,7 @@ extension DeviceDataManager: PumpManagerDelegate {
             self.log.error("Failed to addPumpEvents to DoseStore: %{public}@", String(describing: error))
             throw error
         }
+        pumpGap.record(events)
         NotificationCenter.default.post(name: .PumpEventsAdded, object: self, userInfo: nil)
     }
 
