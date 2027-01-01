@@ -6,6 +6,7 @@
 //  Copyright © 2020 LoopKit Authors. All rights reserved.
 //
 
+import Combine
 import UIKit
 import LoopKit
 
@@ -16,7 +17,13 @@ public class InAppModalAlertScheduler {
     private weak var alertManagerResponder: AlertManagerResponder?
 
     private var alertsPresented: [Alert.Identifier: (UIAlertController, Alert)] = [:]
-    private var alertsPending: [Alert.Identifier: (Timer, Alert)] = [:]
+    private struct PendingAlert {
+        let timer: Timer
+        let alert: Alert
+        var dueDate: Date
+    }
+
+    private var alertsPending: [Alert.Identifier: PendingAlert] = [:]
 
     typealias ActionFactoryFunction = (String?, UIAlertAction.Style, ((UIAlertAction) -> Void)?) -> UIAlertAction
     private let newActionFunc: ActionFactoryFunction
@@ -26,16 +33,46 @@ public class InAppModalAlertScheduler {
     typealias TimerFactoryFunction = (TimeInterval, Bool, (() -> Void)?) -> Timer
     private let newTimerFunc: TimerFactoryFunction
 
+    private let now: () -> Date
+
+    private var didBecomeActiveObserver: AnyCancellable?
+
     init(alertPresenter: AlertPresenter?,
          alertManagerResponder: AlertManagerResponder,
          newActionFunc: @escaping ActionFactoryFunction = UIAlertAction.init,
-         newTimerFunc: TimerFactoryFunction? = nil)
+         newTimerFunc: TimerFactoryFunction? = nil,
+         now: @escaping () -> Date = Date.init)
     {
         self.alertPresenter = alertPresenter
         self.alertManagerResponder = alertManagerResponder
         self.newActionFunc = newActionFunc
         self.newTimerFunc = newTimerFunc ?? { timeInterval, repeats, block in
             return Timer.scheduledTimer(withTimeInterval: timeInterval, repeats: repeats) { _ in block?() }
+        }
+        self.now = now
+
+        // A timer doesn't count time while the phone sleeps, so one set hours ahead can fire long after it is due
+        didBecomeActiveObserver = NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.showDueAlerts()
+                }
+            }
+    }
+
+    /// Shows the pending alerts whose time has come, even if their timers haven't fired yet
+    func showDueAlerts() {
+        let currentDate = now()
+        for pending in alertsPending.values where pending.dueDate <= currentDate {
+            log.default("Showing modal alert past its due date: %{public}@", String(describing: pending.alert.identifier))
+            switch pending.alert.trigger {
+            case .repeating(let interval):
+                show(alert: pending.alert)
+                alertsPending[pending.alert.identifier]?.dueDate = currentDate.addingTimeInterval(interval)
+            default:
+                removePendingAlert(identifier: pending.alert.identifier)
+                show(alert: pending.alert)
+            }
         }
     }
 
@@ -70,7 +107,7 @@ public class InAppModalAlertScheduler {
 
     func removePendingAlert(identifier: Alert.Identifier) {
         guard let alertPending = alertsPending[identifier] else { return }
-        alertPending.0.invalidate()
+        alertPending.timer.invalidate()
         clearPendingAlert(identifier: identifier)
     }
 }
@@ -86,12 +123,15 @@ extension InAppModalAlertScheduler {
             // Issuing an alert again before it shows replaces it
             self.removePendingAlert(identifier: alert.identifier)
             let timer = self.newTimerFunc(interval, repeats) { [weak self] in
-                self?.show(alert: alert)
-                if !repeats {
-                    self?.clearPendingAlert(identifier: alert.identifier)
+                guard let self else { return }
+                self.show(alert: alert)
+                if repeats {
+                    self.alertsPending[alert.identifier]?.dueDate = self.now().addingTimeInterval(interval)
+                } else {
+                    self.clearPendingAlert(identifier: alert.identifier)
                 }
             }
-            self.addPendingAlert(alert: alert, timer: timer)
+            self.addPendingAlert(alert: alert, timer: timer, dueDate: self.now().addingTimeInterval(interval))
         }
     }
     
@@ -128,10 +168,10 @@ extension InAppModalAlertScheduler {
         }
     }
     
-    private func addPendingAlert(alert: Alert, timer: Timer) {
+    private func addPendingAlert(alert: Alert, timer: Timer, dueDate: Date) {
         dispatchPrecondition(condition: .onQueue(.main))
 
-        alertsPending[alert.identifier] = (timer, alert)
+        alertsPending[alert.identifier] = PendingAlert(timer: timer, alert: alert, dueDate: dueDate)
     }
 
     private func addPresentedAlert(alert: Alert, controller: UIAlertController) {

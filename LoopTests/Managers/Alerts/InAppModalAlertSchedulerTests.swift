@@ -78,7 +78,8 @@ class InAppModalAlertSchedulerTests: XCTestCase {
     var mockAlertManagerResponder: MockAlertManagerResponder!
     var mockViewController: MockViewController!
     var inAppModalAlertScheduler: InAppModalAlertScheduler!
-    
+    var currentDate = Date()
+
     override func setUp() async throws {
         mockAlertManagerResponder = MockAlertManagerResponder()
         mockViewController = MockViewController()
@@ -94,7 +95,8 @@ class InAppModalAlertSchedulerTests: XCTestCase {
         inAppModalAlertScheduler = InAppModalAlertScheduler(alertPresenter: mockViewController,
                                                             alertManagerResponder: mockAlertManagerResponder,
                                                             newActionFunc: MockAlertAction.init,
-                                                            newTimerFunc: newTimerFunc)
+                                                            newTimerFunc: newTimerFunc,
+                                                            now: { self.currentDate })
     }
     
     func testIssueImmediateAlert() {
@@ -205,6 +207,37 @@ class InAppModalAlertSchedulerTests: XCTestCase {
         XCTAssertEqual("FOREGROUND", alertController?.title)
     }
     
+    func testDelayedAlertShowsOnOpeningLoopOnceDueThoughItsTimerHasNotFired() {
+        let alert = Alert(identifier: alertIdentifier, foregroundContent: foregroundContent, backgroundContent: backgroundContent, trigger: .delayed(interval: .hours(24)))
+        inAppModalAlertScheduler.scheduleAlert(alert)
+        waitOnMain()
+
+        currentDate = currentDate.addingTimeInterval(.hours(23))
+        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        waitOnMain()
+        XCTAssertNil(mockViewController.viewControllerPresented)
+        XCTAssertEqual(true, mockTimer?.isValid)
+
+        currentDate = currentDate.addingTimeInterval(.hours(1))
+        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        waitOnMain()
+        let alertController = mockViewController.viewControllerPresented as? UIAlertController
+        XCTAssertEqual("FOREGROUND", alertController?.title)
+        XCTAssertEqual(false, mockTimer?.isValid)
+    }
+
+    func testRepeatingAlertShowsOnOpeningLoopOnceDue() {
+        let alert = Alert(identifier: alertIdentifier, foregroundContent: foregroundContent, backgroundContent: backgroundContent, trigger: .repeating(repeatInterval: .hours(1)))
+        inAppModalAlertScheduler.scheduleAlert(alert)
+        waitOnMain()
+
+        currentDate = currentDate.addingTimeInterval(.hours(1))
+        inAppModalAlertScheduler.showDueAlerts()
+        waitOnMain()
+        XCTAssertEqual("FOREGROUND", (mockViewController.viewControllerPresented as? UIAlertController)?.title)
+        XCTAssertEqual(true, mockTimer?.isValid)
+    }
+
     func testIssueDelayedAlertAgainReplacesIt() {
         let alert = Alert(identifier: alertIdentifier, foregroundContent: foregroundContent, backgroundContent: backgroundContent, trigger: .delayed(interval: 0.1))
         inAppModalAlertScheduler.scheduleAlert(alert)
