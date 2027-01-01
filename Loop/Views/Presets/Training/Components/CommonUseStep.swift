@@ -68,12 +68,12 @@ struct CommonUseStep: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: 24, height: 24)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(TrainingStyle.accent)
         }
         .padding(16)
         .background(
-            Color(UIColor.systemBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
+            TrainingStyle.card
+                .clipShape(RoundedRectangle(cornerRadius: TrainingStyle.cornerRadius))
         )
         .shadow(
             color: .primary.opacity(0.03),

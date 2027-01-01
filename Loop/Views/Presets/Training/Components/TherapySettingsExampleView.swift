@@ -75,7 +75,7 @@ struct TherapySettingsExampleView: View {
                     ForEach(components, id: \.self) { component in
                         VStack(alignment: .leading, spacing: 4) {
                             value(for: component)
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(TrainingStyle.accent)
                             
                             if let title = component.title {
                                 title
@@ -92,7 +92,7 @@ struct TherapySettingsExampleView: View {
                     ForEach(components, id: \.self) { component in
                         VStack(alignment: .leading, spacing: 4) {
                             value(for: component)
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(TrainingStyle.accent)
                             
                             if let title = component.title {
                                 title
@@ -125,7 +125,7 @@ struct TherapySettingsExampleView: View {
                         VStack(spacing: 6) {
                             Text(startingValue)
                                 .font(.title2.bold())
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(TrainingStyle.accent)
                             
                             Text("Before")
                                 .font(.subheadline)
@@ -136,7 +136,7 @@ struct TherapySettingsExampleView: View {
                         VStack(spacing: 6) {
                             Text(endingValue)
                                 .font(.title2.bold())
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(TrainingStyle.accent)
                             
                             Text(action)
                                 .font(.subheadline)
@@ -168,8 +168,8 @@ private extension View {
             self
                 .padding(16)
                 .background(
-                    Color(UIColor.secondarySystemBackground)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    TrainingStyle.inset
+                        .clipShape(RoundedRectangle(cornerRadius: TrainingStyle.cornerRadius))
                 )
         }
     }

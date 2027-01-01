@@ -146,7 +146,7 @@ extension PresetsTraining.Step: PresetsTrainingContent {
                 Text("Let’s walk through a simple example to show how a preset might be used in this situation.")
                 
                 InsetContent(alignment: .center, spacing: 10) {
-                    Text("Example").fontWeight(.semibold).foregroundColor(.accentColor)
+                    Text("Example").fontWeight(.semibold).foregroundColor(TrainingStyle.accent)
                     
                     Text("Paloma Porpoise sees her glucose is running higher than usual. She creates a preset to help manage her glucose while she is sick.").multilineTextAlignment(.center)
                 }
@@ -284,7 +284,7 @@ extension PresetsTraining.Step: PresetsTrainingContent {
                 Text("Let’s walk through a simple example to show how a preset might be used in this situation.")
                 
                 InsetContent(alignment: .center, spacing: 10) {
-                    Text("Example").fontWeight(.semibold).foregroundColor(.accentColor)
+                    Text("Example").fontWeight(.semibold).foregroundColor(TrainingStyle.accent)
                     
                     Text("Omar Octopus wants to create a preset for some yard work he’ll be doing around the house.").multilineTextAlignment(.center)
                 }
@@ -640,7 +640,7 @@ extension PresetsTraining.Step: PresetsTrainingContent {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .padding(12)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Color(UIColor.systemBackground)))
+                            .background(RoundedRectangle(cornerRadius: 10).fill(TrainingStyle.card))
                             
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Afternoon Exercise")
@@ -651,7 +651,7 @@ extension PresetsTraining.Step: PresetsTrainingContent {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .padding(12)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Color(UIColor.systemBackground)))
+                            .background(RoundedRectangle(cornerRadius: 10).fill(TrainingStyle.card))
                         }
                     } else {
                         VStack(spacing: 16) {
@@ -664,7 +664,7 @@ extension PresetsTraining.Step: PresetsTrainingContent {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .padding(12)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Color(UIColor.systemBackground)))
+                            .background(RoundedRectangle(cornerRadius: 10).fill(TrainingStyle.card))
                             
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Afternoon Exercise")
@@ -675,7 +675,7 @@ extension PresetsTraining.Step: PresetsTrainingContent {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .padding(12)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Color(UIColor.systemBackground)))
+                            .background(RoundedRectangle(cornerRadius: 10).fill(TrainingStyle.card))
                         }
                     }
                     
@@ -706,7 +706,7 @@ extension PresetsTraining.Step: PresetsTrainingContent {
                             .foregroundStyle(.secondary)
                     }
                     .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color(UIColor.systemBackground)))
+                    .background(RoundedRectangle(cornerRadius: 10).fill(TrainingStyle.card))
                     
                     TintedTip(text: Text("**Try:** Reducing your meal bolus if you expect your glucose to drop."))
                 }
@@ -728,7 +728,7 @@ extension PresetsTraining.Step: PresetsTrainingContent {
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color(UIColor.systemBackground)))
+                    .background(RoundedRectangle(cornerRadius: 10).fill(TrainingStyle.card))
                     
                     TintedTip(text: Text("**Tip: If glucose rises to >270 mg/dl,** check \(appName) to see if a bolus is recommended to bring your glucose back into range."))
                 }
@@ -1157,7 +1157,7 @@ private struct ActivityPresetTip: View {
             }
             .padding(.vertical, 4)
             .padding(.horizontal, 6)
-            .background(Color(UIColor.secondarySystemBackground).cornerRadius(5))
+            .background(TrainingStyle.inset.cornerRadius(5))
         }
     }
 }
