@@ -24,6 +24,8 @@ final class DeviceDataManagerTests: XCTestCase {
     let loopControlMock = LoopControlMock()
     var settingsManager: SettingsManager!
     var uploadEventListener: MockUploadEventListener!
+    // DeviceDataManager holds its AlertManager weakly.
+    var alertManager: AlertManager!
 
 
     class MockAlertIssuer: AlertIssuer {
@@ -42,9 +44,12 @@ final class DeviceDataManagerTests: XCTestCase {
         let alertManager = AlertManager(
             alertPresenter: alertPresenter,
             userNotificationAlertScheduler: MockUserNotificationAlertScheduler(userNotificationCenter: mockUserNotificationCenter),
+            alertStore: AlertStore(),
             bluetoothProvider: mockBluetoothProvider,
-            analyticsServicesManager: AnalyticsServicesManager()
+            analyticsServicesManager: AnalyticsServicesManager(),
+            preventIssuanceBeforePlayback: false
         )
+        self.alertManager = alertManager
 
         let persistenceController = PersistenceController.mock()
 
@@ -139,6 +144,117 @@ final class DeviceDataManagerTests: XCTestCase {
         let suspend = try XCTUnwrap(doses.first { $0.type == .suspend })
         XCTAssertGreaterThanOrEqual(suspend.startDate, before)
         XCTAssertEqual(suspend.endDate.timeIntervalSince(suspend.startDate), .hours(1), accuracy: 1)
+    }
+
+    private func delayedAlert(from managerIdentifier: String, _ alertIdentifier: String) -> LoopKit.Alert {
+        let content = LoopKit.Alert.Content(title: "title", body: "body", acknowledgeActionButtonLabel: "OK")
+        return LoopKit.Alert(identifier: LoopKit.Alert.Identifier(managerIdentifier: managerIdentifier, alertIdentifier: alertIdentifier),
+                             foregroundContent: content, backgroundContent: content, trigger: .delayed(interval: .hours(1)))
+    }
+
+    func testDeletingThePumpManagerRetractsItsAlerts() async throws {
+        let pumpIdentifier = pumpManager.pluginIdentifier
+        let cgmIdentifier = cgmManager.pluginIdentifier
+        await alertManager.issueAlert(delayedAlert(from: pumpIdentifier, "suspendReminder"))
+        await alertManager.issueAlert(delayedAlert(from: cgmIdentifier, "sensorReminder"))
+
+        await deviceDataManager.pumpManagerWantsDeletion(pumpManager)
+
+        let pumpAlerts = try await alertManager.alertStore.lookupAllUnretracted(managerIdentifier: pumpIdentifier)
+        XCTAssertTrue(pumpAlerts.isEmpty)
+        let cgmAlerts = try await alertManager.alertStore.lookupAllUnretracted(managerIdentifier: cgmIdentifier)
+        XCTAssertEqual(cgmAlerts.map(\.alertIdentifier), ["sensorReminder"])
+    }
+
+    func testDeletingThePumpManagerRetractsAnAlertIssuedTwice() async throws {
+        let pumpIdentifier = pumpManager.pluginIdentifier
+        await alertManager.issueAlert(delayedAlert(from: pumpIdentifier, "suspendReminder"))
+        await alertManager.issueAlert(delayedAlert(from: pumpIdentifier, "suspendReminder"))
+        let issued = try await alertManager.alertStore.lookupAllUnretracted(managerIdentifier: pumpIdentifier)
+        XCTAssertEqual(issued.count, 2)
+
+        await deviceDataManager.pumpManagerWantsDeletion(pumpManager)
+
+        let remaining = try await alertManager.alertStore.lookupAllUnretracted(managerIdentifier: pumpIdentifier)
+        XCTAssertTrue(remaining.isEmpty)
+    }
+
+    func testDeletingTheCGMManagerRetractsItsAlerts() async throws {
+        let pumpIdentifier = pumpManager.pluginIdentifier
+        let cgmIdentifier = cgmManager.pluginIdentifier
+        await alertManager.issueAlert(delayedAlert(from: pumpIdentifier, "suspendReminder"))
+        await alertManager.issueAlert(delayedAlert(from: cgmIdentifier, "sensorReminder"))
+
+        await deviceDataManager.cgmManagerWantsDeletion(cgmManager)
+
+        let cgmAlerts = try await alertManager.alertStore.lookupAllUnretracted(managerIdentifier: cgmIdentifier)
+        XCTAssertTrue(cgmAlerts.isEmpty)
+        let pumpAlerts = try await alertManager.alertStore.lookupAllUnretracted(managerIdentifier: pumpIdentifier)
+        XCTAssertEqual(pumpAlerts.map(\.alertIdentifier), ["suspendReminder"])
+    }
+
+    func testARemovedPumpDoesNotReplaceTheSavedPump() async throws {
+        await deviceDataManager.pumpManagerWantsDeletion(pumpManager)
+        XCTAssertNil(deviceDataManager.rawPumpManager)
+
+        // A sync the removed pump started before its removal finishes after it.
+        await deviceDataManager.pumpManagerDidUpdateState(pumpManager)
+
+        XCTAssertNil(deviceDataManager.rawPumpManager)
+    }
+
+    func testARemovedPumpDoesNotAddToTheDoseRecords() async throws {
+        let before = Date()
+        await deviceDataManager.pumpManagerWantsDeletion(pumpManager)
+        let newPump = MockPumpManager()
+        deviceDataManager.pumpManager = newPump
+
+        let dose = DoseEntry(type: .bolus, startDate: before, endDate: before.addingTimeInterval(40), value: 1, unit: .units)
+        let bolus = NewPumpEvent(date: before, dose: dose, raw: Data("removed pump bolus".utf8), title: "Bolus", type: .bolus)
+        do {
+            try await deviceDataManager.pumpManager(pumpManager, hasNewPumpEvents: [bolus], lastReconciliation: Date(), replacePendingEvents: false)
+            XCTFail("A removed pump's events were accepted")
+        } catch is RemovedDeviceManagerError {
+        }
+        do {
+            _ = try await deviceDataManager.pumpManager(pumpManager, didReadReservoirValue: 62.9, at: Date())
+            XCTFail("A removed pump's reservoir reading was accepted")
+        } catch is RemovedDeviceManagerError {
+        }
+
+        let events = try await deviceDataManager.doseStore.getPumpEventValues(since: before.addingTimeInterval(-1))
+        XCTAssertFalse(events.contains { $0.dose?.type == .bolus })
+        let reservoirValues = try await deviceDataManager.doseStore.getReservoirValues(since: before.addingTimeInterval(-1))
+        XCTAssertTrue(reservoirValues.isEmpty)
+    }
+
+    func testARemovedPumpCannotRemoveItsReplacement() async throws {
+        await deviceDataManager.pumpManagerWantsDeletion(pumpManager)
+        let newPump = MockPumpManager()
+        deviceDataManager.pumpManager = newPump
+
+        await deviceDataManager.pumpManagerWantsDeletion(pumpManager)
+
+        XCTAssertTrue(deviceDataManager.pumpManager === newPump)
+    }
+
+    func testARemovedCGMDoesNotReplaceTheSavedCGM() async throws {
+        await deviceDataManager.cgmManagerWantsDeletion(cgmManager)
+        XCTAssertNil(deviceDataManager.rawCGMManager)
+
+        await deviceDataManager.cgmManagerDidUpdateState(cgmManager)
+
+        XCTAssertNil(deviceDataManager.rawCGMManager)
+    }
+
+    func testARemovedCGMCannotRemoveItsReplacement() async throws {
+        await deviceDataManager.cgmManagerWantsDeletion(cgmManager)
+        let newCGM = MockCGMManager()
+        deviceDataManager.cgmManager = newCGM
+
+        await deviceDataManager.cgmManagerWantsDeletion(cgmManager)
+
+        XCTAssertTrue(deviceDataManager.cgmManager === newCGM)
     }
 
     func testValidateMaxTempBasalDoesntCancelTempBasalIfHigher() async throws {

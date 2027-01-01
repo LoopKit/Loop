@@ -956,18 +956,51 @@ extension DeviceDataManager: PersistedAlertStore {
     }
 }
 
+// MARK: - Removed device managers
+
+/// A call from a pump or CGM manager that Loop has already removed.
+struct RemovedDeviceManagerError: Error {}
+
+extension DeviceDataManager {
+    /// A removed manager can keep calling its delegate: a sync it started before the removal can finish
+    /// after it, and a delegate call queued before it can arrive after it. Those calls must not change
+    /// Loop's records or its saved pump, which may already belong to a newer pump.
+    func isCurrent(_ manager: PumpManager) -> Bool {
+        guard manager === pumpManager else {
+            log.default("Ignoring a call from PumpManager:%{public}@ that is not Loop's current pump", String(describing: type(of: manager)))
+            return false
+        }
+        return true
+    }
+
+    func isCurrent(_ manager: CGMManager) -> Bool {
+        guard manager === cgmManager else {
+            log.default("Ignoring a call from CGMManager:%{public}@ that is not Loop's current CGM", String(describing: type(of: manager)))
+            return false
+        }
+        return true
+    }
+}
+
 // MARK: - CGMManagerDelegate
 extension DeviceDataManager: CGMManagerDelegate {
     func cgmManagerWantsDeletion(_ manager: CGMManager) async {
+        guard isCurrent(manager) else { return }
         log.default("CGM manager with identifier '%{public}@' wants deletion", manager.pluginIdentifier)
         if let cgmManagerUI = cgmManager as? CGMManagerUI {
             displayGlucoseUnitBroadcaster?.removeDisplayGlucoseUnitObserver(cgmManagerUI)
         }
         cgmManager = nil
         settingsManager.storeSettings()
+
+        // A pump that is also the CGM keeps its alerts until the pump itself is removed.
+        if manager.pluginIdentifier != pumpManager?.pluginIdentifier {
+            await alertManager?.retractAllAlerts(managerIdentifier: manager.pluginIdentifier)
+        }
     }
 
     func cgmManager(_ manager: CGMManager, hasNew readingResult: CGMReadingResult) async {
+        guard isCurrent(manager) else { return }
         log.default("CGMManager:%{public}@ did update with %{public}@", String(describing: type(of: manager)), String(describing: readingResult))
         let storedNewGlucose = await processCGMReadingResult(manager, readingResult: readingResult)
         let now = Date()
@@ -984,6 +1017,7 @@ extension DeviceDataManager: CGMManagerDelegate {
     }
 
     func cgmManager(_ manager: LoopKit.CGMManager, hasNew events: [PersistedCgmEvent]) async {
+        guard isCurrent(manager) else { return }
         do {
             try await cgmEventStore.add(events: events)
         } catch {
@@ -996,6 +1030,7 @@ extension DeviceDataManager: CGMManagerDelegate {
     }
 
     func cgmManagerDidUpdateState(_ manager: CGMManager) async {
+        guard isCurrent(manager) else { return }
         rawCGMManager = manager.rawValue
     }
 
@@ -1011,6 +1046,7 @@ extension DeviceDataManager: CGMManagerDelegate {
     nonisolated
     func cgmManager(_ manager: CGMManager, didUpdate status: CGMManagerStatus) {
         DispatchQueue.main.async {
+            guard self.isCurrent(manager) else { return }
             if self.cgmHasValidSensorSession != status.hasValidSensorSession {
                 self.cgmHasValidSensorSession = status.hasValidSensorSession
             }
@@ -1051,22 +1087,27 @@ extension DeviceDataManager: PumpManagerDelegate {
     nonisolated var detectedSystemTimeOffset: TimeInterval { UserDefaults.standard.detectedSystemTimeOffset ?? 0 }
 
     func pumpManager(_ pumpManager: PumpManager, didAdjustPumpClockBy adjustment: TimeInterval) async {
+        guard isCurrent(pumpManager) else { return }
         log.default("PumpManager:%{public}@ did adjust pump clock by %fs", String(describing: type(of: pumpManager)), adjustment)
 
         analyticsServicesManager.pumpTimeDidDrift(adjustment)
     }
 
     func pumpManagerDidUpdateState(_ pumpManager: PumpManager) async {
+        // A removed pump's state must not replace the saved pump, or Loop restores the removed pump at its next launch.
+        guard isCurrent(pumpManager) else { return }
         log.default("PumpManager:%{public}@ did update state", String(describing: type(of: pumpManager)))
 
         rawPumpManager = pumpManager.rawValue
     }
 
     func pumpManager(_ pumpManager: PumpManager, didRequestBasalRateScheduleChange basalRateSchedule: BasalRateSchedule) async throws {
+        guard isCurrent(pumpManager) else { throw RemovedDeviceManagerError() }
         saveUpdatedBasalRateSchedule(basalRateSchedule)
     }
 
     func pumpManagerBLEHeartbeatDidFire(_ pumpManager: PumpManager) async {
+        guard isCurrent(pumpManager) else { return }
         log.default("PumpManager:%{public}@ did fire heartbeat", String(describing: type(of: pumpManager)))
         // Not awaited: refreshing the CGM can talk to the pump, whose next call would wait on this one.
         Task {
@@ -1075,6 +1116,7 @@ extension DeviceDataManager: PumpManagerDelegate {
     }
 
     func pumpManagerMustProvideBLEHeartbeat(_ pumpManager: PumpManager) async -> Bool {
+        guard isCurrent(pumpManager) else { return false }
         return pumpManagerMustProvideBLEHeartbeat
     }
 
@@ -1088,6 +1130,7 @@ extension DeviceDataManager: PumpManagerDelegate {
 
     nonisolated func pumpManager(_ pumpManager: PumpManager, didUpdate status: PumpManagerStatus, oldStatus: PumpManagerStatus) {
         Task { @MainActor in
+            guard isCurrent(pumpManager) else { return }
             log.default("PumpManager:%{public}@ did update status: %{public}@", String(describing: type(of: pumpManager)), String(describing: status))
 
             doseStore.device = status.device
@@ -1129,6 +1172,8 @@ extension DeviceDataManager: PumpManagerDelegate {
     }
     
     func pumpManagerWantsDeletion(_ pumpManager: PumpManager) async {
+        // A removed pump asking again must not remove the pump that replaced it.
+        guard isCurrent(pumpManager) else { return }
         log.default("Pump manager with identifier '%{public}@' wants deletion", pumpManager.pluginIdentifier)
 
         let now = Date()
@@ -1142,14 +1187,19 @@ extension DeviceDataManager: PumpManagerDelegate {
         self.pumpManager = nil
         deliveryUncertaintyAlertManager = nil
         settingsManager.storeSettings()
+
+        // Alerts the pump scheduled, such as a suspend reminder, would otherwise still fire after it is gone.
+        await alertManager?.retractAllAlerts(managerIdentifier: pumpManager.pluginIdentifier)
     }
 
     func pumpManager(_ pumpManager: PumpManager, didUpdatePumpRecordsBasalProfileStartEvents pumpRecordsBasalProfileStartEvents: Bool) async {
+        guard isCurrent(pumpManager) else { return }
         log.default("PumpManager:%{public}@ did update pumpRecordsBasalProfileStartEvents to %{public}@", String(describing: type(of: pumpManager)), String(describing: pumpRecordsBasalProfileStartEvents))
         doseStore.pumpRecordsBasalProfileStartEvents = pumpRecordsBasalProfileStartEvents
     }
 
     func pumpManager(_ pumpManager: PumpManager, didError error: PumpManagerError) async {
+        guard isCurrent(pumpManager) else { return }
         log.error("PumpManager:%{public}@ did error: %{public}@", String(describing: type(of: pumpManager)), String(describing: error))
 
         setLastError(error: error)
@@ -1161,6 +1211,7 @@ extension DeviceDataManager: PumpManagerDelegate {
         lastReconciliation: Date?,
         replacePendingEvents: Bool
     ) async throws {
+        guard isCurrent(pumpManager) else { throw RemovedDeviceManagerError() }
         log.default("PumpManager:%{public}@ hasNewPumpEvents (lastReconciliation = %{public}@)", String(describing: type(of: pumpManager)), String(describing: lastReconciliation))
         let events = await doseMetadataStore.addingMetadata(to: events)
         do {
@@ -1177,6 +1228,7 @@ extension DeviceDataManager: PumpManagerDelegate {
         didReadReservoirValue units: Double,
         at date: Date
     ) async throws -> (newValue: ReservoirValue, lastValue: ReservoirValue?, areStoredValuesContinuous: Bool) {
+        guard isCurrent(pumpManager) else { throw RemovedDeviceManagerError() }
         log.default("PumpManager:%{public}@ did read reservoir value", String(describing: type(of: pumpManager)))
 
         do {
