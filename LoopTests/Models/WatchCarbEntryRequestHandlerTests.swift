@@ -95,6 +95,42 @@ final class WatchCarbEntryRequestHandlerTests: XCTestCase {
         XCTAssertTrue(effects.saves.isEmpty)
     }
 
+    func testBolusGivenAfterTheRecommendationRejectsTheSave() async {
+        let effects = Effects()
+        effects.lastManualBolusDate = receiptDate.addingTimeInterval(-2)
+        let handler = effects.handler(now: receiptDate)
+
+        do {
+            _ = try await handler.handle(bolusMessage(meal: meal(at: receiptDate), sentAt: receiptDate))
+            XCTFail("A recommendation that predates a bolus must not be delivered")
+        } catch {
+            XCTAssertEqual(error as? WatchDataManagerError, .bolusSinceRecommendation)
+        }
+        XCTAssertTrue(effects.saves.isEmpty)
+    }
+
+    func testBolusGivenBeforeTheRecommendationAllowsTheSave() async throws {
+        let effects = Effects()
+        effects.lastManualBolusDate = receiptDate.addingTimeInterval(-6)
+        let handler = effects.handler(now: receiptDate)
+
+        _ = try await handler.handle(bolusMessage(meal: nil, sentAt: receiptDate))
+
+        XCTAssertEqual(effects.saves.count, 1)
+    }
+
+    func testCarbsWithoutBolusAreSavedAfterANewerBolus() async throws {
+        let effects = Effects()
+        effects.lastManualBolusDate = receiptDate.addingTimeInterval(-2)
+        let handler = effects.handler(now: receiptDate)
+        let message = SetBolusUserInfo(value: 0, startDate: receiptDate, contextDate: receiptDate.addingTimeInterval(-5),
+                                       carbEntry: meal(at: receiptDate), activationType: .manualNoRecommendation).rawValue
+
+        _ = try await handler.handle(message)
+
+        XCTAssertEqual(effects.saves.count, 1)
+    }
+
     func testManualBolusWithoutCarbsStillReachesSaveEffect() async throws {
         let effects = Effects()
         let handler = effects.handler(now: receiptDate)
@@ -151,9 +187,10 @@ final class WatchCarbEntryRequestHandlerTests: XCTestCase {
     private final class Effects {
         var recommendations: [NewCarbEntry?] = []
         var saves: [SetBolusUserInfo] = []
+        var lastManualBolusDate: Date?
 
         func handler(now: Date) -> WatchCarbEntryRequestHandler {
-            WatchCarbEntryRequestHandler(now: { now }, recommend: { entry in
+            WatchCarbEntryRequestHandler(now: { now }, lastManualBolusDate: { self.lastManualBolusDate }, recommend: { entry in
                 self.recommendations.append(entry)
                 return ["source": "recommendation"]
             }, saveAndBolus: { request in
