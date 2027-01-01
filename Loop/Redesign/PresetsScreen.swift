@@ -135,6 +135,7 @@ struct PresetsScreen: View {
         .listSectionSpacing(LoopDesign.Space.s3)
         Section {
             RunningPresetActions(override: override, confirmsEnding: true)
+                .id(override.syncIdentifier)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
         }

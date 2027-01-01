@@ -51,7 +51,7 @@ struct PresetSheet: View {
                         TimelineView(.everyMinute) { _ in plan(now: Date()) }
                     case .end:
                         if let override = temporaryPresetsManager.activeOverride {
-                            let actions = RunningPresetActions(override: override) { dismiss() }
+                            let actions = RunningPresetActions(override: override) { dismiss() }.id(override.syncIdentifier)
                             RunningPresetHeadline(override: override)
                             if typeSize.isAccessibilitySize { actions }
                             LoopCard {
@@ -270,7 +270,7 @@ struct RunningPresetActions: View {
 
     var body: some View {
         if isChangingEnd {
-            PresetEndTimeEditor(override: override) { isChangingEnd = false }
+            PresetEndTimeEditor(override: override, canSave: { canChangeEndTime && temporaryPresetsManager.isRunning(override) }) { isChangingEnd = false }
         } else {
             AdaptiveRow(spacing: LoopDesign.Space.s2) {
                 if canChangeEndTime {
@@ -294,8 +294,17 @@ struct RunningPresetActions: View {
     }
 
     private func endPreset() {
+        // Another preset, started by Siri say, can have replaced the one this was asked about.
+        guard temporaryPresetsManager.isRunning(override) else { return }
         temporaryPresetsManager.clearOverride()
         didEnd()
+    }
+}
+
+extension TemporaryPresetsManager {
+    /// Whether this very run of a preset is the one that is on.
+    func isRunning(_ override: TemporaryScheduleOverride) -> Bool {
+        activeOverride?.syncIdentifier == override.syncIdentifier
     }
 }
 
@@ -338,13 +347,18 @@ private struct PresetEndTimeEditor: View {
     @Environment(\.temporaryPresetsManager) private var temporaryPresetsManager
 
     let override: TemporaryScheduleOverride
+    /// Asked at the tap, since the preset can have ended or been replaced while this was open.
+    let canSave: () -> Bool
     let close: () -> Void
 
     @State private var original: Date
     @State private var selection: Date
+    /// Redraws the button when the time on it has passed.
+    @State private var redraws = 0
 
-    init(override: TemporaryScheduleOverride, close: @escaping () -> Void) {
+    init(override: TemporaryScheduleOverride, canSave: @escaping () -> Bool, close: @escaping () -> Void) {
         self.override = override
+        self.canSave = canSave
         self.close = close
         // A preset with no end starts an hour from now, and any time is then a change.
         let start = override.duration.isFinite ? override.scheduledEndDate : Date().addingTimeInterval(.hours(1))
@@ -357,6 +371,7 @@ private struct PresetEndTimeEditor: View {
     var body: some View {
         // Kept up to date, because a time that has just passed means the same time tomorrow.
         TimelineView(.everyMinute) { _ in
+            let _ = redraws
             let now = Date()
             let newEnd = isUnchanged ? original : PresetEnd.nextTime(like: selection, after: now)
             VStack(spacing: LoopDesign.Space.s2) {
@@ -369,6 +384,9 @@ private struct PresetEndTimeEditor: View {
                     Button(NSLocalizedString("Cancel", comment: "Button that leaves the running preset's end time as it was"), action: close)
                         .buttonStyle(.loopAction(.quiet))
                     Button {
+                        guard canSave() else { return close() }
+                        // If the time has passed since it was drawn, it would mean tomorrow, which has to be seen first.
+                        guard newEnd > Date() else { redraws += 1; return }
                         temporaryPresetsManager.updateActivePresetDuration(newEndDate: newEnd)
                         close()
                     } label: {

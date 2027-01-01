@@ -157,6 +157,15 @@ final class InsulinScreenTests: XCTestCase {
         XCTAssertNil(DoseDeletion(dose: old).confirmationMessage)
     }
 
+    func testABolusIsOnlyCountedAsGivenOnceConfirmed() {
+        func bolus(delivered: Double?, isMutable: Bool) -> DoseEntry {
+            DoseEntry(type: .bolus, startDate: noon, value: 2, unit: .units, deliveredUnits: delivered, isMutable: isMutable)
+        }
+        XCTAssertNil(bolus(delivered: nil, isMutable: true).confirmedUnits)
+        XCTAssertEqual(bolus(delivered: 0.6, isMutable: true).confirmedUnits, 0.6)
+        XCTAssertEqual(bolus(delivered: nil, isMutable: false).confirmedUnits, 2)
+    }
+
     // MARK: Logging a dose
 
     @MainActor
@@ -175,7 +184,7 @@ final class InsulinScreenTests: XCTestCase {
         }
 
         let later = try await stillActive(takenAt: 60)
-        XCTAssertEqual(later, 2)
+        XCTAssertEqual(later, 0, "A dose for later isn't working yet")
         let twoHoursAgo = try await stillActive(takenAt: -120)
         XCTAssertEqual(twoHoursAgo, 2 * ExponentialInsulinModelPreset.rapidActingAdult.percentEffectRemaining(at: .hours(2)), accuracy: 0.001)
         XCTAssertLessThan(twoHoursAgo, 2)

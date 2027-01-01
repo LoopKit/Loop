@@ -152,6 +152,9 @@ extension InsulinDeliveryLogEvent {
 }
 
 extension DoseEntry {
+    /// What a bolus has given, or nil while only the pump knows: one that hasn't finished can still stop part way.
+    var confirmedUnits: Double? { deliveredUnits ?? (isMutable ? nil : programmedUnits) }
+
     var isTempBasalSetByHand: Bool { type == .tempBasal && automatic == false }
 
     /// Units given inside `interval` by `now`. A temp basal is recorded with the whole time it is set to run.
@@ -206,6 +209,8 @@ enum BasalNow: Equatable {
 final class InsulinScreenModel: ObservableObject {
     struct Day {
         let rows: [InsulinLogRow]
+        /// Doses logged for a time after the day has ended.
+        let upcoming: [InsulinLogRow]
         let split: InsulinSplit
         let interval: DateInterval
     }
@@ -265,7 +270,9 @@ final class InsulinScreenModel: ObservableObject {
                 let (doses, events) = try await delivery.dayLog(in: interval)
                 let split = try await history.insulinSplit
                 guard !Task.isCancelled else { return }
-                log = Day(rows: InsulinLogRow.rows(doses: doses, events: events), split: split, interval: interval)
+                log = Day(rows: InsulinLogRow.rows(doses: doses.filter { $0.startDate < whole.end }, events: events.filter { $0.date < whole.end }),
+                          upcoming: InsulinLogRow.rows(doses: [], events: events.filter { $0.date >= whole.end }),
+                          split: split, interval: whole)
                 logError = nil
             } catch {
                 guard !Task.isCancelled else { return }
@@ -323,6 +330,13 @@ struct InsulinScreen: View {
             Section { activeInsulin }
             if let delivery {
                 Section { deliveringNow(delivery) }
+            }
+            if let upcoming = model.log?.upcoming, let first = upcoming.last {
+                Section {
+                    ForEach(upcoming) { logRow($0, in: DateInterval(start: first.date, duration: 0)) }
+                } header: {
+                    Text(LoopFormat.weekdayDay(first.date)).textCase(nil)
+                }
             }
             log
             if now.pump == nil {
@@ -413,16 +427,19 @@ struct InsulinScreen: View {
             }
             return String(format: NSLocalizedString("Less insulin is working than your basal schedule would give. That evens out by %1$@.", comment: "Under a negative amount of active insulin on the Insulin screen. (1: time)"), LoopFormat.time(goneBy))
         }
-        guard current >= ActiveInsulinCurve.negligible, let half = curve.halfGoneBy, let goneBy = curve.goneBy else {
+        guard current >= ActiveInsulinCurve.negligible else {
             return NSLocalizedString("Nothing is working beyond your scheduled basal.", comment: "Under the amount of active insulin on the Insulin screen when it is about zero")
+        }
+        guard let half = curve.halfGoneBy, let goneBy = curve.goneBy else {
+            return NSLocalizedString("Loop can't say when it will run out right now.", comment: "Under the amount of active insulin on the Insulin screen when the forecast is missing or too short")
         }
         return String(format: NSLocalizedString("Half gone by %1$@ and all gone by %2$@, if nothing more is given.", comment: "Under the amount of active insulin on the Insulin screen: when it runs out. (1: time half is left; 2: time none is left)"), LoopFormat.time(half), LoopFormat.time(goneBy))
     }
 
     private func boluses(in window: DateInterval) -> [BolusEvent] {
         (delivery?.events ?? []).compactMap { event in
-            guard event.isAutomaticBolus || event.isOwnBolus, let dose = event.dose, window.contains(event.date) else { return nil }
-            return BolusEvent(id: event.id, date: event.date, units: dose.deliveredUnits ?? dose.programmedUnits, automatic: event.isAutomaticBolus, manuallyEntered: dose.manuallyEntered)
+            guard event.isAutomaticBolus || event.isOwnBolus, let units = event.dose?.confirmedUnits, let dose = event.dose, window.contains(event.date) else { return nil }
+            return BolusEvent(id: event.id, date: event.date, units: units, automatic: event.isAutomaticBolus, manuallyEntered: dose.manuallyEntered)
         }
     }
 
@@ -524,7 +541,7 @@ struct InsulinScreen: View {
                 details(dose, event: event)
             } label: {
                 LogEntryRow(entry: entry(for: event, title: title,
-                                         subtitle: now.now.timeIntervalSince(event.date) < 60
+                                         subtitle: dose.confirmedUnits == nil ? nil : now.now.timeIntervalSince(event.date) < 60
                                          ? NSLocalizedString("Just now", comment: "Insulin screen: a bolus was given less than a minute ago")
                                          : String(format: NSLocalizedString("%1$@ ago", comment: "Insulin screen: how long ago a bolus was given. (1: duration, e.g. 2h 5m)"), LoopFormat.ago(event.date, now: now.now))))
             }
@@ -730,7 +747,11 @@ struct InsulinScreen: View {
                 words.subtitle = event.recommendedUnits.map { String(format: NSLocalizedString("Loop recommended %1$@", comment: "Insulin log, under a bolus the person gave. (1: amount of insulin, e.g. 2.30 U)"), LoopFormat.doseUnits($0)) } ?? ""
                 (icon, style) = (Self.ownIcon, .solid(P.bolus))
             }
-            if let dose, !dose.isMutable, LoopFormat.doseUnits(dose.programmedUnits) != amount {
+            if let dose, dose.confirmedUnits == nil {
+                amount = LoopFormat.doseUnits(dose.programmedUnits)
+                amountColor = P.inkMuted
+                words.subtitle = NSLocalizedString("Asked for, not confirmed yet", comment: "Insulin log, under a bolus whose pump hasn't reported how much went in. The amount shown is what was asked for.")
+            } else if let dose, !dose.isMutable, LoopFormat.doseUnits(dose.programmedUnits) != amount {
                 words.subtitle = String(format: NSLocalizedString("%1$@ of %2$@ given", comment: "Insulin log, under a bolus that was stopped early. (1: units given; 2: units asked for)"), LoopFormat.number(units, decimals: 2), LoopFormat.doseUnits(dose.programmedUnits))
             }
         case .pumpEvent(.basal(_, let rate), let dose):
@@ -916,7 +937,10 @@ struct DoseDetailsScreen: View {
     private var deletion: DoseDeletion { DoseDeletion(dose: dose) }
     private var isBasal: Bool { dose.type == .basal || dose.type == .tempBasal }
     private var isSuspend: Bool { dose.type == .suspend || dose.type == .resume }
-    private var given: Double { dose.unitsGiven(in: DateInterval(start: .distantPast, end: .distantFuture), by: Date()) }
+    /// Nil for a bolus the pump hasn't confirmed.
+    private var given: Double? {
+        dose.type == .bolus ? dose.confirmedUnits : dose.unitsGiven(in: DateInterval(start: .distantPast, end: .distantFuture), by: Date())
+    }
 
     /// Loop's rate against the schedule, or nil when Loop didn't set it or the schedule isn't recorded.
     static func change(_ dose: DoseEntry) -> ComparisonResult? {
@@ -1020,16 +1044,22 @@ struct DoseDetailsScreen: View {
         VStack(alignment: .leading, spacing: LoopDesign.Space.s3) {
             VStack(alignment: .leading, spacing: 2) {
                 if !isSuspend {
-                    Text(LoopFormat.doseUnits(given))
+                    Text(LoopFormat.doseUnits(given ?? dose.programmedUnits))
                         .font(.system(.largeTitle, design: .rounded).weight(.bold).monospacedDigit())
-                        .foregroundStyle(isBasal ? P.ink : P.insulinInk)
+                        .foregroundStyle(isBasal ? P.ink : given == nil ? P.inkMuted : P.insulinInk)
+                }
+                if given == nil {
+                    Text(NSLocalizedString("This is what was asked for. Your pump hasn't confirmed how much went in.", comment: "Dose details, under the amount of a bolus the pump hasn't reported on"))
+                        .font(LoopDesign.Typeface.subhead.weight(.semibold))
+                        .foregroundStyle(P.ink)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(source)
                     .font(LoopDesign.Typeface.subhead)
                     .foregroundStyle(P.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let stillActive, given > 0 {
+            if let stillActive, let given, given > 0 {
                 VStack(alignment: .leading, spacing: LoopDesign.Space.s1) {
                     GeometryReader { geometry in
                         Capsule().fill(P.surfaceSunken)
@@ -1079,7 +1109,8 @@ struct DoseDetailsScreen: View {
         if !isSuspend {
             fact(dose.isMutable
                  ? NSLocalizedString("Given so far", comment: "Dose details row: units given by a dose that is still running")
-                 : NSLocalizedString("Given", comment: "Dose details row: units actually given"), LoopFormat.doseUnits(given))
+                 : NSLocalizedString("Given", comment: "Dose details row: units actually given"),
+                 given.map(LoopFormat.doseUnits) ?? NSLocalizedString("Not confirmed yet", comment: "Dose details: the pump hasn't reported how much of a bolus went in"))
             fact(NSLocalizedString("Insulin Type", comment: "Insulin type label"),
                  dose.insulinType?.brandName ?? NSLocalizedString("Not recorded", comment: "Dose details: the insulin type isn't known"))
         }

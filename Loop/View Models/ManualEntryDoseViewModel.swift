@@ -48,8 +48,19 @@ final class ManualEntryDoseViewModel: ObservableObject {
     private var savedPreMealOverride: TemporaryScheduleOverride?
     @Published var scheduleOverride: TemporaryScheduleOverride?
     @Published private(set) var suspendThreshold: LoopQuantity?
-    /// The entered dose that `predictedGlucoseValues` are for, and how much of it would still be working now.
-    @Published private(set) var predictedDose: (units: Double, stillActive: Double)?
+    /// The entered dose that `predictedGlucoseValues` are for.
+    struct PredictedDose {
+        let units: Double
+        let date: Date
+        let insulinType: InsulinType
+        /// How much of it is working now, which is none of a dose for later.
+        let stillActive: Double
+
+        func isFor(units: Double, date: Date, insulinType: InsulinType) -> Bool {
+            self.units == units && self.date == date && self.insulinType == insulinType
+        }
+    }
+    @Published private(set) var predictedDose: PredictedDose?
 
     @Published var enteredBolus = LoopQuantity(unit: .internationalUnit, doubleValue: 0)
     private var isInitiatingSaveOrBolus = false
@@ -246,7 +257,8 @@ final class ManualEntryDoseViewModel: ObservableObject {
 
         let state = await delegate.algorithmDisplayState
 
-        let insulinModel = delegate.insulinModel(for: selectedInsulinType)
+        let insulinType = selectedInsulinType
+        let insulinModel = delegate.insulinModel(for: insulinType)
 
         let enteredBolusDose = SimpleInsulinDose(
             deliveryType: .bolus,
@@ -275,7 +287,9 @@ final class ManualEntryDoseViewModel: ObservableObject {
         } else {
             predictedGlucoseValues = []
         }
-        predictedDose = (enteredBolusDose.volume, enteredBolusDose.volume * insulinModel.percentEffectRemaining(at: now().timeIntervalSince(enteredBolusDose.startDate)))
+        let elapsed = now().timeIntervalSince(enteredBolusDose.startDate)
+        predictedDose = PredictedDose(units: enteredBolusDose.volume, date: enteredBolusDose.startDate, insulinType: insulinType,
+                                      stillActive: elapsed < 0 ? 0 : enteredBolusDose.volume * insulinModel.percentEffectRemaining(at: elapsed))
 
         updateSettings()
     }

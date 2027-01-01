@@ -157,6 +157,32 @@ class BolusEntryViewModelTests: XCTestCase {
         XCTAssertEqual(bolusEntryViewModel.recommendedBolus, before)
     }
 
+    func testAChangeOfReadingWarnsOnlyWhenLoopMadeIt() async throws {
+        func fingerstick() async {
+            bolusEntryViewModel.activeAlert = nil
+            delegate.mostRecentGlucoseDataDate = .distantPast
+            delegate.recommendationResult = .success(ManualBolusRecommendation(amount: 2, notice: nil))
+            bolusEntryViewModel.isManualGlucoseEntryEnabled = true
+            bolusEntryViewModel.manualGlucoseQuantity = Self.exampleManualGlucoseQuantity
+            await bolusEntryViewModel.update()
+            bolusEntryViewModel.activeAlert = nil
+            delegate.recommendationResult = .success(ManualBolusRecommendation(amount: 7, notice: nil))
+        }
+
+        await fingerstick()
+        bolusEntryViewModel.manualGlucoseQuantity = nil
+        await bolusEntryViewModel.update()
+        XCTAssertNil(bolusEntryViewModel.activeAlert, "The person deleted the reading")
+
+        // The CGM is back, so Loop drops the reading.
+        await fingerstick()
+        delegate.mostRecentGlucoseDataDate = now
+        await bolusEntryViewModel.update()
+        XCTAssertFalse(bolusEntryViewModel.isManualGlucoseEntryEnabled)
+        XCTAssertEqual(bolusEntryViewModel.recommendedBolus?.doubleValue(for: .internationalUnit), 7)
+        XCTAssertEqual(bolusEntryViewModel.activeAlert, .recommendationChanged)
+    }
+
     func testBolusIsNotComparedUnlessAsked() async throws {
         bolusEntryViewModel.enteredBolus = Self.exampleBolusQuantity
         await bolusEntryViewModel.update()

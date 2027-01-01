@@ -201,9 +201,9 @@ class InsulinDeliveryLogViewModel {
     }
     
     /// Map raw event data into delivery log events for display.
-    private func logEvents(doses: [DoseEntry], decisions: [UUID: LightDosingDecision], startDate: Date, fetchedDate: Date) -> [InsulinDeliveryLogEvent] {
+    private func logEvents(doses: [DoseEntry], decisions: [UUID: LightDosingDecision], startDate: Date, fetchedDate: Date, endDate: Date = .distantFuture) -> [InsulinDeliveryLogEvent] {
         var events = [InsulinDeliveryLogEvent]()
-        handleDoseEvents(doses: doses, decisions: decisions, fetchedDate: fetchedDate, events: &events)
+        handleDoseEvents(doses: doses, decisions: decisions, fetchedDate: fetchedDate, endDate: endDate, events: &events)
         handleAutomationEvents(&events)
         handlePresetEvents(startDate: startDate, fetchedDate: fetchedDate, &events)
         return events
@@ -213,7 +213,7 @@ class InsulinDeliveryLogViewModel {
     func dayLog(in interval: DateInterval) async throws -> (doses: [DoseEntry], events: [InsulinDeliveryLogEvent]) {
         let doses = try await loopDataManager.doseStore.getNormalizedDoseEntries(start: interval.start, end: interval.end)
         let decisions = await fetchDosingDecisions(ids: Set(doses.compactMap(\.decisionId)))
-        let events = logEvents(doses: doses, decisions: decisions, startDate: interval.start, fetchedDate: Date())
+        let events = logEvents(doses: doses, decisions: decisions, startDate: interval.start, fetchedDate: Date(), endDate: interval.end)
         return (doses, events.filter { $0.date >= interval.start && $0.date < interval.end })
     }
 
@@ -564,10 +564,11 @@ class InsulinDeliveryLogViewModel {
         }
     }
     
-    private func handleDoseEvents(doses: [DoseEntry], decisions: [UUID: LightDosingDecision], fetchedDate: Date, events: inout [InsulinDeliveryLogEvent]) {
+    private func handleDoseEvents(doses: [DoseEntry], decisions: [UUID: LightDosingDecision], fetchedDate: Date, endDate: Date, events: inout [InsulinDeliveryLogEvent]) {
         let isPumpSuspended: Bool = {
-            if case .suspended = pumpManager?.status.basalDeliveryState {
-                return true
+            // A suspend that began after `endDate` isn't among these doses, whose last one has been resumed.
+            if case .suspended(let since) = pumpManager?.status.basalDeliveryState {
+                return since < endDate
             }
             return false
         }()

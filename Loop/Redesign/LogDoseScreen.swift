@@ -153,10 +153,14 @@ struct LogDoseScreen: View {
         }
     }
 
+    private func nextStep(up: Bool) -> Double {
+        BolusAmount.step(from: units, up: up, by: Self.step, maximum: nil)
+    }
+
     private func nudgeButton(up: Bool) -> some View {
         let enabled = !isSaving && !amountFocused && (up || units > 0)
         return Button {
-            let next = BolusAmount.step(from: units, up: up, by: Self.step, maximum: nil)
+            let next = nextStep(up: up)
             edit(next > 0 ? format(next) : "")
         } label: {
             Image(systemName: up ? "plus" : "minus")
@@ -170,9 +174,9 @@ struct LogDoseScreen: View {
         .disabled(!enabled)
         .frame(width: 56)
         .accessibilityLabel(String(format: up
-                                   ? NSLocalizedString("Add %1$@", comment: "VoiceOver label for the plus button on the bolus screen. (1: amount of insulin, e.g. 0.1 U)")
-                                   : NSLocalizedString("Take off %1$@", comment: "VoiceOver label for the minus button on the bolus screen. (1: amount of insulin, e.g. 0.1 U)"),
-                                   label(Self.step)))
+                                   ? NSLocalizedString("Increase to %1$@", comment: "VoiceOver label for the plus button on the bolus screen. (1: the amount it sets, e.g. 4.4 U)")
+                                   : NSLocalizedString("Decrease to %1$@", comment: "VoiceOver label for the minus button on the bolus screen. (1: the amount it sets, e.g. 4.3 U)"),
+                                   label(nextStep(up: up))))
         .accessibilityValue(label(units))
         .accessibilityIdentifier(up ? "button_LogDoseMore" : "button_LogDoseLess")
     }
@@ -238,7 +242,10 @@ struct LogDoseScreen: View {
                         .font(LoopDesign.Typeface.headline)
                         .foregroundStyle(P.ink)
                 }
-                if let dose = viewModel.predictedDose {
+                if let dose = viewModel.predictedDose, dose.date > Date() {
+                    Text(String(format: NSLocalizedString("Loop will count it from %1$@.", comment: "On the screen for logging insulin: the dose is for later. (1: time)"), LoopFormat.time(dose.date)))
+                        .foregroundStyle(P.inkMuted)
+                } else if let dose = viewModel.predictedDose {
                     Text(String(format: NSLocalizedString("Loop will count %1$@ of this as still working.", comment: "On the screen for logging insulin: how much of the dose is still active. (1: amount of insulin, e.g. 1.42 U)"), LoopFormat.doseUnits(dose.stillActive)))
                         .foregroundStyle(P.inkMuted)
                 }
@@ -247,7 +254,7 @@ struct LogDoseScreen: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         // Still working out the amount on screen.
-        .opacity(viewModel.predictedDose?.units == units ? 1 : 0.5)
+        .opacity(viewModel.predictedDose?.isFor(units: units, date: viewModel.selectedDoseDate, insulinType: viewModel.selectedInsulinType) == true ? 1 : 0.5)
         .accessibilityElement(children: .combine)
     }
 

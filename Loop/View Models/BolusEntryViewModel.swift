@@ -117,6 +117,10 @@ final class BolusEntryViewModel: ObservableObject {
     private var readingRevision = 0
     private var recommendationRevision = 0
     private var appliedRecommendationRevision = 0
+    /// Loop has dropped the fingerstick reading for a new one from the CGM. The person didn't ask for that, so they are
+    /// told if it changes the recommendation.
+    private var readingWasReplaced = false
+    private var isReplacingReading = false
 
     var glucoseSafetyLimit: LoopQuantity? {
         delegate?.settings.suspendThreshold?.quantity
@@ -274,6 +278,7 @@ final class BolusEntryViewModel: ObservableObject {
                 self.enteredBolus = LoopQuantity(unit: .internationalUnit, doubleValue: 0)
                 self.readingRevision += 1
                 self.isRecommendationCurrent = false
+                self.readingWasReplaced = self.isReplacingReading
 
                 Task {
                     await self.updatePredictedGlucoseValues()
@@ -537,7 +542,9 @@ final class BolusEntryViewModel: ObservableObject {
     private func disableManualGlucoseEntryIfNecessary() {
         if isManualGlucoseEntryEnabled, !isGlucoseDataStale {
             isManualGlucoseEntryEnabled = false
+            isReplacingReading = true
             manualGlucoseQuantity = nil
+            isReplacingReading = false
             manualGlucoseSample = nil
         }
     }
@@ -712,6 +719,8 @@ final class BolusEntryViewModel: ObservableObject {
 
         // After a new reading the recommendation is expected to change, whichever update gets there first.
         let followsReadingChange = !isRecommendationCurrent
+        let wasReplaced = readingWasReplaced
+        readingWasReplaced = false
         isRecommendationCurrent = true
         presetEffectedRecommendation = presetEffect
         let priorRecommendedBolus = self.recommendedBolus
@@ -722,8 +731,7 @@ final class BolusEntryViewModel: ObservableObject {
         if priorRecommendedBolus != nil,
            priorRecommendedBolus != recommendedBolus,
            !self.enacting,
-           !isUpdatingFromUserInput,
-           !followsReadingChange
+           wasReplaced || (!isUpdatingFromUserInput && !followsReadingChange)
         {
             self.presentAlert(.recommendationChanged)
         }

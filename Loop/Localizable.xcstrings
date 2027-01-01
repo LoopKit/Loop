@@ -1801,6 +1801,9 @@
     "Asked for" : {
       "comment" : "Dose details row: units the pump was asked to give"
     },
+    "Asked for, not confirmed yet" : {
+      "comment" : "Insulin log, under a bolus whose pump hasn't reported how much went in. The amount shown is what was asked for."
+    },
     "Asks whether to unmute" : {
       "comment" : "VoiceOver hint for the notice on the Now screen saying app sounds are muted"
     },
@@ -3775,6 +3778,9 @@
     "Loop can't save your glucose or insulin" : {
       "comment" : "Under the Apple Health row in settings when saving glucose or insulin to Apple Health has been denied"
     },
+    "Loop can't say when it will run out right now." : {
+      "comment" : "Under the amount of active insulin on the Insulin screen when the forecast is missing or too short"
+    },
     "Loop can't work out your active insulin right now" : {
       "comment" : "In place of the chart on the Insulin screen when active insulin isn't known"
     },
@@ -3861,6 +3867,9 @@
     },
     "Loop will count %1$@ of this as still working." : {
       "comment" : "On the screen for logging insulin: how much of the dose is still active. (1: amount of insulin, e.g. 1.42 U)"
+    },
+    "Loop will count it from %1$@." : {
+      "comment" : "On the screen for logging insulin: the dose is for later. (1: time)"
     },
     "Loop will plan for %1$@ of your usual insulin and aim for %2$@ instead of %3$@." : {
       "comment" : "What a preset will do once started. (1: percentage; 2: target range with unit; 3: usual target range)"
@@ -4365,6 +4374,9 @@
     },
     "None of it is still working" : {
       "comment" : "Dose details: all of a bolus has been used up"
+    },
+    "Not confirmed yet" : {
+      "comment" : "Dose details: the pump hasn't reported how much of a bolus went in"
     },
     "Not recorded" : {
       "comment" : "Dose details: the insulin type isn't known"
@@ -5007,6 +5019,9 @@
     },
     "This is a what-if. Loop still predicts %1$@, and that's what your dosing uses." : {
       "comment" : "Under the what-if glucose on the prediction screen, while an input is ticked off. (1: Loop's own predicted glucose with its unit)"
+    },
+    "This is what was asked for. Your pump hasn't confirmed how much went in." : {
+      "comment" : "Dose details, under the amount of a bolus the pump hasn't reported on"
     },
     "This meal" : {
       "comment" : "Label of the carbs being added, under the chart on the bolus screen"
