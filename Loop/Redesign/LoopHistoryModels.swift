@@ -239,6 +239,14 @@ struct GlucoseUnitStyle: Equatable {
         isMmol ? LoopFormat.number(mgdl / Self.mgdlPerMmol, decimals: 1) : LoopFormat.number(mgdl, decimals: 0)
     }
 
+    /// The lowest glucose a sensor reads, in mg/dL. Predictions are neither drawn nor named below it.
+    static let lowestReadable: Double = 40
+
+    /// A prediction can run far below anything a sensor reads, even below zero, so those are only called "below 2.2".
+    func formatPrediction(_ mgdl: Double) -> String {
+        mgdl < Self.lowestReadable ? "<" + format(Self.lowestReadable) : format(mgdl)
+    }
+
     /// Fixed chart scales from the design: 2–20 mmol/L on day views, 0–22 on AGP.
     var dayDomain: ClosedRange<Double> { isMmol ? 2...20 : 36...360 }
     var agpDomain: ClosedRange<Double> { isMmol ? 0...22 : 0...400 }

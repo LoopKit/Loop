@@ -521,8 +521,8 @@ struct CarbEntryScreen: View {
                     .foregroundStyle(viewModel.continueButtonDisabled ? P.inkMuted : P.onFill)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .background(viewModel.continueButtonDisabled ? P.surfaceSunken : P.carbs,
-                                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                in: RoundedRectangle(cornerRadius: LoopDesign.Radius.button, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: LoopDesign.Radius.button, style: .continuous))
             }
             .buttonStyle(.plain)
             .disabled(viewModel.continueButtonDisabled)

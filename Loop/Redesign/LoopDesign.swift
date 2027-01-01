@@ -84,6 +84,8 @@ enum LoopDesign {
         static let sm: CGFloat = 6
         static let md: CGFloat = 10
         static let lg: CGFloat = 14
+        /// The full-width button that commits a screen.
+        static let button: CGFloat = 16
     }
 
     /// Text styles follow Dynamic Type; the large numbers are fixed sizes in SF Pro Rounded with tabular figures.

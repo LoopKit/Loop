@@ -408,8 +408,8 @@ struct BolusScreen: View {
             .foregroundStyle(prominent && hasLoaded ? P.onFill : P.ink)
             .padding(.horizontal, LoopDesign.Space.s3)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(prominent && hasLoaded ? actionFill : P.surfaceSunken, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(prominent && hasLoaded ? actionFill : P.surfaceSunken, in: RoundedRectangle(cornerRadius: LoopDesign.Radius.button, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: LoopDesign.Radius.button, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(disabled)
@@ -815,7 +815,7 @@ struct BolusOutcome {
     }
 
     /// Predictions can run far below anything a sensor reads, even below zero. Lines stop there rather than run along the bottom.
-    static let lowestDrawn = 40.0
+    static let lowestDrawn = GlucoseUnitStyle.lowestReadable
 
     private static func drawn(_ points: [GlucosePoint]) -> [GlucosePoint] {
         guard let end = points.firstIndex(where: { $0.mgdl < lowestDrawn }) else { return points }
@@ -1052,13 +1052,6 @@ struct BolusOutcomeChart: View {
         }
         return String(format: NSLocalizedString("By %1$@, Loop predicts %2$@ %3$@ with %4$@, or %5$@ with no bolus", comment: "VoiceOver summary of the bolus screen's chart. (1: time; 2: predicted glucose with the bolus; 3: glucose unit; 4: amount of insulin; 5: predicted glucose without the bolus)"),
                       LoopFormat.time(with.date), unit.formatPrediction(with.mgdl), unit.unitName, withBolusLabel, unit.formatPrediction(without.mgdl))
-    }
-}
-
-private extension GlucoseUnitStyle {
-    /// A prediction can run far below anything a sensor reads, even below zero, so those are only called "below 2.2".
-    func formatPrediction(_ mgdl: Double) -> String {
-        mgdl < BolusOutcome.lowestDrawn ? "<" + format(BolusOutcome.lowestDrawn) : format(mgdl)
     }
 }
 

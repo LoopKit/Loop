@@ -785,11 +785,29 @@
 		23B98F0A53A093412229364D /* LogbookScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AEDC42672A7A8C57546EA0C /* LogbookScreen.swift */; };
 		C4B5E0A1D2F3A4B5C6D7E8F9 /* CarbEntryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B5E0A1D2F3A4B5C6D7E8FA /* CarbEntryScreen.swift */; };
 		B0105C4EE0A1D2F3A4B5C6D7 /* BolusScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0105C4EE0A1D2F3A4B5C6D8 /* BolusScreen.swift */; };
+		A1FDCD963ACE8C143B9B8D8E /* PresetHistoryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2FDCD963ACE8C143B9B8D8E /* PresetHistoryScreen.swift */; };
+		A196B3C56E7AD120EFD2591D /* PresetSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A296B3C56E7AD120EFD2591D /* PresetSheet.swift */; };
+		A11E9377762B950606F48407 /* PresetsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21E9377762B950606F48407 /* PresetsScreen.swift */; };
+		A1392B502778EDB78D8F8803 /* ExperimentsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2392B502778EDB78D8F8803 /* ExperimentsScreen.swift */; };
+		A14B4B80ED62616F2D1B4B1C /* SettingsPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = A24B4B80ED62616F2D1B4B1C /* SettingsPages.swift */; };
+		A14F12AC7542EEC13D953479 /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A24F12AC7542EEC13D953479 /* SettingsScreen.swift */; };
+		A1B477EB943576D6EBD91895 /* LogDoseScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2B477EB943576D6EBD91895 /* LogDoseScreen.swift */; };
+		A19EF897063B3D28E3AD24EF /* InsulinScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A29EF897063B3D28E3AD24EF /* InsulinScreen.swift */; };
+		A10A2032B7578BC69015E00D /* FoodsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20A2032B7578BC69015E00D /* FoodsScreen.swift */; };
+		A1DBE6ABE77CDC12E5392319 /* PredictionScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2DBE6ABE77CDC12E5392319 /* PredictionScreen.swift */; };
+		A13F475F7BE58B438C1DDCC9 /* CarbsOnBoardScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A23F475F7BE58B438C1DDCC9 /* CarbsOnBoardScreen.swift */; };
+		A1A690FC6BED1EA7BD7C5C3A /* NowStatusCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2A690FC6BED1EA7BD7C5C3A /* NowStatusCards.swift */; };
+		A158C26AC94208A478EEB7E5 /* LoopControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = A258C26AC94208A478EEB7E5 /* LoopControls.swift */; };
 		3ED693ACBF8F9E416055BD56 /* MainTabBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 844BECBB6357021979B9443F /* MainTabBarController.swift */; };
 		7705483CFFCF0B89F8F1A08E /* NowScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0874B7B679DB9CE661CCE152 /* NowScreen.swift */; };
 		591F13AF435B37B4818E2F2B /* TrendsComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BFDE56977CC73CBDA1170C5 /* TrendsComponents.swift */; };
 		5CD0888FF33D6F844A81E638 /* TrendsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0FD64B2B3E9C9AA8764684 /* TrendsScreen.swift */; };
 		97CF13197936D2794766C84A /* LoopHistoryMathTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42B08644C3031D9E815F9892 /* LoopHistoryMathTests.swift */; };
+		A122A19409999960420EFA57 /* PresetsScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A222A19409999960420EFA57 /* PresetsScreenTests.swift */; };
+		A1612AB0816C5244E7E2B293 /* SettingsScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2612AB0816C5244E7E2B293 /* SettingsScreenTests.swift */; };
+		A1C015C6E45B8704FD4A582C /* InsulinScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2C015C6E45B8704FD4A582C /* InsulinScreenTests.swift */; };
+		A15064E1C55FB2BC6B7C529C /* CarbsAndPredictionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A25064E1C55FB2BC6B7C529C /* CarbsAndPredictionTests.swift */; };
+		A16A873165AA8E99039AF6DB /* NowStatusTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26A873165AA8E99039AF6DB /* NowStatusTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1693,11 +1711,29 @@
 		7AEDC42672A7A8C57546EA0C /* LogbookScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogbookScreen.swift; sourceTree = "<group>"; };
 		C4B5E0A1D2F3A4B5C6D7E8FA /* CarbEntryScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarbEntryScreen.swift; sourceTree = "<group>"; };
 		B0105C4EE0A1D2F3A4B5C6D8 /* BolusScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BolusScreen.swift; sourceTree = "<group>"; };
+		A2FDCD963ACE8C143B9B8D8E /* PresetHistoryScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetHistoryScreen.swift; sourceTree = "<group>"; };
+		A296B3C56E7AD120EFD2591D /* PresetSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetSheet.swift; sourceTree = "<group>"; };
+		A21E9377762B950606F48407 /* PresetsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetsScreen.swift; sourceTree = "<group>"; };
+		A2392B502778EDB78D8F8803 /* ExperimentsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExperimentsScreen.swift; sourceTree = "<group>"; };
+		A24B4B80ED62616F2D1B4B1C /* SettingsPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPages.swift; sourceTree = "<group>"; };
+		A24F12AC7542EEC13D953479 /* SettingsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsScreen.swift; sourceTree = "<group>"; };
+		A2B477EB943576D6EBD91895 /* LogDoseScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogDoseScreen.swift; sourceTree = "<group>"; };
+		A29EF897063B3D28E3AD24EF /* InsulinScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsulinScreen.swift; sourceTree = "<group>"; };
+		A20A2032B7578BC69015E00D /* FoodsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodsScreen.swift; sourceTree = "<group>"; };
+		A2DBE6ABE77CDC12E5392319 /* PredictionScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PredictionScreen.swift; sourceTree = "<group>"; };
+		A23F475F7BE58B438C1DDCC9 /* CarbsOnBoardScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarbsOnBoardScreen.swift; sourceTree = "<group>"; };
+		A2A690FC6BED1EA7BD7C5C3A /* NowStatusCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowStatusCards.swift; sourceTree = "<group>"; };
+		A258C26AC94208A478EEB7E5 /* LoopControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopControls.swift; sourceTree = "<group>"; };
 		844BECBB6357021979B9443F /* MainTabBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabBarController.swift; sourceTree = "<group>"; };
 		0874B7B679DB9CE661CCE152 /* NowScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowScreen.swift; sourceTree = "<group>"; };
 		4BFDE56977CC73CBDA1170C5 /* TrendsComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrendsComponents.swift; sourceTree = "<group>"; };
 		AF0FD64B2B3E9C9AA8764684 /* TrendsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrendsScreen.swift; sourceTree = "<group>"; };
 		42B08644C3031D9E815F9892 /* LoopHistoryMathTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopHistoryMathTests.swift; sourceTree = "<group>"; };
+		A222A19409999960420EFA57 /* PresetsScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetsScreenTests.swift; sourceTree = "<group>"; };
+		A2612AB0816C5244E7E2B293 /* SettingsScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsScreenTests.swift; sourceTree = "<group>"; };
+		A2C015C6E45B8704FD4A582C /* InsulinScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsulinScreenTests.swift; sourceTree = "<group>"; };
+		A25064E1C55FB2BC6B7C529C /* CarbsAndPredictionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarbsAndPredictionTests.swift; sourceTree = "<group>"; };
+		A26A873165AA8E99039AF6DB /* NowStatusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowStatusTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -2964,6 +3000,11 @@
 				BE36167100E59D7413C50F63 /* SetupComparisonTests.swift */,
 				FEEDF0000000000000000005 /* GlucoseStatisticsTests.swift */,
 				42B08644C3031D9E815F9892 /* LoopHistoryMathTests.swift */,
+				A222A19409999960420EFA57 /* PresetsScreenTests.swift */,
+				A2612AB0816C5244E7E2B293 /* SettingsScreenTests.swift */,
+				A2C015C6E45B8704FD4A582C /* InsulinScreenTests.swift */,
+				A25064E1C55FB2BC6B7C529C /* CarbsAndPredictionTests.swift */,
+				A26A873165AA8E99039AF6DB /* NowStatusTests.swift */,
 				A9DFAFB224F0415E00950D1E /* CarbBackfillRequestUserInfoTests.swift */,
 				F0F1B6B8F9A84BD0ADB82C3A /* CarbEntryTimeTests.swift */,
 				A5DE3054A65C4783AEC58F3A /* WatchCarbEntryDateBoundsTests.swift */,
@@ -3159,6 +3200,19 @@
 				844BECBB6357021979B9443F /* MainTabBarController.swift */,
 				C4B5E0A1D2F3A4B5C6D7E8FA /* CarbEntryScreen.swift */,
 				B0105C4EE0A1D2F3A4B5C6D8 /* BolusScreen.swift */,
+				A2FDCD963ACE8C143B9B8D8E /* PresetHistoryScreen.swift */,
+				A296B3C56E7AD120EFD2591D /* PresetSheet.swift */,
+				A21E9377762B950606F48407 /* PresetsScreen.swift */,
+				A2392B502778EDB78D8F8803 /* ExperimentsScreen.swift */,
+				A24B4B80ED62616F2D1B4B1C /* SettingsPages.swift */,
+				A24F12AC7542EEC13D953479 /* SettingsScreen.swift */,
+				A2B477EB943576D6EBD91895 /* LogDoseScreen.swift */,
+				A29EF897063B3D28E3AD24EF /* InsulinScreen.swift */,
+				A20A2032B7578BC69015E00D /* FoodsScreen.swift */,
+				A2DBE6ABE77CDC12E5392319 /* PredictionScreen.swift */,
+				A23F475F7BE58B438C1DDCC9 /* CarbsOnBoardScreen.swift */,
+				A2A690FC6BED1EA7BD7C5C3A /* NowStatusCards.swift */,
+				A258C26AC94208A478EEB7E5 /* LoopControls.swift */,
 				7AEDC42672A7A8C57546EA0C /* LogbookScreen.swift */,
 				F2E1D0C9B8A7F6E5D4C3B2A1 /* AppearanceSettings.swift */,
 				E3A83D311A9ECAE563F74A51 /* DayDetailView.swift */,
@@ -3846,6 +3900,19 @@
 				23B98F0A53A093412229364D /* LogbookScreen.swift in Sources */,
 				C4B5E0A1D2F3A4B5C6D7E8F9 /* CarbEntryScreen.swift in Sources */,
 				B0105C4EE0A1D2F3A4B5C6D7 /* BolusScreen.swift in Sources */,
+				A1FDCD963ACE8C143B9B8D8E /* PresetHistoryScreen.swift in Sources */,
+				A196B3C56E7AD120EFD2591D /* PresetSheet.swift in Sources */,
+				A11E9377762B950606F48407 /* PresetsScreen.swift in Sources */,
+				A1392B502778EDB78D8F8803 /* ExperimentsScreen.swift in Sources */,
+				A14B4B80ED62616F2D1B4B1C /* SettingsPages.swift in Sources */,
+				A14F12AC7542EEC13D953479 /* SettingsScreen.swift in Sources */,
+				A1B477EB943576D6EBD91895 /* LogDoseScreen.swift in Sources */,
+				A19EF897063B3D28E3AD24EF /* InsulinScreen.swift in Sources */,
+				A10A2032B7578BC69015E00D /* FoodsScreen.swift in Sources */,
+				A1DBE6ABE77CDC12E5392319 /* PredictionScreen.swift in Sources */,
+				A13F475F7BE58B438C1DDCC9 /* CarbsOnBoardScreen.swift in Sources */,
+				A1A690FC6BED1EA7BD7C5C3A /* NowStatusCards.swift in Sources */,
+				A158C26AC94208A478EEB7E5 /* LoopControls.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E1F2 /* AppearanceSettings.swift in Sources */,
 				6A6C1E1C7A26EC88AFB4FAB1 /* DayDetailView.swift in Sources */,
 				A743DC26D066EE5AC88C2F45 /* LoopHistoryProvider.swift in Sources */,
@@ -4336,6 +4403,11 @@
 			buildActionMask = 2147483647;
 			files = (
 				97CF13197936D2794766C84A /* LoopHistoryMathTests.swift in Sources */,
+				A122A19409999960420EFA57 /* PresetsScreenTests.swift in Sources */,
+				A1612AB0816C5244E7E2B293 /* SettingsScreenTests.swift in Sources */,
+				A1C015C6E45B8704FD4A582C /* InsulinScreenTests.swift in Sources */,
+				A15064E1C55FB2BC6B7C529C /* CarbsAndPredictionTests.swift in Sources */,
+				A16A873165AA8E99039AF6DB /* NowStatusTests.swift in Sources */,
 				A9DF02CB24F72B9E00B7C988 /* CriticalEventLogTests.swift in Sources */,
 				1D80313D24746274002810DF /* AlertStoreTests.swift in Sources */,
 				C1777A6625A125F100595963 /* ManualEntryDoseViewModelTests.swift in Sources */,
