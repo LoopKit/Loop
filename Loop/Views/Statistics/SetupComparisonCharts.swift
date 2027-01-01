@@ -27,22 +27,34 @@ struct TimeInRangeStripe: View {
                 HStack(spacing: 0) {
                     ForEach(GlucoseBand.allCases, id: \.self) { band in
                         Rectangle()
-                            .fill(band.agpColor)
+                            .fill(inRedesign(band.trendsColor, classic: band.agpColor))
                             .frame(width: geometry.size.width * timeInRange[band, default: 0])
                     }
                 }
             }
             .frame(height: 14)
-            .clipShape(RoundedRectangle(cornerRadius: 4))
-            Text(String(format: NSLocalizedString("%1$@ low · %2$@ high", comment: "Time below and above range for a period (1: percent below, 2: percent above)"),
-                        percent(timeInRange[.low, default: 0] + timeInRange[.veryLow, default: 0]),
-                        percent(timeInRange[.high, default: 0] + timeInRange[.veryHigh, default: 0])))
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .monospacedDigit()
+            .clipShape(RoundedRectangle(cornerRadius: inRedesign(7, classic: 4)))
+            Group {
+                if LoopInterfacePreference.useRedesign {
+                    // Each figure sits under its own end of the bar.
+                    HStack {
+                        Text(String(format: NSLocalizedString("%1$@ low", comment: "Time below range for a period, under the low end of its bar. (1: percent)"), low))
+                        Spacer()
+                        Text(String(format: NSLocalizedString("%1$@ high", comment: "Time above range for a period, under the high end of its bar. (1: percent)"), high))
+                    }
+                } else {
+                    Text(String(format: NSLocalizedString("%1$@ low · %2$@ high", comment: "Time below and above range for a period (1: percent below, 2: percent above)"), low, high))
+                }
+            }
+            .font(.caption)
+            .foregroundColor(.secondary)
+            .monospacedDigit()
         }
         .accessibilityElement(children: .combine)
     }
+
+    private var low: String { percent(timeInRange[.low, default: 0] + timeInRange[.veryLow, default: 0]) }
+    private var high: String { percent(timeInRange[.high, default: 0] + timeInRange[.veryHigh, default: 0]) }
 
     private func percent(_ fraction: Double) -> String {
         fraction.formatted(.percent.precision(.fractionLength(fraction < 0.1 ? 1 : 0)))

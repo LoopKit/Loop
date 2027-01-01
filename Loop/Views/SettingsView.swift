@@ -17,7 +17,7 @@ import UIKit
 struct SettingsView: View {
     @EnvironmentObject private var displayGlucosePreference: DisplayGlucosePreference
     @Environment(\.dismissAction) private var dismiss
-    @Environment(\.appName) private var appName
+    @Environment(\.appName) var appName
     @Environment(\.guidanceColors) private var guidanceColors
     @Environment(\.carbTintColor) private var carbTintColor
     @Environment(\.glucoseTintColor) private var glucoseTintColor
@@ -58,15 +58,22 @@ struct SettingsView: View {
         }
     }
     
-    @State private var pluginPicker: Destination.PluginPicker?
-    @State private var alert: Destination.Alert?
-    @State private var sheet: Destination.Sheet?
+    @State var pluginPicker: Destination.PluginPicker?
+    @State var alert: Destination.Alert?
+    @State var sheet: Destination.Sheet?
     @State private var pluginSelection: (() -> Void)?
-    @State private var setupChange: SetupChange?
+    @State var setupChange: SetupChange?
+    /// Counts returns to this list, so rows that read a plain preference (Live Activity, experiments) read it again.
+    @State private var visits = 0
     
     var localizedAppNameAndVersion: String
 
-    init(viewModel: SettingsViewModel, localizedAppNameAndVersion: String) {
+    /// The Now screen's model while the redesign is on, which says what Loop and the devices are doing. Without it the
+    /// list keeps its classic layout.
+    private let now: NowModel?
+
+    init(viewModel: SettingsViewModel, localizedAppNameAndVersion: String, now: NowModel? = nil) {
+        self.now = now
         self.viewModel = viewModel
         self.versionUpdateViewModel = viewModel.versionUpdateViewModel
         self.localizedAppNameAndVersion = localizedAppNameAndVersion
@@ -75,49 +82,18 @@ struct SettingsView: View {
     public var body: some View {
         NavigationView {
             List {
-                Group {
-                    loopSection
-                    if versionUpdateViewModel.softwareUpdateAvailable {
-                        softwareUpdateSection
-                    }
-                    if FeatureFlags.dosingStrategySelectionEnabled {
-                        dosingStrategySection
-                    }
-                    alertManagementSection
-                    statisticsSection
-                    interfaceSection
-                    if viewModel.pumpManagerSettingsViewModel.isSetUp() {
-                        therapySection
-                    }
-                    presetsSection
-                    deviceSettingsSection
-                    healthAccessSection
-                    if FeatureFlags.allowExperimentalFeatures {
-                        favoriteFoodsSection
-                    }
-                    if (viewModel.pumpManagerSettingsViewModel.isTestingDevice || viewModel.cgmManagerSettingsViewModel.isTestingDevice) && viewModel.showDeleteTestData {
-                        deleteDataSection
-                    }
+                if let now {
+                    let _ = visits
+                    redesignedSections(now)
+                } else {
+                    classicSections
                 }
-                Group {
-                    if viewModel.servicesViewModel.showServices {
-                        servicesSection
-                    }
-
-                    // Catch-all for menu items without a dedicated section (e.g. .custom).
-                    // .configuration items render in the configuration section and
-                    // .support items in the Support section, so exclude both to avoid
-                    // showing them twice.
-                    ForEach(pluginMenuItems.filter({ $0.section != .support && $0.section != .configuration })) { item in
-                        item.view
-                    }
-
-                    supportSection
-
-                    if FeatureFlags.profileExpirationSettingsViewEnabled {
-                        appExpirationSection
-                    }
-                }
+            }
+            .settingsSpacing()
+            .onAppear {
+                guard let now else { return }
+                visits += 1
+                now.refresh()
             }
             .insetGroupedListStyle()
             .navigationBarTitle(Text(NSLocalizedString("Settings", comment: "Settings screen title")))
@@ -145,6 +121,7 @@ struct SettingsView: View {
                 Group {
                     switch sheet {
                     case .presets:
+                        // REDESIGN: the one place Settings opens Presets.
                         if let carbStore = viewModel.deviceManager?.carbStore, let doseStore = viewModel.deviceManager?.doseStore, let glucoseStore = viewModel.deviceManager?.glucoseStore {
                             PresetsView(
                                 roundBasalRate: viewModel.deliveryDelegate?.roundBasalRate,
@@ -156,6 +133,7 @@ struct SettingsView: View {
                             )
                         }
                     case .favoriteFoods:
+                        // REDESIGN: the one place Settings opens Favorite Foods.
                         FavoriteFoodsView(insightsDelegate: viewModel.favoriteFoodInsightsDelegate)
                     }
                 }
@@ -170,6 +148,53 @@ struct SettingsView: View {
             }
         }
         .navigationViewStyle(.stack)
+    }
+
+    @ViewBuilder
+    private var classicSections: some View {
+        Group {
+            loopSection
+            if versionUpdateViewModel.softwareUpdateAvailable {
+                softwareUpdateSection
+            }
+            if FeatureFlags.dosingStrategySelectionEnabled {
+                dosingStrategySection
+            }
+            alertManagementSection
+            statisticsSection
+            interfaceSection
+            if viewModel.pumpManagerSettingsViewModel.isSetUp() {
+                therapySection
+            }
+            presetsSection
+            deviceSettingsSection
+            healthAccessSection
+            if FeatureFlags.allowExperimentalFeatures {
+                favoriteFoodsSection
+            }
+            if showsDeleteTestingData {
+                deleteDataSection
+            }
+        }
+        Group {
+            if viewModel.servicesViewModel.showServices {
+                servicesSection
+            }
+
+            // Catch-all for menu items without a dedicated section (e.g. .custom).
+            // .configuration items render in the configuration section and
+            // .support items in the Support section, so exclude both to avoid
+            // showing them twice.
+            ForEach(pluginMenuItems.filter({ $0.section != .support && $0.section != .configuration })) { item in
+                item.view
+            }
+
+            supportSection
+
+            if FeatureFlags.profileExpirationSettingsViewEnabled {
+                appExpirationSection
+            }
+        }
     }
 
     private func menuItemsForSection(name: String) -> some View {
@@ -207,34 +232,50 @@ extension SettingsView {
         }.accessibilityIdentifier("button_done")
     }
     
+    var investigationalCaution: some View {
+        Group {
+            if isInvestigationalDevice {
+                Text(Image(systemName: "exclamationmark.triangle.fill"))
+                    .foregroundColor(guidanceColors.warning) +
+                Text(" ") +
+                Text("CAUTION - Investigational device. Limited by Federal (or United States) law to investigational use.")
+            }
+        }
+        .font(.footnote)
+        .textCase(nil)
+        .foregroundColor(.primary)
+        .padding(.bottom, 6)
+    }
+
+    var loopCircle: some View {
+        LoopCircleView(
+            closedLoop: viewModel.automaticDosingEnabled,
+            freshness: viewModel.loopStatusCircleFreshness,
+            deviceIssue: viewModel.deviceIssue
+        )
+    }
+
+    /// The closed loop switch: it asks before turning automation off, and is locked until setup is complete.
+    func closedLoopToggle<Label: View>(@ViewBuilder label: () -> Label) -> some View {
+        ConfirmationToggle(
+            isOn: closedLoopToggleState,
+            confirmOn: false,
+            alertTitle: NSLocalizedString("Are you sure you want to turn automation OFF?", comment: "Closed loop alert title"),
+            alertBody: NSLocalizedString("Your pump and CGM will continue operating but the app will not make automatic adjustments. You will receive your scheduled basal rate(s).", comment: "Closed loop alert message"),
+            confirmAction: .init(label: { Text("Yes, turn OFF") }),
+            label: label
+        )
+        .accessibilityIdentifier("settingsViewClosedLoopToggle")
+        .disabled(!viewModel.isOnboardingComplete)
+    }
+
     private var loopSection: some View {
         Section(
-            header: Group {
-                if isInvestigationalDevice {
-                    Text(Image(systemName: "exclamationmark.triangle.fill"))
-                        .foregroundColor(guidanceColors.warning) +
-                    Text(" ") +
-                    Text("CAUTION - Investigational device. Limited by Federal (or United States) law to investigational use.")
-                }
-            }
-            .font(.footnote)
-            .textCase(nil)
-            .foregroundColor(.primary)
-            .padding(.bottom, 6)
+            header: investigationalCaution
         ) {
-            ConfirmationToggle(
-                isOn: closedLoopToggleState,
-                confirmOn: false,
-                alertTitle: NSLocalizedString("Are you sure you want to turn automation OFF?", comment: "Closed loop alert title"),
-                alertBody: NSLocalizedString("Your pump and CGM will continue operating but the app will not make automatic adjustments. You will receive your scheduled basal rate(s).", comment: "Closed loop alert message"),
-                confirmAction: .init(label: { Text("Yes, turn OFF") })
-            ) {
+            closedLoopToggle {
                 HStack(spacing: 12) {
-                    LoopCircleView(
-                        closedLoop: viewModel.automaticDosingEnabled,
-                        freshness: viewModel.loopStatusCircleFreshness,
-                        deviceIssue: viewModel.deviceIssue
-                    )
+                    loopCircle
                     .frame(width: 36, height: 36)
                     .padding(12)
                     
@@ -249,8 +290,6 @@ extension SettingsView {
                     }
                 }
             }
-            .accessibilityIdentifier("settingsViewClosedLoopToggle")
-            .disabled(!viewModel.isOnboardingComplete)
             .padding(.vertical)
         }
     }
@@ -362,13 +401,7 @@ extension SettingsView {
                         .accessibilityIdentifier("settingsViewStatistics")
                     }
                 }
-                NavigationLink(destination: CurrentSetupView(viewModel: CurrentSetupViewModel(
-                    selected: setupChange,
-                    loadHistory: { [viewModel] in try await viewModel.setupHistory?() ?? SetupHistory(settings: [], experiments: []) },
-                    glucoseStore: glucoseStore,
-                    insulinDeliveryHistory: viewModel.insulinDeliveryHistory,
-                    outcomesPackageBuilder: viewModel.outcomesPackageBuilder
-                ))) {
+                NavigationLink(destination: currentSetupView(glucoseStore: glucoseStore)) {
                     LargeButton(
                         action: {},
                         includeArrow: false,
@@ -388,16 +421,23 @@ extension SettingsView {
         }
     }
 
+    func currentSetupView(glucoseStore: GlucoseStore) -> some View {
+        CurrentSetupView(viewModel: CurrentSetupViewModel(
+            selected: setupChange,
+            loadHistory: { [viewModel] in try await viewModel.setupHistory?() ?? SetupHistory(settings: [], experiments: []) },
+            glucoseStore: glucoseStore,
+            insulinDeliveryHistory: viewModel.insulinDeliveryHistory,
+            outcomesPackageBuilder: viewModel.outcomesPackageBuilder
+        ))
+    }
+
     private var currentSetupDescriptiveText: String {
         guard let setupChange else {
             return NSLocalizedString("How long your settings have been unchanged", comment: "Current setup settings descriptive text before the setup is known")
         }
-        guard let item = setupChange.items.first else {
+        guard let changed = setupChange.shortDescription else {
             return setupChange.durationDescription
         }
-        let changed = setupChange.isInitialSetup ? setupChange.itemsDescription : setupChange.items.count > 1
-            ? String(format: NSLocalizedString("%@ and more", comment: "Several settings changed together (1: the first one)"), item.title)
-            : item.title
         return String(format: NSLocalizedString("%1$@ · Last change: %2$@", comment: "Current setup settings descriptive text (1: time since the last change, 2: what changed)"), setupChange.durationDescription, changed)
     }
 
@@ -405,25 +445,32 @@ extension SettingsView {
         viewModel.deviceManager?.healthKitSharingStatus(for: type) ?? .notDetermined
     }
 
+    var healthAccessDenied: Bool {
+        healthKitSharingStatus(for: HealthKitSampleStore.glucoseType) == .sharingDenied
+            || healthKitSharingStatus(for: HealthKitSampleStore.insulinQuantityType) == .sharingDenied
+    }
+
     @ViewBuilder
     private var healthAccessWarning: some View {
-        let denied = healthKitSharingStatus(for: HealthKitSampleStore.glucoseType) == .sharingDenied
-            || healthKitSharingStatus(for: HealthKitSampleStore.insulinQuantityType) == .sharingDenied
-        if denied {
+        if healthAccessDenied {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundColor(.critical)
                 .accessibilityIdentifier("settingsViewHealthAccessWarning")
         }
     }
 
+    var healthAccessView: some View {
+        HealthAccessView(
+            glucoseSharingStatus: { healthKitSharingStatus(for: HealthKitSampleStore.glucoseType) },
+            insulinSharingStatus: { healthKitSharingStatus(for: HealthKitSampleStore.insulinQuantityType) },
+            carbSharingStatus: { healthKitSharingStatus(for: HealthKitSampleStore.carbType) },
+            exerciseDataSharing: viewModel.exerciseDataSharing
+        )
+    }
+
     private var healthAccessSection: some View {
         Section {
-            NavigationLink(destination: HealthAccessView(
-                glucoseSharingStatus: { healthKitSharingStatus(for: HealthKitSampleStore.glucoseType) },
-                insulinSharingStatus: { healthKitSharingStatus(for: HealthKitSampleStore.insulinQuantityType) },
-                carbSharingStatus: { healthKitSharingStatus(for: HealthKitSampleStore.carbType) },
-                exerciseDataSharing: viewModel.exerciseDataSharing
-            )) {
+            NavigationLink(destination: healthAccessView) {
                 LargeButton(
                     action: {},
                     includeArrow: false,
@@ -440,7 +487,7 @@ extension SettingsView {
         }
     }
 
-    private var therapySettingsView: some View {
+    var therapySettingsView: some View {
         let settings = viewModel.therapySettings()
         return TherapySettingsView(
             mode: .settings,
@@ -522,7 +569,7 @@ extension SettingsView {
         }
     }
 
-    private var pluginMenuItems: [PluginMenuItem<some View>] {
+    var pluginMenuItems: [PluginMenuItem<some View>] {
         self.viewModel.availableSupports.flatMap { plugin in
             plugin.configurationMenuItems().enumerated().map { index, item in
                 PluginMenuItem(section: item.section, view: item.view, pluginIdentifier: plugin.pluginIdentifier, offset: index)
@@ -645,6 +692,10 @@ extension SettingsView {
         }
     }
 
+    var showsDeleteTestingData: Bool {
+        (viewModel.pumpManagerSettingsViewModel.isTestingDevice || viewModel.cgmManagerSettingsViewModel.isTestingDevice) && viewModel.showDeleteTestData
+    }
+
     private var deleteDataSection: some View {
         Section {
             if viewModel.pumpManagerSettingsViewModel.isTestingDevice {
@@ -692,24 +743,29 @@ extension SettingsView {
                 $0.view
             }
 
-            supportInfoRow(NSLocalizedString("Version", comment: "Label for the app version row in the Support section"), value: Text(localizedAppNameAndVersion))
-
-            if let branch = BuildDetails.default.workspaceGitBranch ?? BuildDetails.default.gitBranch {
-                supportInfoRow(NSLocalizedString("Branch", comment: "Label for the git branch row in the Support section"), value: Text(branch))
-            }
-
-            if let revision = BuildDetails.default.workspaceGitRevision ?? BuildDetails.default.gitRevision {
-                supportInfoRow(NSLocalizedString("Revision", comment: "Label for the git revision row in the Support section"), value: Text(revision))
-            }
-
-            if !BuildDetails.default.customizations.isEmpty {
-                supportInfoRow(NSLocalizedString("Customizations", comment: "Label for the build customizations row in the Support section"), value: Text(BuildDetails.default.customizations.joined(separator: ", ")))
-            }
-
-            supportInfoRow(NSLocalizedString("Launched", comment: "Label for the app launch time row in the Support section"), value: Text(Self.launchDate.formatted(date: .abbreviated, time: .shortened)))
-
-            supportInfoRow(NSLocalizedString("Running For", comment: "Label for the time since app launch row in the Support section"), value: Text(Self.launchDate, style: .relative))
+            buildInfoRows
         }
+    }
+
+    @ViewBuilder
+    var buildInfoRows: some View {
+        supportInfoRow(NSLocalizedString("Version", comment: "Label for the app version row in the Support section"), value: Text(localizedAppNameAndVersion))
+
+        if let branch = BuildDetails.default.workspaceGitBranch ?? BuildDetails.default.gitBranch {
+            supportInfoRow(NSLocalizedString("Branch", comment: "Label for the git branch row in the Support section"), value: Text(branch))
+        }
+
+        if let revision = BuildDetails.default.workspaceGitRevision ?? BuildDetails.default.gitRevision {
+            supportInfoRow(NSLocalizedString("Revision", comment: "Label for the git revision row in the Support section"), value: Text(revision))
+        }
+
+        if !BuildDetails.default.customizations.isEmpty {
+            supportInfoRow(NSLocalizedString("Customizations", comment: "Label for the build customizations row in the Support section"), value: Text(BuildDetails.default.customizations.joined(separator: ", ")))
+        }
+
+        supportInfoRow(NSLocalizedString("Launched", comment: "Label for the app launch time row in the Support section"), value: Text(Self.launchDate.formatted(date: .abbreviated, time: .shortened)))
+
+        supportInfoRow(NSLocalizedString("Running For", comment: "Label for the time since app launch row in the Support section"), value: Text(Self.launchDate, style: .relative))
     }
 
     private func supportInfoRow(_ label: String, value: Text) -> some View {
@@ -733,62 +789,78 @@ extension SettingsView {
         return Date(timeIntervalSince1970: TimeInterval(start.tv_sec) + TimeInterval(start.tv_usec) / 1_000_000)
     }()
     
+    /// When this build stops working, for DIY builds: a TestFlight build after 90 days, or a provisioning profile.
+    struct AppExpiration {
+        let header: String
+        let label: String
+        /// The time left or, near the end, a full sentence that it will stop working.
+        let message: String
+        let footer: String?
+        let isNear: Bool
+        let updateURL: URL
+
+        static var current: AppExpiration? {
+            let isTestFlight = AppExpirationAlerter.isTestFlightBuild()
+            let date = AppExpirationAlerter.calculateExpirationDate(isTestFlight: isTestFlight)
+            let readableDate = date.map(SettingsView.dateFormatter.string(from:))
+            let isNear = date.map(AppExpirationAlerter.isNearExpiration) ?? false
+            let message = AppExpirationAlerter.createProfileExpirationSettingsMessage(expirationDate: date)
+
+            if isTestFlight {
+                return AppExpiration(
+                    header: NSLocalizedString("TestFlight", comment: "Settings app TestFlight section"),
+                    label: NSLocalizedString("TestFlight Expiration", comment: "Settings TestFlight expiration view"),
+                    message: message,
+                    footer: readableDate.map { NSLocalizedString("TestFlight expires ", comment: "Time that build expires") + $0 },
+                    isNear: isNear,
+                    updateURL: URL(string: "https://loopkit.github.io/loopdocs/gh-actions/gh-update/")!
+                )
+            } else if let readableDate {
+                return AppExpiration(
+                    header: NSLocalizedString("App Profile", comment: "Settings app profile section"),
+                    label: NSLocalizedString("Profile Expiration", comment: "Settings App Profile expiration view"),
+                    message: message,
+                    footer: NSLocalizedString("Profile expires ", comment: "Time that profile expires") + readableDate,
+                    isNear: isNear,
+                    updateURL: URL(string: "https://loopkit.github.io/loopdocs/build/updating/")!
+                )
+            }
+            return nil
+        }
+    }
+
     /*
      DIY loop specific component to show users the amount of time remaining on their build before a rebuild is necessary.
      */
     @ViewBuilder
-    private var appExpirationSection: some View {
-        let isTestFlight = AppExpirationAlerter.isTestFlightBuild()
-        let expirationDate = AppExpirationAlerter.calculateExpirationDate(isTestFlight: isTestFlight)
-        let nearExpiration = expirationDate.map(AppExpirationAlerter.isNearExpiration) ?? false
-        let profileExpirationMsg = AppExpirationAlerter.createProfileExpirationSettingsMessage(expirationDate: expirationDate)
-        let readableExpirationTime = expirationDate.map(Self.dateFormatter.string(from:))
-        
-        if isTestFlight {
-            createAppExpirationSection(
-                headerLabel: NSLocalizedString("TestFlight", comment: "Settings app TestFlight section"),
-                footerLabel: readableExpirationTime.map {
-                    NSLocalizedString("TestFlight expires ", comment: "Time that build expires") + $0
-                },
-                expirationLabel: NSLocalizedString("TestFlight Expiration", comment: "Settings TestFlight expiration view"),
-                updateURL: "https://loopkit.github.io/loopdocs/gh-actions/gh-update/",
-                nearExpiration: nearExpiration,
-                expirationMessage: profileExpirationMsg
-            )
-        } else if let readableExpirationTime {
-            createAppExpirationSection(
-                headerLabel: NSLocalizedString("App Profile", comment: "Settings app profile section"),
-                footerLabel: NSLocalizedString("Profile expires ", comment: "Time that profile expires") + readableExpirationTime,
-                expirationLabel: NSLocalizedString("Profile Expiration", comment: "Settings App Profile expiration view"),
-                updateURL: "https://loopkit.github.io/loopdocs/build/updating/",
-                nearExpiration: nearExpiration,
-                expirationMessage: profileExpirationMsg
-            )
-        }
-    }
-    
-    private func createAppExpirationSection(headerLabel: String, footerLabel: String?, expirationLabel: String, updateURL: String, nearExpiration: Bool, expirationMessage: String) -> some View {
-        Section {
-            if nearExpiration {
-                Text(expirationMessage).foregroundColor(.red)
-            } else {
-                HStack {
-                    Text(expirationLabel)
-                    Spacer()
-                    Text(expirationMessage).foregroundColor(Color.secondary)
+    var appExpirationSection: some View {
+        if let expiration = AppExpiration.current {
+            Section {
+                if expiration.isNear {
+                    Text(expiration.message).foregroundColor(inRedesign(LoopDesign.Palette.criticalInk, classic: .red))
+                } else {
+                    HStack {
+                        Text(expiration.label)
+                        Spacer()
+                        Text(expiration.message).foregroundColor(Color.secondary)
+                    }
+                }
+                howToUpdateButton(expiration)
+            } header: {
+                SectionHeader(label: expiration.header)
+            } footer: {
+                if let footer = expiration.footer {
+                    Text(footer)
                 }
             }
-            Button(action: {
-                UIApplication.shared.open(URL(string: updateURL)!)
-            }) {
-                Text(NSLocalizedString("How to update (LoopDocs)", comment: "The title text for how to update"))
-            }
-        } header: {
-            SectionHeader(label: headerLabel)
-        } footer: {
-            if let footerLabel {
-                Text(footerLabel)
-            }
+        }
+    }
+
+    func howToUpdateButton(_ expiration: AppExpiration) -> some View {
+        Button(action: {
+            UIApplication.shared.open(expiration.updateURL)
+        }) {
+            Text(NSLocalizedString("How to update (LoopDocs)", comment: "The title text for how to update"))
         }
     }
 

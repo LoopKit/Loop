@@ -48,11 +48,15 @@ struct ShareOutcomesView: View {
                 noteSection
             }
             sendSection
+            if LoopInterfacePreference.useRedesign, canSend {
+                Section { sendButton.settingsAction(.primary) { $0 } }
+            }
             if !viewModel.receipts.isEmpty {
                 receiptsSection
             }
         }
         .insetGroupedListStyle()
+        .settingsPage()
         .navigationTitle(NSLocalizedString("Share Outcomes", comment: "Title of the share outcomes screen"))
         .task { await viewModel.prepare() }
         .onDisappear { viewModel.cancel() }
@@ -89,9 +93,7 @@ struct ShareOutcomesView: View {
                 }
             case .ready(let package):
                 summaryRows(package)
-                Button(NSLocalizedString("Send", comment: "Button to send an outcomes share")) {
-                    Task { await viewModel.send() }
-                }
+                if !LoopInterfacePreference.useRedesign { sendButton }
                 copyLink
             case .sending(let package):
                 summaryRows(package)
@@ -102,7 +104,7 @@ struct ShareOutcomesView: View {
                 }
             case .sent(let receipt):
                 Label(NSLocalizedString("Sent. Thank you!", comment: "Shown after an outcomes share is sent"), systemImage: "checkmark.circle.fill")
-                    .foregroundColor(.accentColor)
+                    .foregroundColor(inRedesign(LoopDesign.Palette.accentInk, classic: .accentColor))
                 LabeledContent(NSLocalizedString("Receipt", comment: "Label for an outcomes share's receipt ID"), value: receipt.id)
                     .textSelection(.enabled)
                 copyLink
@@ -110,14 +112,29 @@ struct ShareOutcomesView: View {
                 Text(NSLocalizedString("The share was deleted.", comment: "Shown after the outcomes share just sent is deleted"))
             case .failed(let message, let package):
                 Text(message)
-                    .foregroundColor(.red)
+                    .foregroundColor(inRedesign(LoopDesign.Palette.criticalInk, classic: .red))
                 if package != nil {
-                    Button(NSLocalizedString("Try Again", comment: "Button to retry sending an outcomes share")) {
-                        Task { await viewModel.send() }
-                    }
+                    if !LoopInterfacePreference.useRedesign { sendButton }
                     copyLink
                 }
             }
+        }
+    }
+
+    /// Shown only when there is a share ready to send, or one that failed and can be sent again.
+    private var canSend: Bool {
+        switch viewModel.state {
+        case .ready, .failed(_, package: .some): return true
+        default: return false
+        }
+    }
+
+    private var sendButton: some View {
+        let isRetry = if case .failed = viewModel.state { true } else { false }
+        return Button(isRetry
+                      ? NSLocalizedString("Try Again", comment: "Button to retry sending an outcomes share")
+                      : NSLocalizedString("Send", comment: "Button to send an outcomes share")) {
+            Task { await viewModel.send() }
         }
     }
 
@@ -148,7 +165,7 @@ struct ShareOutcomesView: View {
 
     private var receiptsSection: some View {
         Section(header: SectionHeader(label: NSLocalizedString("Your Shares", comment: "Header of the list of outcomes shares sent from this app")),
-                footer: viewModel.deletionError.map { Text($0).foregroundColor(.red) }) {
+                footer: viewModel.deletionError.map { Text($0).foregroundColor(inRedesign(LoopDesign.Palette.criticalInk, classic: .red)) }) {
             ForEach(viewModel.receipts.reversed()) { receipt in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {

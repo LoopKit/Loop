@@ -124,7 +124,7 @@ struct AppearanceSettingsView: View {
                 .onChange(of: appearance) { LoopAppearancePreference.current = $0 }
             }
 
-            Section(header: Text(NSLocalizedString("App Icon", comment: "Header for the app icon choice")), footer: iconFooter) {
+            Section(header: Text(NSLocalizedString("App Icon", comment: "Header for the app icon choice")).settingsHeader(), footer: iconFooter) {
                 ForEach(LoopAppIcon.allCases) { option in
                     Button {
                         choose(option)
@@ -136,7 +136,9 @@ struct AppearanceSettingsView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(NSLocalizedString("Appearance", comment: "Title of the appearance settings screen"))
+        .settingsPage()
+        .navigationTitle(inRedesign(NSLocalizedString("Appearance and App Icon", comment: "Title of the row that opens the appearance and app icon settings"),
+                                    classic: NSLocalizedString("Appearance", comment: "Title of the appearance settings screen")))
     }
 
     @ViewBuilder

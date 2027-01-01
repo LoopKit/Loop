@@ -23,6 +23,16 @@ public struct DosingStrategySelectionView: View {
     }
     
     public var body: some View {
+        if LoopInterfacePreference.useRedesign {
+            list
+                .settingsPage()
+                .navigationTitle(NSLocalizedString("Dosing Strategy", comment: "The title of the Dosing Strategy section in settings"))
+        } else {
+            list
+        }
+    }
+
+    private var list: some View {
         List {
             Section {
                 options
@@ -32,12 +42,14 @@ public struct DosingStrategySelectionView: View {
         .insetGroupedListStyle()
     }
 
+    private static let tempBasalWarning = NSLocalizedString("Temp Basal dosing is deprecated and may be removed in a future release. Automatic Bolus is recommended.", comment: "Deprecation warning for the temp basal only dosing strategy")
+
     public var options: some View {
         ForEach(AutomaticDosingStrategy.allCases, id: \.self) { strategy in
             VStack(alignment: .leading, spacing: 8) {
                 CheckmarkListItem(
                     title: Text(strategy.title),
-                    description: Text(strategy.informationalText),
+                    description: Text(strategy.informationalText).foregroundColor(inRedesign(LoopDesign.Palette.inkMuted, classic: nil)),
                     isSelected: Binding(
                         get: { self.automaticDosingStrategy == strategy },
                         set: { isSelected in
@@ -49,9 +61,13 @@ public struct DosingStrategySelectionView: View {
                     )
                 )
                 if strategy == .tempBasalOnly {
-                    Text("Temp Basal dosing is deprecated and may be removed in a future release. Automatic Bolus is recommended.", comment: "Deprecation warning for the temp basal only dosing strategy")
-                        .font(.footnote)
-                        .foregroundColor(.orange)
+                    if LoopInterfacePreference.useRedesign {
+                        SettingsNoteText(note: SettingsNote(text: Self.tempBasalWarning, severity: .warning))
+                    } else {
+                        Text(Self.tempBasalWarning)
+                            .font(.footnote)
+                            .foregroundColor(.orange)
+                    }
                 }
             }
             .padding(.vertical, 4)

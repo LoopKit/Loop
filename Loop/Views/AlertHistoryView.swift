@@ -88,7 +88,7 @@ struct AlertHistoryView: View {
             }
 
             ForEach(groupedByDay, id: \.day) { group in
-                Section(header: Text(group.day.formatted(date: .complete, time: .omitted))) {
+                Section(header: Text(group.day.formatted(date: .complete, time: .omitted)).settingsHeader()) {
                     ForEach(group.entries) { entry in
                         NavigationLink(destination: AlertHistoryDetailView(entry: entry)) {
                             AlertHistoryRow(entry: entry)
@@ -127,13 +127,13 @@ struct AlertHistoryRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: entry.interruptionLevel.symbolName)
-                .foregroundColor(entry.interruptionLevel.tintColor)
+                .foregroundColor(entry.symbolColor)
                 .frame(width: 22)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.title)
-                    .font(.headline)
-                    .lineLimit(1)
+                    .font(inRedesign(.body, classic: .headline))
+                    .lineLimit(inRedesign(nil, classic: 1))
                 Text(entry.status.label)
                     .font(.subheadline)
                     .foregroundColor(entry.status.tintColor)
@@ -188,7 +188,7 @@ struct AlertHistoryDetailView: View {
                 }
             }
 
-            Section(header: Text("Details", comment: "Alert history details section header")) {
+            Section(header: Text("Details", comment: "Alert history details section header").settingsHeader()) {
                 LabeledContent(NSLocalizedString("Source", comment: "Alert history field label")) {
                     Text(entry.managerIdentifier)
                 }
@@ -205,6 +205,19 @@ struct AlertHistoryDetailView: View {
     }
 }
 
+private extension AlertHistoryEntry {
+    /// The symbol's shape says how urgent an alert was. In the redesign its colour says it still needs someone.
+    var symbolColor: Color {
+        guard LoopInterfacePreference.useRedesign else { return interruptionLevel.tintColor }
+        guard status == .active else { return LoopDesign.Palette.inkMuted }
+        switch interruptionLevel {
+        case .active: return LoopDesign.Palette.ink
+        case .timeSensitive: return LoopDesign.Palette.statusWarning
+        case .critical: return LoopDesign.Palette.statusCritical
+        }
+    }
+}
+
 private extension AlertHistoryEntry.Status {
     var label: String {
         switch self {
@@ -216,7 +229,7 @@ private extension AlertHistoryEntry.Status {
 
     var tintColor: Color {
         switch self {
-        case .active: return .critical
+        case .active: return inRedesign(LoopDesign.Palette.criticalInk, classic: .critical)
         case .acknowledged: return .secondary
         case .retracted: return .secondary
         }

@@ -1784,7 +1784,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
     func presentSettings() {
         analyticsServicesManager?.didDisplaySettingsScreen()
         let hostingController = DismissibleHostingController(
-            rootView: SettingsView(viewModel: statusTableViewModel.settingsViewModel, localizedAppNameAndVersion: supportManager.localizedAppNameAndVersion)
+            rootView: SettingsView(viewModel: statusTableViewModel.settingsViewModel, localizedAppNameAndVersion: supportManager.localizedAppNameAndVersion, now: usesRedesign ? nowModel : nil)
                 .environmentObject(deviceManager.displayGlucosePreference)
                 .environment(\.appName, Bundle.main.bundleDisplayName)
                 .environment(\.isInvestigationalDevice, FeatureFlags.isInvestigationalDevice)
@@ -1795,6 +1795,11 @@ final class StatusTableViewController: LoopChartsTableViewController {
                 .environment(\.dosingStrategySelectionEnabled, FeatureFlags.dosingStrategySelectionEnabled),
 
             isModalInPresentation: false)
+        if usesRedesign {
+            // Settings is a tab, so it takes the same grounds as the other tabs. On a sheet's lighter ones the sunken
+            // tiles match the cards they sit on.
+            hostingController.traitOverrides.userInterfaceLevel = .base
+        }
         present(hostingController, animated: true)
     }
 

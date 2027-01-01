@@ -39,7 +39,7 @@ struct HealthAccessView: View {
                 statusRow(label: NSLocalizedString("Insulin", comment: "Health access row label for insulin"), status: insulinStatus)
                 statusRow(label: NSLocalizedString("Carbohydrates", comment: "Health access row label for carbohydrates"), status: carbStatus)
             } header: {
-                Text("Sharing to Apple Health", comment: "Health access section header for write access")
+                Text("Sharing to Apple Health", comment: "Health access section header for write access").settingsHeader()
             } footer: {
                 Text(String(format: NSLocalizedString("Whether %1$@ is allowed to save glucose, insulin, and carbohydrate data to Apple Health.", comment: "Health access write section footer (1: app name)"), appName))
             }
@@ -53,7 +53,7 @@ struct HealthAccessView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } header: {
-                Text("Reading & Changing Access", comment: "Health access section header for reading and changing access")
+                Text("Reading & Changing Access", comment: "Health access section header for reading and changing access").settingsHeader()
             }
 
             if let exerciseDataSharing {
@@ -61,6 +61,7 @@ struct HealthAccessView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .settingsPage()
         .navigationTitle(Text("Apple Health", comment: "Title of the Apple Health access screen"))
         .onAppear(perform: refresh)
     }
@@ -78,7 +79,7 @@ struct HealthAccessView: View {
                 isOn: Binding(get: { sharing.isEnabled }, set: { newValue in Task { await sharing.setEnabled(newValue) } })
             )
         } header: {
-            Text("Exercise", comment: "Health access section header for exercise data")
+            Text("Exercise", comment: "Health access section header for exercise data").settingsHeader()
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
                 Text(String(format: NSLocalizedString("When on, %1$@ reads your workouts from Apple Health, along with heart rate throughout the day, resting heart rate, heart rate variability, VO2 max, steps, distance, active energy, physical effort and weight. %1$@ shares it with connected services that accept it, and in a future version will use it to learn how activity affects your glucose.", comment: "Health access exercise data footer (1: app name)"), appName))
@@ -124,8 +125,8 @@ private extension HKAuthorizationStatus {
 
     var tintColor: Color {
         switch self {
-        case .sharingAuthorized: return .green
-        case .sharingDenied: return .red
+        case .sharingAuthorized: return inRedesign(LoopDesign.Palette.inkMuted, classic: .green)
+        case .sharingDenied: return inRedesign(LoopDesign.Palette.statusCritical, classic: .red)
         case .notDetermined: return .secondary
         @unknown default: return .secondary
         }

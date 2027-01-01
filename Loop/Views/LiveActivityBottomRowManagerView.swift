@@ -27,14 +27,18 @@ struct LiveActivityBottomRowManagerView: View {
     
     var body: some View {
         List {
-            Section(header: Text("Display up to 4 items. Display label is in parentheses.", comment: "Indicates the maximum number of items that can be displayed and how the label for each item is shortened.")) {
+            Section {
                 ForEach($configuration, id: \.self) { item in
                     HStack {
-                        deleteButton
-                            .onTapGesture {
-                                onDelete(item.wrappedValue)
-                                isDirty = configuration != previousConfiguration
-                            }
+                        if LoopInterfacePreference.useRedesign {
+                            removeButton(item.wrappedValue)
+                        } else {
+                            deleteButton
+                                .onTapGesture {
+                                    onDelete(item.wrappedValue)
+                                    isDirty = configuration != previousConfiguration
+                                }
+                        }
                         Text(item.wrappedValue.description())
                         Spacer()
                         editBars
@@ -42,6 +46,10 @@ struct LiveActivityBottomRowManagerView: View {
                 }
                 .onMove(perform: onReorder)
                 .deleteDisabled(true)
+            } header: {
+                if !LoopInterfacePreference.useRedesign { instructions }
+            } footer: {
+                if LoopInterfacePreference.useRedesign { instructions }
             }
             
             Section {
@@ -49,8 +57,7 @@ struct LiveActivityBottomRowManagerView: View {
                     Text(NSLocalizedString("Save", comment: ""))
                 }
                 .disabled(!isDirty)
-                .buttonStyle(ActionButtonStyle())
-                .listRowInsets(EdgeInsets())
+                .settingsAction(.primary) { $0.buttonStyle(ActionButtonStyle()).listRowInsets(EdgeInsets()) }
             }
         }
         .onAppear {
@@ -73,7 +80,27 @@ struct LiveActivityBottomRowManagerView: View {
             }
         }
         .insetGroupedListStyle()
+        .settingsPage()
         .navigationBarTitle(Text(NSLocalizedString("Configure Display", comment: "Title for the view to configure the lock screen display")))
+    }
+    
+    private var instructions: some View {
+        Text("Display up to 4 items. Display label is in parentheses.", comment: "Indicates the maximum number of items that can be displayed and how the label for each item is shortened.")
+    }
+    
+    private func removeButton(_ item: BottomRowConfiguration) -> some View {
+        Button {
+            onDelete(item)
+            isDirty = configuration != previousConfiguration
+        } label: {
+            Image(systemName: "minus.circle.fill")
+                .font(.title3)
+                .foregroundStyle(LoopDesign.Palette.statusCritical)
+                .frame(minWidth: 32, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(String(format: NSLocalizedString("Remove %1$@", comment: "VoiceOver label for the button that takes an item off the Live Activity's row. (1: item, e.g. Active Insulin (IOB))"), item.description()))
     }
     
     @ViewBuilder
