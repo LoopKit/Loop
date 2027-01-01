@@ -47,7 +47,7 @@ struct BolusScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: LoopDesign.Space.s4) {
                 if let override = viewModel.scheduleOverride ?? viewModel.preMealOverride {
-                    ActivePresetBanner(override: override)
+                    ActivePresetRow(override: override)
                 }
                 if let notice {
                     noticeView(notice)

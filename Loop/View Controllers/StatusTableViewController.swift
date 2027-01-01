@@ -217,6 +217,15 @@ final class StatusTableViewController: LoopChartsTableViewController {
             }
             .store(in: &cancellables)
 
+        if usesRedesign {
+            // The check finishes after the screen appears, so a change would otherwise wait for the next reload.
+            alertPermissionsChecker.$notificationCenterSettings
+                .removeDuplicates()
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in self?.showAlarmsOnNow() }
+                .store(in: &cancellables)
+        }
+
         if let gestureRecognizer = charts.gestureRecognizer {
             tableView.addGestureRecognizer(gestureRecognizer)
         }
@@ -350,14 +359,26 @@ final class StatusTableViewController: LoopChartsTableViewController {
                     if let progressCell = tableView.cellForRow(at: IndexPath(row: StatusRow.status.rawValue, section: Section.status.rawValue)) as? BolusProgressTableViewCell {
                         progressCell.configuration = .bolusing(delivered: 0, ofTotalVolume: doseNew.programmedUnits)
                     }
+                    // At large text the Bolus button is a screen down, so bring the card with Stop on it into view.
+                    if usesRedesign, doseNew.automatic != true {
+                        tableView.setContentOffset(CGPoint(x: 0, y: -tableView.adjustedContentInset.top), animated: true)
+                    }
                 default:
                     break
+                }
+                if usesRedesign {
+                    // Now follows the pump at once; the reload then attaches to the bolus's progress.
+                    statusRowMode = determineStatusRowMode()
+                    refreshContext.update(with: .status)
+                    Task { await reloadData(animated: true) }
                 }
             }
         }
     }
     
     private func setupPresetsStatusBar() {
+        // The redesign has one ground from edge to edge, which the table view draws itself.
+        guard !usesRedesign else { return }
         let backgroundContainerView = UIView()
         backgroundContainerView.backgroundColor = .systemBackground
         let statusBarBackgroundView = UIView(frame: CGRect(x: 0, y: 0, width: view.bounds.width, height: 0))
@@ -394,10 +415,60 @@ final class StatusTableViewController: LoopChartsTableViewController {
         showCarbs: { [weak self] in self?.performSegue(withIdentifier: CarbAbsorptionViewController.className, sender: self) },
         pumpTapped: { [weak self] in self?.executeHUDTapAction(self?.deviceManager.didTapOnPumpStatus(), from: self?.view) },
         cgmTapped: { [weak self] in self?.executeHUDTapAction(self?.deviceManager.didTapOnCGMStatus(), from: self?.view) },
-        loopStatusTapped: { [weak self] in self?.showLoopStatusFromNow() }
+        loopStatusTapped: { [weak self] in self?.showLoopStatusFromNow() },
+        statusTapped: { [weak self] in self?.tapClassicRow(in: .status) },
+        canceledBolusInfo: { [weak self] in self?.presentCanceledAutomaticBolusInfo() },
+        presetTapped: { [weak self] in self?.showActivePreset() },
+        alarmsTapped: { [weak self] in self?.tapClassicRow(in: .alertWarning) }
     )
 
+    /// Now's cards act through the classic rows' own tap handling, so stopping a bolus, resuming insulin and
+    /// unmuting work the same way in both interfaces.
+    private func tapClassicRow(in section: Section) {
+        tableView(tableView, didSelectRowAt: IndexPath(row: 0, section: section.rawValue))
+    }
+
+    private func showActivePreset() {
+        // The sheet only ends a preset that is on. One that starts later is in the list.
+        if temporaryPresetsManager.activePreset == nil {
+            presentPresets()
+        } else {
+            tapClassicRow(in: .presets)
+        }
+    }
+
+    private func showStatusOnNow() {
+        let status: NowStatus?
+        switch statusRowMode {
+        case .hidden: status = nil
+        case .enactingBolus: status = .bolus(.starting, nil)
+        case .bolusing(let dose):
+            status = .bolus(.running, BolusProgress(delivered: bolusProgressReporter?.progress.deliveredUnits, programmed: dose.programmedUnits, automatic: dose.automatic == true))
+        case .cancelingBolus:
+            // Insulin goes in until the pump stops, so the amount keeps counting.
+            status = .bolus(.stopping, nowModel.status?.bolusProgress.map {
+                BolusProgress(delivered: bolusProgressReporter?.progress.deliveredUnits ?? $0.delivered, programmed: $0.programmed, automatic: $0.automatic)
+            })
+        case .canceledBolus(let dose):
+            status = .bolus(.stopped, BolusProgress(delivered: dose.deliveredUnits ?? 0, programmed: dose.programmedUnits, automatic: dose.automatic == true))
+        case .pumpSuspended(let resuming):
+            var since: Date?
+            if case .suspended(let date)? = basalDeliveryState { since = date }
+            status = .suspended(since: since, resuming: resuming)
+        case .onboardingSuspended: status = .setupIncomplete
+        case .recommendManualGlucoseEntry: status = .noRecentGlucose
+        }
+        if nowModel.status != status { nowModel.status = status }
+    }
+
+    private func showAlarmsOnNow() {
+        let alarms = NowAlarms(permissions: alertPermissionsChecker.notificationCenterSettings,
+                               mutedUntil: alertMuter.configuration.shouldMute ? alertMuter.formattedEndTime : nil)
+        if nowModel.alarms != alarms { nowModel.alarms = alarms }
+    }
+
     private func updateBolusProgress() {
+        if usesRedesign { showStatusOnNow() }
         if let cell = tableView.cellForRow(at: IndexPath(row: StatusRow.status.rawValue, section: Section.status.rawValue)) as? BolusProgressTableViewCell {
             if case let .bolusing(_, total) = cell.configuration {
                 cell.configuration = .bolusing(delivered: bolusProgressReporter?.progress.deliveredUnits, ofTotalVolume: total)
@@ -429,14 +500,12 @@ final class StatusTableViewController: LoopChartsTableViewController {
         }
     }
 
-    private var lastLoopError: Error?
-
     private var reloading = false
 
     private var refreshContext = RefreshContext.all
 
     private var shouldShowPresets: Bool {
-        presetsRowMode.hasRow
+        presetsRowMode.hasRow && !usesRedesign
     }
     
     private var shouldShowHUD: Bool {
@@ -460,7 +529,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
     }
 
     private var shouldShowStatus: Bool {
-        return (!landscapeMode || usesRedesign) && statusRowMode.hasRow
+        return !landscapeMode && !usesRedesign && statusRowMode.hasRow
     }
 
     override func glucoseUnitDidChange() {
@@ -596,15 +665,6 @@ final class StatusTableViewController: LoopChartsTableViewController {
         predictedGlucoseValues = state.output?.predictedGlucose.map(\.loopKit) ?? []
 
         /// Update the status HUDs immediately
-        let lastLoopError: Error?
-        if let output = state.output, case .failure(let error) = output.recommendationResult {
-            lastLoopError = error
-        } else {
-            lastLoopError = nil
-        }
-
-        self.lastLoopError = lastLoopError
-
         if let automatedTreatmentState = loopManager.automatedTreatmentState {
             self.hudView?.pumpStatusHUD.basalRateHUD.setAutomatedTreatmentState(automatedTreatmentState)
         }
@@ -843,8 +903,20 @@ final class StatusTableViewController: LoopChartsTableViewController {
         }
     }
 
-    private var presetsRowMode = PresetsRowMode.hidden
-    private var statusRowMode = StatusRowMode.hidden
+    // The redesign shows these in its header instead of in rows.
+    private var presetsRowMode = PresetsRowMode.hidden {
+        didSet {
+            guard usesRedesign else { return }
+            if case .scheduleOverrideEnabled(let override) = presetsRowMode {
+                nowModel.preset = override
+            } else {
+                nowModel.preset = nil
+            }
+        }
+    }
+    private var statusRowMode = StatusRowMode.hidden {
+        didSet { if usesRedesign { showStatusOnNow() } }
+    }
 
     private var canceledDose: DoseEntry? = nil
 
@@ -874,6 +946,8 @@ final class StatusTableViewController: LoopChartsTableViewController {
         } else if case .inProgress(let dose) = bolusState, bolusProgressReporter?.progress.isComplete == false {
             // the isComplete check should be tested on DIY
             statusRowMode = .bolusing(dose: dose)
+        } else if usesRedesign, case .initiating = bolusState {
+            statusRowMode = .enactingBolus
         } else if !onboardingManager.isComplete, deviceManager.pumpManager?.isOnboarded == true {
             statusRowMode = .onboardingSuspended
         } else if onboardingManager.isComplete, deviceManager.isGlucoseValueStale {
@@ -886,7 +960,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
     }
 
     private var shouldShowBannerWarning: Bool {
-        alertPermissionsChecker.showWarning || alertMuter.configuration.shouldMute
+        !usesRedesign && (alertPermissionsChecker.showWarning || alertMuter.configuration.shouldMute)
     }
     
     override func viewDidLayoutSubviews() {
@@ -894,6 +968,11 @@ final class StatusTableViewController: LoopChartsTableViewController {
     }
 
     private func updateBannerRow(animated: Bool) {
+        guard !usesRedesign else {
+            showAlarmsOnNow()
+            updateTopContentInset()
+            return
+        }
         let warningWasVisible = tableView.numberOfRows(inSection: Section.alertWarning.rawValue) != 0
         if !shouldShowBannerWarning && warningWasVisible {
             tableView.deleteRows(at: [IndexPath(row: 0, section: Section.alertWarning.rawValue)], with: animated ? .fade : .none)
@@ -1426,6 +1505,11 @@ final class StatusTableViewController: LoopChartsTableViewController {
                                 case .failure(let error):
                                     self.canceledDose = nil
                                     self.presentErrorCancelingBolus(error)
+                                    if self.usesRedesign {
+                                        // Not every pump reports its state again after a failed cancel. Left at
+                                        // "canceling", the card would have no Stop button to try again with.
+                                        self.bolusState = self.deviceManager.pumpManager?.status.bolusState ?? .noBolus
+                                    }
                                     if case .noBolus = self.bolusState {
                                         self.updateBannerAndHUDandStatusRows(statusRowMode: .hidden, newSize: nil, animated: true)
                                     } else {
@@ -1946,28 +2030,15 @@ final class StatusTableViewController: LoopChartsTableViewController {
         present(modalVC, animated: false)
     }
 
-    @objc private func showLastError(_: Any) {
-        let error: Error?
-        // First, check whether we have a device error after the most recent completion date
-        if let deviceError = deviceManager.lastError,
-            deviceError.date > (loopManager.lastLoopCompleted ?? .distantPast)
-        {
-            error = deviceError.error
-        } else if let lastLoopError = lastLoopError {
-            error = lastLoopError
-        } else {
-            error = nil
+    /// What has gone wrong since Loop last completed: a device's error first, then the last run's own.
+    private func errorSinceLastLoop() async -> Error? {
+        if let deviceError = deviceManager.lastError, deviceError.date > (loopManager.lastLoopCompleted ?? .distantPast) {
+            return deviceError.error
         }
-        if let error = error {
-            let alertController = UIAlertController(with: error)
-            let manualLoopAction = UIAlertAction(title: NSLocalizedString("Retry", comment: "The button text for attempting a manual loop"), style: .default, handler: { _ in
-                Task {
-                    await self.deviceManager.refreshDeviceData()
-                }
-            })
-            alertController.addAction(manualLoopAction)
-            present(alertController, animated: true)
+        if let output = await loopManager.algorithmDisplayState.output, case .failure(let error) = output.recommendationResult {
+            return error
         }
+        return nil
     }
 
     @objc private func pumpStatusTapped(_ sender: UIGestureRecognizer) {
@@ -2519,27 +2590,22 @@ extension StatusTableViewController {
     }
 
     private func showLoopStatusFromNow() {
-        let lastCompleted = loopManager.lastLoopCompleted
-        if let deviceError = deviceManager.lastError, deviceError.date > (lastCompleted ?? .distantPast) {
-            showLastError(self)
-        } else if lastLoopError != nil {
-            showLastError(self)
-        } else {
-            // The classic HUD keeps this current; the new interface has no HUD, so set it before presenting.
-            loopCompletionModalViewModel.ago = lastCompleted.map { Date().timeIntervalSince($0) }
-            let sheet = UIHostingController(rootView: LoopStatusSheet(
-                viewModel: loopCompletionModalViewModel,
-                provider: nowModel.provider,
-                openSettings: { [weak self] in
-                    self?.dismiss(animated: true) { self?.presentSettings() }
-                },
-                done: { [weak self] in self?.dismiss(animated: true) }
-            ).environment(\.loopStatusColorPalette, .loopStatus))
-            if let presentation = sheet.sheetPresentationController {
-                presentation.detents = [.medium(), .large()]
-                presentation.prefersGrabberVisible = true
-            }
-            present(sheet, animated: true)
+        // The classic HUD keeps this current; the new interface has no HUD, so set it before presenting.
+        loopCompletionModalViewModel.ago = loopManager.lastLoopCompleted.map { Date().timeIntervalSince($0) }
+        let sheet = UIHostingController(rootView: LoopStatusSheet(
+            viewModel: loopCompletionModalViewModel,
+            provider: nowModel.provider,
+            lastError: { [weak self] in await self?.errorSinceLastLoop() },
+            retry: { [weak self] in await self?.deviceManager.refreshDeviceData() },
+            openSettings: { [weak self] in
+                self?.dismiss(animated: true) { self?.presentSettings() }
+            },
+            done: { [weak self] in self?.dismiss(animated: true) }
+        ).environment(\.loopStatusColorPalette, .loopStatus))
+        if let presentation = sheet.sheetPresentationController {
+            presentation.detents = [.medium(), .large()]
+            presentation.prefersGrabberVisible = true
         }
+        present(sheet, animated: true)
     }
 }

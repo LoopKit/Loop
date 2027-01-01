@@ -74,7 +74,7 @@ struct CarbEntryScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: LoopDesign.Space.s4) {
                 if let override = viewModel.currentOverride {
-                    ActivePresetBanner(override: override)
+                    ActivePresetRow(override: override)
                 }
                 ForEach(Array(viewModel.warnings).sorted { $0.priority < $1.priority }) { warning in
                     warningView(warning)

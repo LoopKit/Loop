@@ -465,7 +465,7 @@ struct PredictionChartView: View {
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                     .annotation(position: .topTrailing, spacing: 0) {
                         if index == futurePrediction.count - 1 {
-                            Text(unit.format(point.mgdl))
+                            Text(unit.formatPrediction(point.mgdl))
                                 .font(LoopDesign.Typeface.caption.weight(.semibold))
                                 .foregroundStyle(P.ink)
                         }
@@ -519,7 +519,7 @@ struct PredictionChartView: View {
             rows.append(.init(label: date <= now
                               ? NSLocalizedString("Glucose", comment: "Chart callout label for the glucose reading at the touched time")
                               : NSLocalizedString("Predicted", comment: "Prediction chart callout label for Loop's predicted glucose at the touched time"),
-                              value: "\(unit.format(value)) \(unit.unitName)", color: P.glucoseInk))
+                              value: "\(date <= now ? unit.format(value) : unit.formatPrediction(value)) \(unit.unitName)", color: P.glucoseInk))
         }
         return rows
     }
@@ -528,7 +528,7 @@ struct PredictionChartView: View {
         guard let last = futurePrediction.last else {
             return NSLocalizedString("Glucose prediction unavailable", comment: "VoiceOver label for the prediction chart when Loop has no prediction")
         }
-        return String(format: NSLocalizedString("Loop predicts %1$@ %2$@ by %3$@", comment: "VoiceOver summary of the prediction chart. (1: predicted glucose value; 2: glucose unit, mmol/L or mg/dL; 3: time of the prediction)"), unit.format(last.mgdl), unit.unitName, LoopFormat.time(last.date))
+        return String(format: NSLocalizedString("Loop predicts %1$@ %2$@ by %3$@", comment: "VoiceOver summary of the prediction chart. (1: predicted glucose value; 2: glucose unit, mmol/L or mg/dL; 3: time of the prediction)"), unit.formatPrediction(last.mgdl), unit.unitName, LoopFormat.time(last.date))
     }
 }
 

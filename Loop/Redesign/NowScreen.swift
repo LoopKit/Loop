@@ -9,6 +9,7 @@ import SwiftUI
 import HealthKit
 import LoopKit
 import LoopKitUI
+import LoopUI
 import LoopCore
 import LoopAlgorithm
 
@@ -24,6 +25,29 @@ final class NowModel: ObservableObject {
         let trend: GlucoseTrend?
         /// Change since the previous reading, per 5 minutes.
         let delta: Double?
+        /// Set when the sensor reports LOW or HIGH rather than a number it can stand by.
+        let limit: SensorLimit?
+    }
+
+    enum SensorLimit: Equatable {
+        case low, high
+
+        init?(_ category: GlucoseRangeCategory?) {
+            switch category {
+            case .belowRange?: self = .low
+            case .aboveRange?: self = .high
+            default: return nil
+            }
+        }
+
+        /// The classic HUD's own words, from its bundle, so their translations come too.
+        var text: String {
+            let bundle = Bundle(for: CGMStatusHUDView.self)
+            switch self {
+            case .low: return NSLocalizedString("LOW", bundle: bundle, comment: "String displayed instead of a glucose value below the CGM range")
+            case .high: return NSLocalizedString("HIGH", bundle: bundle, comment: "String displayed instead of a glucose value above the CGM range")
+            }
+        }
     }
 
     struct Device: Equatable {
@@ -66,10 +90,16 @@ final class NowModel: ObservableObject {
     @Published private(set) var pump: Device?
     @Published private(set) var cgm: Device?
     @Published private(set) var dosingAvailable = true
-    @Published private(set) var preMealOn = false
-    @Published private(set) var overrideName: String?
+    /// Units left in the pump, only once that is few enough to mention.
+    @Published private(set) var lowReservoir: Double?
+    @Published private(set) var pumpClockDiffers = false
     @Published private(set) var unit: GlucoseUnitStyle
     @Published var now = Date()
+    // These follow the pump and the phone's settings as they change, so StatusTableViewController sets them itself
+    // rather than waiting for a refresh.
+    @Published var status: NowStatus?
+    @Published var preset: TemporaryScheduleOverride?
+    @Published var alarms: NowAlarms?
     /// Set by StatusTableViewController, which owns the onboarding state.
     var isOnboardingComplete: () -> Bool = { true }
 
@@ -192,8 +222,9 @@ final class NowModel: ObservableObject {
             if let previous, latest.startDate.timeIntervalSince(previous.date) <= 15 * 60 {
                 delta = (mgdl - previous.mgdl) / latest.startDate.timeIntervalSince(previous.date) * 300
             }
-            // The CGM's own trend, as the classic HUD shows it.
-            reading = Reading(mgdl: mgdl, date: latest.startDate, trend: deviceManager.glucoseDisplay(for: latest)?.trendType, delta: delta)
+            // The CGM's own trend and limits, as the classic HUD shows them.
+            let display = deviceManager.glucoseDisplay(for: latest)
+            reading = Reading(mgdl: mgdl, date: latest.startDate, trend: display?.trendType, delta: delta, limit: SensorLimit(display?.glucoseRangeCategory))
         } else {
             reading = nil
         }
@@ -215,9 +246,17 @@ final class NowModel: ObservableObject {
             device(name: manager.localizedTitle, highlight: deviceManager.cgmStatusHighlight, progress: deviceManager.cgmLifecycleProgress)
         }
 
+        lowReservoir = Self.lowReservoir(deviceManager.pumpManagerStatus?.reservoirLevel)
+        // Every pump Loop supports uses its badge for one thing: its clock doesn't match the phone's.
+        pumpClockDiffers = deviceManager.pumpStatusBadge != nil
+
         dosingAvailable = isOnboardingComplete() || deviceManager.pumpManager?.isOnboarded == true
-        preMealOn = temporaryPresetsManager.isPreMealTargetActive()
-        overrideName = preMealOn ? nil : temporaryPresetsManager.activePreset?.name
+    }
+
+    /// The pumps' own warnings start at 30, 20 or 10 U. Not every pump reports its level; those that don't show nothing.
+    nonisolated static func lowReservoir(_ level: ReservoirLevel?) -> Double? {
+        guard case .measured(let units)? = level, units <= 20 else { return nil }
+        return units
     }
 
     private func device(name: String, highlight: DeviceStatusHighlight?, progress: DeviceLifecycleProgress?) -> Device {
@@ -245,6 +284,11 @@ struct NowActions {
     var pumpTapped: () -> Void = {}
     var cgmTapped: () -> Void = {}
     var loopStatusTapped: () -> Void = {}
+    /// Whatever the status card or notice offers: stop the bolus, resume insulin, finish setup or enter a reading.
+    var statusTapped: () -> Void = {}
+    var canceledBolusInfo: () -> Void = {}
+    var presetTapped: () -> Void = {}
+    var alarmsTapped: () -> Void = {}
 }
 
 // MARK: - Header: title, status, hero, actions
@@ -259,13 +303,33 @@ struct NowHeaderView: View {
                 .font(LoopDesign.Typeface.title)
                 .foregroundStyle(P.ink)
                 .accessibilityAddTraits(.isHeader)
+            // What needs a tap comes before the pills, and a running bolus before everything, so Stop is on the first
+            // screen at any text size.
+            if case .bolus(let phase, let progress)? = model.status {
+                BolusCard(phase: phase, progress: progress, stop: actions.statusTapped, showInfo: actions.canceledBolusInfo)
+            }
+            if let alarms = model.alarms {
+                notice(alarmsItem(alarms))
+            }
+            if case .suspended(let since, let resuming)? = model.status {
+                SuspendedCard(since: since, resuming: resuming, now: model.now, resume: actions.statusTapped)
+            }
             statusRow
             if !noticeItems.isEmpty {
                 notices
             }
+            if let preset = model.preset {
+                Button(action: actions.presetTapped) {
+                    ActivePresetRow(override: preset, opensPreset: true)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(NSLocalizedString("Opens the preset", comment: "VoiceOver hint for the active preset row on the Now screen"))
+            }
             hero
             actionRow
         }
+        // With several notices up, the table cell would otherwise make room by shrinking the glucose value.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, LoopDesign.Space.s4)
         .padding(.top, LoopDesign.Space.s2)
         .padding(.bottom, LoopDesign.Space.s2)
@@ -309,13 +373,38 @@ struct NowHeaderView: View {
     private var notices: some View {
         let items = noticeItems
         return VStack(spacing: LoopDesign.Space.s2) {
-            ForEach(items) { item in
-                Button(action: item.action) {
-                    DeviceNotice(item: item)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(item.hint)
-            }
+            ForEach(items) { notice($0) }
+        }
+    }
+
+    private func notice(_ item: DeviceNotice.Item) -> some View {
+        Button(action: item.action) {
+            DeviceNotice(item: item)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(item.hint)
+    }
+
+    private func alarmsItem(_ alarms: NowAlarms) -> DeviceNotice.Item {
+        switch alarms {
+        case .off(let alert):
+            return DeviceNotice.Item(
+                id: "alarms",
+                severity: .alarmsOff,
+                symbol: "exclamationmark.triangle.fill",
+                title: alert.bannerTitle,
+                detail: alert.bannerBody,
+                hint: NSLocalizedString("Opens iPhone Settings", comment: "VoiceOver hint for the notice on the Now screen saying alarms or notifications are off"),
+                action: actions.alarmsTapped)
+        case .muted(let end):
+            return DeviceNotice.Item(
+                id: "alarms",
+                severity: .warning,
+                symbol: "speaker.slash.fill",
+                title: NSLocalizedString("All App Sounds Muted", comment: "Warning text for when alerts are muted"),
+                detail: String(format: NSLocalizedString("Until %1$@", comment: "indication of when alerts will be unmuted (1: time when alerts unmute)"), end),
+                hint: NSLocalizedString("Asks whether to unmute", comment: "VoiceOver hint for the notice on the Now screen saying app sounds are muted"),
+                action: actions.alarmsTapped)
         }
     }
 
@@ -331,7 +420,7 @@ struct NowHeaderView: View {
                 hint: NSLocalizedString("Shows when Loop last ran", comment: "VoiceOver hint for the Loop status pill and the Loop notice on the Now screen"),
                 action: actions.loopStatusTapped))
         }
-        // While suspended, Loop's own status row says so and offers Resume, so only a critical pump problem adds a notice.
+        // While suspended, the card above says so and offers Resume, so only a critical pump problem adds a notice.
         if let pump = model.pump, let symbol = pump.symbol, let message = pump.message,
            !model.suspended || pump.state == .critical {
             let severity = DeviceNotice.Severity(pump.state)
@@ -354,6 +443,46 @@ struct NowHeaderView: View {
                 detail: model.readingIsStale ? NSLocalizedString("Loop can't adjust insulin without readings.", comment: "Notice detail on the Now screen under a CGM problem when there is no recent glucose reading") : nil,
                 hint: NSLocalizedString("Opens CGM settings", comment: "VoiceOver hint for the CGM status pill and CGM notice on the Now screen"),
                 action: actions.cgmTapped))
+        }
+        if model.pumpClockDiffers {
+            items.append(DeviceNotice.Item(
+                id: "clock",
+                severity: .warning,
+                symbol: "clock.badge.exclamationmark.fill",
+                title: NSLocalizedString("Pump time doesn't match your iPhone", comment: "Notice title on the Now screen when the pump's clock differs from the phone's"),
+                detail: NSLocalizedString("Your basal schedule follows the pump's time.", comment: "Notice detail on the Now screen when the pump's clock differs from the phone's"),
+                hint: NSLocalizedString("Opens pump settings", comment: "VoiceOver hint for the pump status pill and pump notice on the Now screen"),
+                action: actions.pumpTapped))
+        }
+        if let units = model.lowReservoir {
+            items.append(DeviceNotice.Item(
+                id: "reservoir",
+                severity: units <= 10 ? .warning : .info,
+                symbol: "cross.vial.fill",
+                title: NSLocalizedString("Pump Reservoir Low", comment: "The notification title for a low pump reservoir"),
+                detail: String(format: NSLocalizedString("%1$@ U left", comment: "Low reservoir alert format string. (1: Number of units remaining)"), LoopFormat.number(units, decimals: 0)),
+                hint: NSLocalizedString("Opens pump settings", comment: "VoiceOver hint for the pump status pill and pump notice on the Now screen"),
+                action: actions.pumpTapped))
+        }
+        if model.status == .setupIncomplete {
+            items.append(DeviceNotice.Item(
+                id: "setup",
+                severity: .warning,
+                symbol: "exclamationmark.circle.fill",
+                title: NSLocalizedString("Setup Incomplete", comment: "The title of the cell indicating that onboarding is suspended"),
+                detail: NSLocalizedString("Tap to Resume", comment: "The subtitle of the cell displaying an action to resume onboarding"),
+                hint: NSLocalizedString("Continues setting up Loop", comment: "VoiceOver hint for the setup incomplete notice on the Now screen"),
+                action: actions.statusTapped))
+        }
+        if model.status == .noRecentGlucose {
+            items.append(DeviceNotice.Item(
+                id: "glucose",
+                severity: .info,
+                symbol: "drop.fill",
+                title: NSLocalizedString("No Recent Glucose", comment: "The title of the cell indicating that there is no recent glucose"),
+                detail: NSLocalizedString("Enter a fingerstick reading to work out a bolus.", comment: "Notice detail on the Now screen when there is no recent glucose; tapping it opens the bolus screen with a field for a reading"),
+                hint: NSLocalizedString("Opens the bolus screen", comment: "VoiceOver hint for the no recent glucose notice on the Now screen"),
+                action: actions.statusTapped))
         }
         return items.sorted { $0.severity > $1.severity }
     }
@@ -414,7 +543,7 @@ struct NowHeaderView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .center, spacing: LoopDesign.Space.s2) {
                         if let reading = model.reading, !model.readingIsStale {
-                            Text(model.unit.format(reading.mgdl))
+                            Text(reading.limit?.text ?? model.unit.format(reading.mgdl))
                                 .font(LoopDesign.Typeface.glucoseHero)
                                 .foregroundStyle(P.ink)
                                 .lineLimit(1)
@@ -492,7 +621,7 @@ struct NowHeaderView: View {
                 Text(NSLocalizedString("Eventually", comment: "Label over Loop's eventual predicted glucose on the Now screen"))
                     .font(LoopDesign.Typeface.footnote)
                     .foregroundStyle(P.inkMuted)
-                Text(model.unit.format(last.mgdl))
+                Text(model.unit.formatPrediction(last.mgdl))
                     .font(.system(size: 24, weight: .semibold, design: .rounded).monospacedDigit())
                     .foregroundStyle(P.ink)
             }
@@ -587,6 +716,11 @@ struct NowHeaderView: View {
         if model.readingIsStale {
             return String(format: NSLocalizedString("Last reading %1$@ ago", comment: "Shown on the Now screen under No reading when the latest CGM reading is too old. (1: duration, e.g. 25m)"), LoopFormat.ago(reading.date, now: model.now))
         }
+        switch reading.limit {
+        case .low?: return NSLocalizedString("Below what your sensor can read", comment: "Under LOW on the Now screen, in place of the change in glucose")
+        case .high?: return NSLocalizedString("Above what your sensor can read", comment: "Under HIGH on the Now screen, in place of the change in glucose")
+        case nil: break
+        }
         guard let delta = reading.delta else { return model.unit.unitName }
         let change = model.unit.isMmol ? LoopFormat.signed(delta / GlucoseUnitStyle.mgdlPerMmol, decimals: 1) : LoopFormat.signed(delta, decimals: 0)
         return String(format: NSLocalizedString("%1$@ · %2$@ in 5 min", comment: "Under the glucose value on the Now screen: the glucose unit and how much glucose changed over 5 minutes. (1: glucose unit, e.g. mmol/L; 2: signed change, e.g. +0.3)"), model.unit.unitName, change)
@@ -597,7 +731,8 @@ struct NowHeaderView: View {
         guard let reading = model.reading, !model.readingIsStale else { return nil }
         if reading.mgdl < 54 { return (NSLocalizedString("Urgent low", comment: "Pill under the glucose value on the Now screen when glucose is below 54 mg/dL (3.0 mmol/L)"), P.statusCritical) }
         if reading.mgdl < 70 { return (NSLocalizedString("Low", comment: "Pill under the glucose value on the Now screen when glucose is below 70 mg/dL (3.9 mmol/L)"), P.statusCritical) }
-        if reading.mgdl > 250 { return (NSLocalizedString("High", comment: "Pill under the glucose value on the Now screen when glucose is above 250 mg/dL (13.9 mmol/L)"), P.statusWarning) }
+        // HIGH already says so in the largest type on the screen.
+        if reading.mgdl > 250, reading.limit != .high { return (NSLocalizedString("High", comment: "Pill under the glucose value on the Now screen when glucose is above 250 mg/dL (13.9 mmol/L)"), P.statusWarning) }
         return nil
     }
 
@@ -630,24 +765,12 @@ struct NowHeaderView: View {
             .opacity(model.dosingAvailable ? 1 : 0.4)
             // Pre-meal and the other presets share Loop's Presets screen.
             Button(action: actions.presets) {
-                actionLabel(presetsTitle, systemImage: presetsActive ? "slider.horizontal.below.square.filled.and.square" : "slider.horizontal.3",
-                            tint: presetsActive ? P.accent : P.inkMuted, ink: presetsActive ? P.accentInk : P.ink)
+                actionLabel(NSLocalizedString("Presets", comment: "Button on the Now screen that opens override presets (and pre-meal); also its VoiceOver label and menu item"),
+                            systemImage: "slider.horizontal.3", tint: P.inkMuted, ink: P.ink)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(NSLocalizedString("Presets", comment: "Button on the Now screen that opens override presets (and pre-meal); also its VoiceOver label and menu item"))
-            .accessibilityValue(presetsActive ? presetsTitle : "")
         }
         .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var presetsActive: Bool {
-        model.preMealOn || model.overrideName != nil
-    }
-
-    private var presetsTitle: String {
-        if model.preMealOn { return NSLocalizedString("Pre-meal on", comment: "Presets button title on the Now screen while the pre-meal target is on") }
-        if let name = model.overrideName { return name }
-        return NSLocalizedString("Presets", comment: "Button on the Now screen that opens override presets (and pre-meal); also its VoiceOver label and menu item")
     }
 
     private func actionLabel(_ title: String, systemImage: String, tint: Color, ink: Color) -> some View {
@@ -779,6 +902,8 @@ struct DayTotalsTiles: View {
 struct DeviceNotice: View {
     enum Severity: Int, Comparable {
         case info, warning, critical
+        /// Nothing else on Now has a solid red ground, so this one can't be taken for just another notice.
+        case alarmsOff
 
         init(_ state: DeviceStatusHighlightState?) {
             switch state {
@@ -803,47 +928,65 @@ struct DeviceNotice: View {
 
     let item: Item
 
-    private var tint: Color {
-        switch item.severity {
-        case .critical: return P.statusCritical
-        case .warning: return P.statusWarning
-        case .info: return P.inkMuted
-        }
-    }
+    private var ink: Color { item.severity == .alarmsOff ? P.onFill : P.ink }
+    private var titleInk: Color { item.severity == .critical ? P.criticalInk : ink }
 
     var body: some View {
         HStack(alignment: .center, spacing: LoopDesign.Space.s3) {
             Image(systemName: item.symbol)
                 .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(item.severity == .critical ? P.criticalInk : tint)
+                .foregroundStyle(item.severity < .critical ? item.severity.tint : titleInk)
                 .frame(width: 24)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                     .font(LoopDesign.Typeface.headline)
-                    .foregroundStyle(item.severity == .critical ? P.criticalInk : P.ink)
+                    .foregroundStyle(titleInk)
                 if let detail = item.detail {
                     Text(detail)
                         .font(LoopDesign.Typeface.subhead)
-                        .foregroundStyle(P.ink)
+                        .foregroundStyle(ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(P.inkMuted)
+                .foregroundStyle(item.severity == .alarmsOff ? P.onFill : P.inkMuted)
                 .accessibilityHidden(true)
         }
-        .padding(LoopDesign.Space.s3)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tint.opacity(item.severity == .info ? 0.12 : 0.16), in: RoundedRectangle(cornerRadius: LoopDesign.Radius.lg, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: LoopDesign.Radius.lg, style: .continuous)
-                .strokeBorder(tint.opacity(item.severity == .info ? 0 : 0.45), lineWidth: 1)
-        )
+        .noticeGround(item.severity)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension DeviceNotice.Severity {
+    var tint: Color {
+        switch self {
+        case .alarmsOff, .critical: return P.statusCritical
+        case .warning: return P.statusWarning
+        case .info: return P.inkMuted
+        }
+    }
+
+    fileprivate var fill: Color {
+        switch self {
+        case .alarmsOff: return tint
+        case .critical, .warning: return tint.opacity(0.16)
+        case .info: return tint.opacity(0.12)
+        }
+    }
+}
+
+extension View {
+    /// The tinted ground every notice on Now shares.
+    func noticeGround(_ severity: DeviceNotice.Severity) -> some View {
+        let shape = RoundedRectangle(cornerRadius: LoopDesign.Radius.lg, style: .continuous)
+        return padding(LoopDesign.Space.s3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(severity.fill, in: shape)
+            .overlay(shape.strokeBorder(severity.tint.opacity(severity == .info ? 0 : 0.45), lineWidth: 1))
     }
 }
 
@@ -898,17 +1041,23 @@ struct FlowRow: Layout {
 
 // MARK: - Loop status sheet
 
-/// What the Loop pill opens: whether Loop is adjusting insulin, when it last ran, and each of its runs over the last
-/// two hours, so a gap or a run of failures shows at a glance. The words are Loop's own status copy.
+/// What the Loop pill opens: whether Loop is adjusting insulin, when it last ran, what went wrong if the last run
+/// failed, and each of its runs over the last two hours, so a gap or a run of failures shows at a glance. The words
+/// are Loop's own status copy.
 struct LoopStatusSheet: View {
     let viewModel: LoopStatusModalViewModel
     let provider: LoopHistoryProvider
+    /// What has gone wrong since Loop last completed, if anything.
+    let lastError: () async -> Error?
+    let retry: () async -> Void
     let openSettings: () -> Void
     let done: () -> Void
 
     @Environment(\.appName) private var appName
     @Environment(\.loopStatusColorPalette) private var loopStatusColors
     @State private var runs: [LoopHistoryMath.LoopRun]?
+    @State private var problem: LoopProblem?
+    @State private var retrying = false
     @State private var now = Date()
 
     private static let slot: TimeInterval = 5 * 60
@@ -940,6 +1089,9 @@ struct LoopStatusSheet: View {
                             }
                         }
                     }
+                    if let problem {
+                        problemCard(problem)
+                    }
                     runStrip
                     Text(copy.message)
                         .font(LoopDesign.Typeface.body)
@@ -967,11 +1119,54 @@ struct LoopStatusSheet: View {
                 }
             }
         }
-        .task {
-            now = Date()
-            let start = now.addingTimeInterval(-Double(Self.slots) * Self.slot)
-            runs = (try? await provider.loopRuns().runs.filter { $0.date >= start }) ?? []
+        .task { await load() }
+        // A retry only asks the devices for new data. Loop runs when it arrives, so the sheet follows along.
+        .onReceive(NotificationCenter.default.publisher(for: .LoopDataUpdated)) { _ in
+            Task { await load() }
         }
+    }
+
+    private func load() async {
+        now = Date()
+        viewModel.ago = viewModel.lastLoopCompleted.map { now.timeIntervalSince($0) }
+        problem = await lastError().map(LoopProblem.init)
+        let start = now.addingTimeInterval(-Double(Self.slots) * Self.slot)
+        runs = (try? await provider.loopRuns().runs.filter { $0.date >= start }) ?? []
+    }
+
+    private func problemCard(_ problem: LoopProblem) -> some View {
+        VStack(alignment: .leading, spacing: LoopDesign.Space.s3) {
+            VStack(alignment: .leading, spacing: LoopDesign.Space.s1) {
+                Text(NSLocalizedString("The last run failed", comment: "Loop status sheet: title over the error from Loop's last run"))
+                    .font(LoopDesign.Typeface.headline)
+                Text(problem.summary)
+                    .font(LoopDesign.Typeface.body)
+                if let advice = problem.advice {
+                    Text(advice)
+                        .font(LoopDesign.Typeface.subhead)
+                }
+            }
+            .foregroundStyle(P.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            Button {
+                Task {
+                    retrying = true
+                    await retry()
+                    await load()
+                    retrying = false
+                }
+            } label: {
+                if retrying {
+                    ProgressView()
+                } else {
+                    Text(NSLocalizedString("Retry", comment: "The button text for attempting a manual loop"))
+                }
+            }
+            .buttonStyle(.loopAction())
+            .disabled(retrying)
+        }
+        .noticeGround(viewModel.freshness == .stale ? .critical : .warning)
     }
 
     private func lastRunText(_ last: Date) -> String {
