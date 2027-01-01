@@ -32,14 +32,16 @@ struct CarbEntryScreen: View {
     @State private var showHowAbsorptionTimeWorks = false
     @State private var showAddFavoriteFood = false
     @State private var showTimePicker = false
-    /// Set once the sheet has settled, so the number pad comes up as Loop's carb entry always has.
-    @State private var focusAmount = false
     /// Other was tapped, so it stays chosen even while its food and time still match a preset.
     @State private var otherChosen = false
-    @FocusState private var foodTypeFocused: Bool
+    @FocusState private var focusedField: Field?
     @Namespace private var thumbs
 
     private let isNewEntry: Bool
+
+    private enum Field: Hashable {
+        case amount, foodType
+    }
 
     /// Minutes before now offered as one-tap times.
     private static let eatenChoices = [0, 15, 30, 60]
@@ -90,15 +92,8 @@ struct CarbEntryScreen: View {
         }
         // Any scroll puts the keyboard away: at large text sizes it otherwise covers the rest of the form for good.
         .scrollDismissesKeyboard(.immediately)
-        .toolbar {
-            if foodTypeFocused {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(NSLocalizedString("Done", comment: "Button to put the keyboard away after typing a food type on the carb entry screen")) {
-                        foodTypeFocused = false
-                    }
-                }
-            }
-        }
+        .initialFocus($focusedField, equals: .amount, when: viewModel.shouldBeginEditingQuantity)
+        .inputForm(focus: $focusedField)
         .background(P.surface)
         .safeAreaInset(edge: .bottom) { entryBar }
         .onAppear {
@@ -106,12 +101,6 @@ struct CarbEntryScreen: View {
             if isNewEntry && !viewModel.usesCustomFoodType && viewModel.selectedDefaultAbsorptionTimeEmoji.isEmpty {
                 viewModel.selectedDefaultAbsorptionTimeEmoji = Speed.medium.emoji
             }
-        }
-        .task {
-            // A first responder set while the sheet is still presenting is dropped, so wait for it to settle.
-            guard viewModel.shouldBeginEditingQuantity else { return }
-            try? await Task.sleep(for: .milliseconds(450))
-            focusAmount = true
         }
         .onChange(of: viewModel.carbsQuantity) { _, quantity in
             // A favourite fills the amount in. What's typed already shows its own amount ("3." is 3), so only a
@@ -193,10 +182,12 @@ struct CarbEntryScreen: View {
                 .padding(.trailing, 4)
                 .hidden()
                 .overlay(alignment: .leading) {
-                    DismissibleKeyboardTextField(text: $amountText, placeholder: "0", font: Self.amountFont,
-                                                 textColor: UIColor(P.carbsInk), keyboardType: .decimalPad,
-                                                 shouldBecomeFirstResponder: focusAmount, maxLength: 5,
-                                                 doneButtonColor: UIColor(P.accentInk))
+                    LengthLimitedTextField("0", text: $amountText, maxLength: 5)
+                        .textFieldStyle(.plain)
+                        .font(Font(Self.amountFont))
+                        .foregroundStyle(P.carbsInk)
+                        .keyboardType(.decimalPad)
+                        .inputField(focus: $focusedField, equals: .amount)
                         .frame(minWidth: 40)
                         .accessibilityLabel(NSLocalizedString("Amount Consumed", comment: "Label for carb quantity entry row on carb entry screen"))
                         .accessibilityIdentifier("textField_CarbsAmount")
@@ -222,7 +213,7 @@ struct CarbEntryScreen: View {
 
     /// Puts the number pad away when another choice is made, so what it covered comes back into view.
     private func endEditing() {
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        focusedField = nil
     }
 
     // MARK: Favourites
@@ -473,7 +464,7 @@ struct CarbEntryScreen: View {
                 TextField(Speed.other.emoji, text: $viewModel.foodType)
                     .multilineTextAlignment(.trailing)
                     .font(.title3)
-                    .focused($foodTypeFocused)
+                    .inputField(focus: $focusedField, equals: .foodType)
                     .frame(maxWidth: 120)
             }
             .padding(.vertical, 10)
@@ -508,7 +499,7 @@ struct CarbEntryScreen: View {
         otherChosen = speed == .other
         if speed == .other {
             viewModel.usesCustomFoodType = true
-            foodTypeFocused = true
+            focusedField = .foodType
         } else {
             viewModel.usesCustomFoodType = false
             viewModel.foodType = ""
