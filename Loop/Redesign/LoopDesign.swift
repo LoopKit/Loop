@@ -44,6 +44,10 @@ enum LoopDesign {
         static let insulin = Color("insulin")
         /// Every insulin amount set as text, whether a bolus, a day's total or active insulin.
         static let insulinInk = Color("insulin-ink")
+        /// The bolus being given, set so large that it can stay orange: 4:1 on a light ground, where `insulinInk` is brown.
+        static let insulinHero = Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark ? UIColor(Color("insulin-ink")).resolvedColor(with: traits) : UIColor(red: 0.78, green: 0.325, blue: 0, alpha: 1)
+        })
         static let basal = Color("basal")
         static let basalEdge = Color("basal-edge")
         /// Basal is a pale, quiet orange with a tan edge; bolus is insulin's orange made deep. Both stay orange,

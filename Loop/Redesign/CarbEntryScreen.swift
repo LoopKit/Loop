@@ -110,7 +110,7 @@ struct CarbEntryScreen: View {
         }
         .navigationDestination(isPresented: Binding(get: { viewModel.bolusViewModel != nil }, set: { if !$0 { viewModel.bolusViewModel = nil } })) {
             if let bolusViewModel = viewModel.bolusViewModel {
-                BolusEntryView(viewModel: bolusViewModel)
+                BolusScreen(viewModel: bolusViewModel)
                     .environmentObject(displayGlucosePreference)
                     .environment(\.dismissAction, dismiss)
                     .environment(\.guidanceColors, guidanceColors)

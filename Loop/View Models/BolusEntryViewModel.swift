@@ -98,6 +98,23 @@ final class BolusEntryViewModel: ObservableObject {
     @Published var predictedGlucoseValues: [GlucoseValue] = []
     @Published var chartDateInterval: DateInterval
 
+    /// Loop's prediction with and without the entered bolus, for a screen that draws what the bolus does.
+    struct BolusComparison {
+        /// The bolus `withBolus` was predicted for, which trails the entered amount while a prediction runs.
+        let units: Double
+        let withBolus: [GlucoseValue]
+        let withoutBolus: [GlucoseValue]
+    }
+
+    /// Set by a screen that shows `bolusComparison`; each update then predicts a second time, without the bolus.
+    var comparesPredictionWithoutBolus = false
+    @Published private(set) var bolusComparison: BolusComparison?
+    private var comparisonRevision = 0
+
+    var glucoseSafetyLimit: LoopQuantity? {
+        delegate?.settings.suspendThreshold?.quantity
+    }
+
     @Published var activeCarbs: LoopQuantity?
     @Published var activeInsulin: LoopQuantity?
 
@@ -263,6 +280,9 @@ final class BolusEntryViewModel: ObservableObject {
                         wasUserEntered: true,
                         syncIdentifier: self.uuidProvider()
                     )
+                } else {
+                    // A reading that was deleted must not be dosed on or saved.
+                    self.manualGlucoseSample = nil
                 }
             }
             .store(in: &cancellables)
@@ -525,6 +545,10 @@ final class BolusEntryViewModel: ObservableObject {
             return
         }
 
+        comparisonRevision += 1
+        let revision = comparisonRevision
+        let units = enteredBolusAmount
+
         do {
             let startDate = now()
 
@@ -548,13 +572,41 @@ final class BolusEntryViewModel: ObservableObject {
             storedGlucoseValues = glucoseHistory
             predictedGlucoseValues = prediction
             dosingDecision.predictedGlucose = prediction
+
+            if comparesPredictionWithoutBolus {
+                await updateBolusComparison(units: units, withBolus: prediction, revision: revision)
+            }
         } catch {
             predictedGlucoseValues = []
             dosingDecision.predictedGlucose = []
+            if revision == comparisonRevision {
+                bolusComparison = nil
+            }
         }
 
     }
     
+    private func updateBolusComparison(units: Double, withBolus: [PredictedGlucoseValue], revision: Int) async {
+        var withoutBolus = withBolus
+        if units > 0 {
+            guard let delegate, let (_, prediction) = try? await delegate.generatePrediction(
+                carbEntryChange: carbEntryChange,
+                potentialDose: nil,
+                manualGlucose: manualGlucoseSample
+            ) else {
+                if revision == comparisonRevision {
+                    bolusComparison = nil
+                }
+                return
+            }
+            withoutBolus = prediction
+        }
+
+        // A later update has newer inputs, so an earlier one finishing after it must not replace its result.
+        guard revision == comparisonRevision else { return }
+        bolusComparison = BolusComparison(units: units, withBolus: withBolus, withoutBolus: withoutBolus)
+    }
+
     struct PresetEffectedRecommendation {
         let originalAmount: Double
         let recommendedAmount: Double

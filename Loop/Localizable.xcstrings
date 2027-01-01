@@ -299,6 +299,12 @@
         }
       }
     },
+    "%1$@ takes you below your %2$@ %3$@ safety limit" : {
+      "comment" : "Under a predicted low on the bolus screen. (1: amount of insulin, e.g. 9 U; 2: glucose safety limit; 3: glucose unit)"
+    },
+    "%1$@, over %2$@" : {
+      "comment" : "When the meal on the bolus screen was eaten and how long it takes to absorb. (1: time; 2: duration, e.g. 3h)"
+    },
     "%1$lld of %2$lld runs completed" : {
       "comment" : "Loop status sheet: how many five-minute slots in the last two hours had a completed Loop run. (1: completed; 2: slots, 24)"
     },
@@ -1380,6 +1386,9 @@
         }
       }
     },
+    "Add %1$@" : {
+      "comment" : "VoiceOver label for the plus button on the bolus screen. (1: amount of insulin, e.g. 0.1 U)"
+    },
     "Aim: average under %1$@ %2$@, GMI under 7%%, CV 36%% or less." : {
       "comment" : "Trends Summary footnote: the consensus targets for average glucose, GMI and glucose variability (CV). (1: glucose value, 2: glucose unit)",
       "localizations" : {
@@ -1665,6 +1674,9 @@
           }
         }
       }
+    },
+    "Amount cleared. Loop now recommends no bolus." : {
+      "comment" : "Under the amount on the bolus screen when an update from Loop has cleared the amount the person had entered, and the recommended bolus is now zero"
     },
     "Automatic %1$@" : {
       "comment" : "Basal and bolus: bolus Loop gave automatically. (1: units, e.g. 5.4 U)",
@@ -2381,6 +2393,12 @@
         }
       }
     },
+    "Below your %1$@ %2$@ safety limit" : {
+      "comment" : "Under 'Low now' on the bolus screen. (1: glucose safety limit; 2: glucose unit)"
+    },
+    "Below your %1$@ %2$@ safety limit, even with no bolus" : {
+      "comment" : "Under a predicted low on the bolus screen that happens with or without insulin. (1: glucose safety limit; 2: glucose unit)"
+    },
     "Bolus %1$@, %2$@ percent" : {
       "comment" : "VoiceOver: bolus units and share. (1: units, 2: percentage number)",
       "localizations" : {
@@ -2667,6 +2685,12 @@
         }
       }
     },
+    "By %1$@ %2$@" : {
+      "comment" : "Under where glucose is heading on the bolus screen. (1: time; 2: 'with 4.4 U' or 'with no bolus')"
+    },
+    "By %1$@, Loop predicts %2$@ %3$@ with %4$@, or %5$@ with no bolus" : {
+      "comment" : "VoiceOver summary of the bolus screen's chart. (1: time; 2: predicted glucose with the bolus; 3: glucose unit; 4: amount of insulin; 5: predicted glucose without the bolus)"
+    },
     "CGM data covers %1$@." : {
       "comment" : "Trends Summary note when glucose readings start partway through the period. (1: days covered, e.g. 5 of 14 days)",
       "localizations" : {
@@ -2810,6 +2834,12 @@
         }
       }
     },
+    "Clear" : {
+      "comment" : "Button on the bolus screen that clears the amount when Loop recommends no bolus"
+    },
+    "Clears the amount so you can type another" : {
+      "comment" : "VoiceOver hint for the amount on the bolus screen"
+    },
     "Custom" : {
       "comment" : "Carb entry absorption choice Other, before it is chosen: you set the food and absorption time yourself",
       "localizations" : {
@@ -2952,6 +2982,9 @@
           }
         }
       }
+    },
+    "Deliver %1$@" : {
+      "comment" : "Button on the bolus screen. (1: amount of insulin, e.g. 4.4 U)"
     },
     "Eaten" : {
       "comment" : "Carb entry section title: when the food was eaten",
@@ -3242,6 +3275,9 @@
         }
       }
     },
+    "Heading for %1$@ %2$@" : {
+      "comment" : "Title on the bolus screen: where Loop predicts glucose will end up. (1: predicted glucose; 2: glucose unit)"
+    },
     "How fast it absorbs" : {
       "comment" : "Carb entry section title: choose how quickly the food's carbs absorb",
       "localizations" : {
@@ -3394,6 +3430,18 @@
     "Last ran at %1$@, %2$@" : {
       "comment" : "Loop status sheet: when Loop last completed a run. (1: time of day; 2: how long ago, e.g. 3 min ago)"
     },
+    "Less than Loop recommends" : {
+      "comment" : "Under the amount on the bolus screen"
+    },
+    "Loop can't predict your glucose right now" : {
+      "comment" : "In place of the chart on the bolus screen when there is no prediction"
+    },
+    "Loop recommends %1$@" : {
+      "comment" : "Under the amount on the bolus screen when nothing is entered. (1: recommended amount of insulin, e.g. 4.4 U)"
+    },
+    "Loop recommends no bolus" : {
+      "comment" : "Under the amount on the bolus screen when the recommended bolus is zero"
+    },
     "Loop · %1$@ · tap to list" : {
       "comment" : "Logbook folded automatic boluses row subtitle: Loop gave them, the time span they cover, and tapping lists them. (1: time range, e.g. 15:08 – 16:14)",
       "localizations" : {
@@ -3536,6 +3584,15 @@
           }
         }
       }
+    },
+    "Loop's recommendation" : {
+      "comment" : "Under the amount on the bolus screen when it is the amount Loop recommends"
+    },
+    "Low around %1$@" : {
+      "comment" : "On the bolus screen when glucose is predicted to drop below the glucose safety limit. (1: time it does)"
+    },
+    "Low now" : {
+      "comment" : "On the bolus screen when glucose is already below the glucose safety limit"
     },
     "Manual %1$@" : {
       "comment" : "Basal and bolus: bolus the person gave. (1: units, e.g. 16.2 U)",
@@ -3680,6 +3737,9 @@
         }
       }
     },
+    "Meal bolus" : {
+      "comment" : "Title of the redesigned bolus screen when carbs are being added with it"
+    },
     "Medium" : {
       "comment" : "Carb entry absorption choice: a typical mixed meal",
       "localizations" : {
@@ -3823,8 +3883,35 @@
         }
       }
     },
+    "More than Loop recommends" : {
+      "comment" : "Under the amount on the bolus screen"
+    },
+    "no bolus" : {
+      "comment" : "Names the line on the bolus screen's chart that shows glucose without the bolus. Keep it short."
+    },
+    "No recommendation right now" : {
+      "comment" : "Under the amount on the bolus screen when Loop can't recommend a bolus"
+    },
     "Open Settings" : {
       "comment" : "Loop status sheet button that opens Loop's settings"
+    },
+    "Over your %1$@ maximum" : {
+      "comment" : "Under the amount on the bolus screen when it is above the maximum bolus setting. (1: maximum bolus, e.g. 10 U)"
+    },
+    "Recommendation changed. Amount cleared." : {
+      "comment" : "Under the amount on the bolus screen when an update from Loop has cleared the amount the person had entered"
+    },
+    "Save %1$@ and deliver %2$@" : {
+      "comment" : "Button on the bolus screen that saves the carbs and gives the bolus. (1: carbs, e.g. 35 g; 2: amount of insulin, e.g. 4.4 U)"
+    },
+    "Save %1$@ without a bolus" : {
+      "comment" : "Button on the bolus screen that saves the carbs and gives no insulin. (1: carbs, e.g. 35 g)"
+    },
+    "Save reading and deliver %1$@" : {
+      "comment" : "Button on the bolus screen that saves a fingerstick reading and gives the bolus. (1: amount of insulin, e.g. 4.4 U)"
+    },
+    "Save reading without a bolus" : {
+      "comment" : "Button on the bolus screen that saves a fingerstick reading and gives no insulin"
     },
     "Scheduled %1$@" : {
       "comment" : "Basal and bolus: what the basal schedule delivers over the same time, under the basal row. (1: units, e.g. 18.0 U)",
@@ -4112,8 +4199,14 @@
         }
       }
     },
+    "Take off %1$@" : {
+      "comment" : "VoiceOver label for the minus button on the bolus screen. (1: amount of insulin, e.g. 0.1 U)"
+    },
     "Target %1$@" : {
       "comment" : "Glucose target on the Now screen hero card when the target range is a single value. (1: glucose value)"
+    },
+    "That isn't an amount" : {
+      "comment" : "Under the amount on the bolus screen when what was typed isn't a number, e.g. 4..4"
     },
     "this day" : {
       "comment" : "Trends Basal and bolus card subtitle when the period is one complete day",
@@ -4257,6 +4350,9 @@
           }
         }
       }
+    },
+    "This meal" : {
+      "comment" : "Label of the carbs being added, under the chart on the bolus screen"
     },
     "Time" : {
       "comment" : "Carb entry row label: the exact time the food was eaten",
@@ -5262,6 +5358,9 @@
     "Type an amount to see when it'll be absorbed" : {
       "comment" : "Carb entry preview before an amount is typed"
     },
+    "Use %1$@" : {
+      "comment" : "Button on the bolus screen that sets the amount to Loop's recommendation. (1: amount of insulin, e.g. 4.4 U)"
+    },
     "Usually %1$@ by %2$@" : {
       "comment" : "Trends: the median insulin delivered by this time of day over the last 14 days. (1: units, e.g. 28.4 U, 2: time of day)",
       "localizations" : {
@@ -5404,6 +5503,24 @@
           }
         }
       }
+    },
+    "with %1$@" : {
+      "comment" : "Part of the prediction on the bolus screen: the bolus it is for. (1: amount of insulin, e.g. 4.4 U)"
+    },
+    "with no bolus" : {
+      "comment" : "Part of the prediction on the bolus screen: no bolus is entered"
+    },
+    "Without a recent reading, Loop can't say where your glucose is heading" : {
+      "comment" : "In place of the chart on the bolus screen when there is no recent glucose"
+    },
+    "Working out a recommendation…" : {
+      "comment" : "Under the amount on the bolus screen while Loop calculates"
+    },
+    "Working out your prediction…" : {
+      "comment" : "In place of the chart on the bolus screen while Loop calculates"
+    },
+    "Your preset changes the recommendation from %1$@ to %2$@." : {
+      "comment" : "Under the chart on the bolus screen while a preset is on. (1: recommended bolus without the preset; 2: with it)"
     },
     " - " : {
 

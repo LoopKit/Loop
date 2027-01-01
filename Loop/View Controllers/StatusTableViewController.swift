@@ -1644,8 +1644,13 @@ final class StatusTableViewController: LoopChartsTableViewController {
                 return viewModel
             }()
             
-            BolusEntryView(viewModel: viewModel)
-                .environmentObject(deviceManager.displayGlucosePreference)
+            if LoopInterfacePreference.useRedesign {
+                BolusScreen(viewModel: viewModel)
+                    .environmentObject(deviceManager.displayGlucosePreference)
+            } else {
+                BolusEntryView(viewModel: viewModel)
+                    .environmentObject(deviceManager.displayGlucosePreference)
+            }
         }
     }
 
