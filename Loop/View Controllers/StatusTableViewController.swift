@@ -1173,6 +1173,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
                 case .pumpSuspended(let resuming):
                     let cell = tableView.dequeueReusableCell(withIdentifier: InsulinSuspendedTableViewCell.className, for: indexPath) as! InsulinSuspendedTableViewCell
                     cell.selectionStyle = .default
+                    cell.label.accessibilityIdentifier = "text_InsulinSuspended"
                     if resuming {
                         cell.activityIndicator.startAnimating()
                         cell.activityIndicator.isHidden = false
