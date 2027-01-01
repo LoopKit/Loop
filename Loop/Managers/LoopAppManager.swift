@@ -273,12 +273,17 @@ class LoopAppManager: NSObject {
             observationStart: Date().addingTimeInterval(-LoopCoreConstants.maximumCarbAbsorptionTimeInterval)
         )
 
+        let pumpReportJournal = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first.map {
+            PumpReportJournal(directory: $0.appendingPathComponent("PumpReportJournal", isDirectory: true), retention: localCacheDuration)
+        }
+
         self.doseStore = await DoseStore(
             healthKitSampleStore: insulinHealthStore,
             cacheStore: cacheStore,
             cacheLength: localCacheDuration,
             longestEffectDuration: ExponentialInsulinModelPreset.rapidActingAdult.effectDuration,
-            lastPumpEventsReconciliation: nil // PumpManager is nil at this point. Will update this via addPumpEvents below
+            lastPumpEventsReconciliation: nil, // PumpManager is nil at this point. Will update this via addPumpEvents below
+            reportJournal: pumpReportJournal
         )
 
         let glucoseHealthStore = HealthKitSampleStore(
