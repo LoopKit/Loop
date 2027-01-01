@@ -989,6 +989,49 @@ class LoopDataManagerTests: XCTestCase {
         XCTAssertEqual(loopDataManager.lastManualBolus?.startDate, d(.minutes(-1)))
     }
 
+    /// After Sport Mode, until the watch's insulin is counted, no insulin on board is shown and no bolus
+    /// is recommended from it.
+    func testNoInsulinOnBoardAndNoBolusRecommendationWhileALoansInsulinIsPending() async throws {
+        await setUpDeliveredBolus()
+        XCTAssertNotNil(loopDataManager.activeInsulin)
+
+        loopDataManager.isInsulinOnBoardPending = { true }
+        XCTAssertNil(loopDataManager.activeInsulin)
+        XCTAssertNil(loopDataManager.computeSimpleBolusRecommendation(at: now, mealCarbs: nil, manualGlucose: nil))
+        do {
+            _ = try await loopDataManager.recommendManualBolus()
+            XCTFail("a bolus was recommended")
+        } catch LoopError.pumpDataTooOld {}
+
+        loopDataManager.isInsulinOnBoardPending = { false }
+        XCTAssertNotNil(loopDataManager.activeInsulin)
+    }
+
+    func testInsulinOnBoardStaysPendingUntilTheDisplayIncludesTheCountedInsulin() async throws {
+        await setUpDeliveredBolus()
+        let before = try XCTUnwrap(loopDataManager.activeInsulin?.value)
+
+        loopDataManager.isInsulinOnBoardPending = { true }
+        await loopDataManager.updateDisplayState()
+        doseStore.doseHistory?.append(manualBolus(0.5, at: d(.minutes(-5)), delivered: 0.5))
+
+        // The count is over, but the numbers were worked out before it was.
+        loopDataManager.isInsulinOnBoardPending = { false }
+        XCTAssertTrue(loopDataManager.insulinOnBoardIsPending)
+        XCTAssertNil(loopDataManager.activeInsulin)
+        XCTAssertNil(loopDataManager.computeSimpleBolusRecommendation(at: now, mealCarbs: nil, manualGlucose: nil))
+        do {
+            _ = try await loopDataManager.recommendManualBolus()
+            XCTFail("a bolus was recommended")
+        } catch LoopError.pumpDataTooOld {}
+
+        let redraw = expectation(forNotification: .LoopDataUpdated, object: loopDataManager)
+        loopDataManager.insulinHistoryRewritten(startingAt: now)
+        await fulfillment(of: [redraw], timeout: 5)
+        XCTAssertFalse(loopDataManager.insulinOnBoardIsPending)
+        XCTAssertGreaterThan(try XCTUnwrap(loopDataManager.activeInsulin?.value), before + 0.4)
+    }
+
     func testLastManualBolusClearsWhenBolusIsDeleted() async {
         await setUpDeliveredBolus()
 

@@ -19,7 +19,16 @@ import ClockKit
 
 class ExtensionDelegate: NSObject, WKApplicationDelegate {
 
-    private let log = OSLog(category: "ExtensionDelegate")
+    let log = OSLog(category: "ExtensionDelegate")
+
+    /// The Sport Mode stack — built and used by ExtensionDelegate+PodLoan.swift.
+    var stockLoopSession: StockLoopSession?
+    /// Guards a second build while the first is in flight — ExtensionDelegate+PodLoan.swift.
+    var stockLoopSessionStarting = false
+    /// Loan messages that arrived before the stack was ready, replayed once it is —
+    /// ExtensionDelegate+PodLoan.swift.
+    var earlyLoanMessages: [[String: Any]] = []
+    let earlyLoanMessagesLock = NSLock()
 
     private var observers: [NSKeyValueObservation] = []
     private var notifications: [NSObjectProtocol] = []
@@ -45,6 +54,7 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
         super.init()
 
         Self.instance = self
+        podLoanRegisterSharedInstance()
 
         let session = WCSession.default
         session.delegate = self
@@ -90,7 +100,9 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
     }
 
     func applicationDidFinishLaunching() {
+        podLoanDidFinishLaunching()
         UNUserNotificationCenter.current().delegate = self
+        WatchAlertPresenter.registerCategories()
         if #available(watchOSApplicationExtension 5.0, *) {
             INRelevantShortcutStore.default.registerShortcuts()
         }
@@ -110,10 +122,13 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
         // glucose we're missing.
         loopManager.requestContextUpdate()
         loopManager.requestGlucoseBackfillIfNecessary()
+
+        podLoanDidBecomeActive()
     }
 
     func applicationWillResignActive() {
         usageRecorder.willResignActive()
+        podLoanWillResignActive()
     }
 
     func handleUserActivity(_ userInfo: [AnyHashable: Any]?) {
@@ -129,7 +144,12 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
             return
         }
         loopManager.requestGlucoseBackfillIfNecessary()
+        finish(Array(backgroundTasks))
+    }
 
+    /// Every task is finished, or held to be finished later: watchOS ends the app when one it handed
+    /// over is released unfinished, and one wake can hand over several (a refresh and a phone message).
+    func finish(_ backgroundTasks: [WKRefreshBackgroundTask]) {
         for task in backgroundTasks {
             switch task {
             case is WKApplicationRefreshBackgroundTask:
@@ -189,6 +209,8 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
         task.expirationHandler = { [weak self] in
             DispatchQueue.main.async { self?.completeBluetoothTask(task) }
         }
+        // A timer is safe here: it runs inside the Bluetooth task watchOS gave the app, which has its own
+        // expiration handler above, and only completes that task.
         DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in
             self?.completeBluetoothTask(task)
         }
@@ -236,6 +258,7 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
             log.error("Could not decode WatchContext: %{public}@", data)
             return
         }
+        stockLoopSession?.loanController.notePhoneHeard()
 
         if context.displayGlucoseUnit == nil {
             let type = HKQuantityType.quantityType(forIdentifier: .bloodGlucose)!
@@ -286,8 +309,9 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
     private var pendingComplicationReload: DispatchWorkItem?
 
     private var isAwaitingLoopCycle: Bool {
-        guard let context = loopManager.activeContext, context.isClosedLoop == true,
-              let glucoseDate = loopManager.glucoseDisplayContext?.glucoseDate else {
+        // While the watch holds a lent pod, the loop to wait for is the watch's own, not the phone's.
+        guard let context = loopManager.wristState ?? loopManager.activeContext, context.isClosedLoop == true,
+              let glucoseDate = loopManager.displayContext?.glucoseDate else {
             return false
         }
         return glucoseDate > context.glucoseDate ?? .distantPast || glucoseDate > context.loopLastRunDate ?? .distantPast
@@ -299,7 +323,7 @@ class ExtensionDelegate: NSObject, WKApplicationDelegate {
     private func reloadComplications() {
         pendingComplicationReload?.cancel()
         pendingComplicationReload = nil
-        let context = loopManager.glucoseDisplayContext
+        let context = loopManager.displayContext
         let key = "\(String(describing: context?.glucoseDate)) \(String(describing: context?.loopLastRunDate)) \(String(describing: context?.displayGlucoseUnit))"
         guard key != lastComplicationKey else {
             return
@@ -327,6 +351,7 @@ extension ExtensionDelegate: WCSessionDelegate {
             Task { @MainActor in
                 self.usageRecorder.sendCompletedDays()
             }
+            podLoanSessionDidActivate()
             Task {
                 await loopManager.requestSettingsUpdate()
             }
@@ -340,6 +365,8 @@ extension ExtensionDelegate: WCSessionDelegate {
 
     // This method is called on a background thread of your app
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String : Any] = [:]) {
+        if podLoanRoutesUserInfo(userInfo) { return }
+
         let name = userInfo["name"] as? String ?? "WatchContext"
 
         log.default("didReceiveUserInfo: %{public}@", name)
@@ -372,7 +399,25 @@ extension ExtensionDelegate: WCSessionDelegate {
 }
 
 extension ExtensionDelegate: UNUserNotificationCenterDelegate {
+    /// A device alert the watch raised itself: answered here, not on the phone.
+    private func handleWatchAlertResponse(_ response: UNNotificationResponse) async {
+        let content = response.notification.request.content
+        guard WatchAlertPresenter.acknowledges(response.actionIdentifier),
+              let identifier = WatchAlertPresenter.alertIdentifier(in: content.userInfo) else { return }
+        guard let responder = WatchCGMHost.shared.alertResponder(for: identifier.managerIdentifier) else {
+            // Its manager is gone, so nothing else would withdraw it.
+            WatchAlertPresenter.retract(identifier)
+            return
+        }
+        await WatchAlertPresenter.acknowledge(identifier, with: responder, content: content)
+    }
+
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if await podLoanHandleAlertResponse(response) { return }
+        if WatchAlertPresenter.isWatchAlert(response.notification.request.identifier) {
+            await handleWatchAlertResponse(response)
+            return
+        }
 
         log.default("UNNotificationResponse rootInterfaceController = %{public}@", String(describing: WKApplication.shared().rootInterfaceController))
         log.default("UNNotificationResponse visibleInterfaceController = %{public}@", String(describing: WKApplication.shared().visibleInterfaceController))
