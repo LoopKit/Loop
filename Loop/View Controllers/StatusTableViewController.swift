@@ -418,7 +418,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
         showPrediction: { [weak self] in self?.showPredictionFromNow() },
         showToday: { [weak self] in self?.showDay(Date()) },
         showInsulin: { [weak self] in self?.showInsulinDelivery(sender: self) },
-        showCarbs: { [weak self] in self?.performSegue(withIdentifier: CarbAbsorptionViewController.className, sender: self) },
+        showCarbs: { [weak self] in self?.showCarbsFromNow() },
         pumpTapped: { [weak self] in self?.executeHUDTapAction(self?.deviceManager.didTapOnPumpStatus(), from: self?.view) },
         cgmTapped: { [weak self] in self?.executeHUDTapAction(self?.deviceManager.didTapOnCGMStatus(), from: self?.view) },
         loopStatusTapped: { [weak self] in self?.showLoopStatusFromNow() },
@@ -2676,7 +2676,18 @@ extension StatusTableViewController {
 
     private func showPredictionFromNow() {
         guard settingsManager.dosingEnabled || !FeatureFlags.simpleBolusCalculatorEnabled else { return }
-        performSegue(withIdentifier: PredictionTableViewController.className, sender: self)
+        pushFromNow(PredictionScreen(loopDataManager: loopManager, provider: nowModel.provider))
+    }
+
+    private func showCarbsFromNow() {
+        pushFromNow(CarbsOnBoardScreen(loopDataManager: loopManager, carbStore: carbStore, provider: nowModel.provider,
+                                       canAdd: onboardingManager.isComplete, addCarbs: { [weak self] in self?.userTappedAddCarbs() }))
+    }
+
+    private func pushFromNow<Screen: View>(_ screen: Screen) {
+        let controller = UIHostingController(rootView: screen.environmentObject(deviceManager.displayGlucosePreference))
+        controller.hidesBottomBarWhenPushed = true
+        navigationController?.pushViewController(controller, animated: true)
     }
 
     func showDay(_ day: Date) {
