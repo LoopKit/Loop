@@ -434,7 +434,7 @@ private struct PresetsRow: View {
         Button(action: open) {
             SettingsRow(symbol: "slider.horizontal.3",
                         title: NSLocalizedString("Presets", comment: "Title text for button to Preset Settings"),
-                        value: now.preMealOn ? NSLocalizedString("Pre-meal on", comment: "Presets button title on the Now screen while the pre-meal target is on") : now.overrideName,
+                        value: now.preset?.createPreset().name,
                         showsChevron: true)
         }
     }

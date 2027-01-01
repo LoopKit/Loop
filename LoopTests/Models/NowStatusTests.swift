@@ -33,6 +33,43 @@ final class NowStatusTests: XCTestCase {
         XCTAssertNil(progress.remaining)
     }
 
+    // MARK: Telling boluses apart
+
+    private func bolus(_ units: Double, startingAt start: Date, doseId: UUID? = nil, syncIdentifier: String? = nil) -> DoseEntry {
+        DoseEntry(type: .bolus, startDate: start, value: units, unit: .units, doseId: doseId, syncIdentifier: syncIdentifier)
+    }
+
+    func testTheSameBolusIsRecognisedAsItsAmountsChange() {
+        let start = Date(), id = UUID()
+        var later = bolus(2, startingAt: start, doseId: id)
+        later.deliveredUnits = 0.8
+        XCTAssertTrue(later.isSameDelivery(as: bolus(2, startingAt: start, doseId: id)))
+        XCTAssertTrue(bolus(2, startingAt: start, syncIdentifier: "a").isSameDelivery(as: bolus(2, startingAt: start, syncIdentifier: "a")))
+        XCTAssertTrue(bolus(2, startingAt: start).isSameDelivery(as: bolus(2, startingAt: start)))
+    }
+
+    func testTheNextBolusIsNotTakenForTheLast() {
+        let start = Date()
+        // Omnipod gives a dose ID and no sync identifier, so two boluses both have nil for the latter.
+        XCTAssertFalse(bolus(2, startingAt: start, doseId: UUID()).isSameDelivery(as: bolus(2, startingAt: start, doseId: UUID())))
+        XCTAssertFalse(bolus(2, startingAt: start, syncIdentifier: "a").isSameDelivery(as: bolus(2, startingAt: start, syncIdentifier: "b")))
+        XCTAssertFalse(bolus(0.1, startingAt: start).isSameDelivery(as: bolus(0.1, startingAt: start.addingTimeInterval(4))))
+    }
+
+    func testAnUpdateAboutTheBolusBeingStoppedDoesNotBringStopBack() {
+        let stopping = bolus(2, startingAt: Date(), doseId: UUID()), next = bolus(1, startingAt: Date(), doseId: UUID())
+        typealias State = PumpManagerStatus.BolusState
+        XCTAssertEqual(State.inProgress(stopping).whileCanceling(stopping, waitsForAnswer: true), .canceling)
+        XCTAssertEqual(State.inProgress(next).whileCanceling(stopping, waitsForAnswer: true), .inProgress(next))
+        XCTAssertEqual(State.noBolus.whileCanceling(stopping, waitsForAnswer: true), .canceling)
+        XCTAssertEqual(State.noBolus.whileCanceling(stopping, waitsForAnswer: false), .noBolus)
+    }
+
+    func testCarbsKeepTheTenthTheyWereEnteredWith() {
+        XCTAssertEqual(LoopFormat.enteredGrams(0.4), "\(LoopFormat.number(0.4, decimals: 1)) g")
+        XCTAssertEqual(LoopFormat.enteredGrams(60), "60 g")
+    }
+
     // MARK: Alarms
 
     func testAlarmsOffOutranksMute() {

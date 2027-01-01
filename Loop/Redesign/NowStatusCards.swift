@@ -142,7 +142,11 @@ struct BolusCard: View {
         case .running:
             return progress?.remaining.map { String(format: NSLocalizedString("%1$@ still to go in", comment: "Under a running bolus on the Now screen: the part not delivered yet. (1: amount of insulin, e.g. 0.55 U)"), Self.units($0)) }
         case .stopped:
-            return progress?.remaining.map { String(format: NSLocalizedString("%1$@ didn't go in", comment: "Under a stopped bolus on the Now screen: the part that was not delivered. (1: amount of insulin, e.g. 0.55 U)"), Self.units($0)) }
+            guard let progress else { return nil }
+            guard let remaining = progress.remaining else {
+                return NSLocalizedString("Your pump hasn't said how much of it went in. Check before you bolus again.", comment: "Under a stopped bolus on the Now screen when the pump doesn't report the amount delivered")
+            }
+            return String(format: NSLocalizedString("%1$@ didn't go in", comment: "Under a stopped bolus on the Now screen: the part that was not delivered. (1: amount of insulin, e.g. 0.55 U)"), Self.units(remaining))
         }
     }
 
@@ -151,7 +155,9 @@ struct BolusCard: View {
         let total = Self.units(progress.programmed)
         let large = Font.system(.largeTitle, design: .rounded).weight(.bold).monospacedDigit()
         guard let delivered = progress.delivered else {
-            return Text(total).font(large).foregroundStyle(P.insulinHero)
+            // Set small and named, so the whole bolus is never taken for what has gone in.
+            return Text(String(format: NSLocalizedString("%1$@ in total", comment: "On the bolus card on the Now screen while the pump hasn't said how much has gone in. (1: the whole bolus, e.g. 1.20 U)"), total))
+                .font(LoopDesign.Typeface.statValueSmall).foregroundStyle(P.insulinInk)
         }
         let number = Self.number(delivered)
         var text = AttributedString(String(format: NSLocalizedString("%1$@ of %2$@", comment: "How much of a bolus has gone in, on the Now screen. (1: delivered, e.g. 0.65; 2: the whole bolus with its unit, e.g. 1.20 U)"), number, total))

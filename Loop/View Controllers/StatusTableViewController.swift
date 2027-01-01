@@ -344,12 +344,13 @@ final class StatusTableViewController: LoopChartsTableViewController {
             if oldValue != bolusState {
                 switch bolusState {
                 case .inProgress(let doseNew):
-                    if case .inProgress(let doseOld) = oldValue, doseNew.syncIdentifier == doseOld.syncIdentifier {
+                    if case .inProgress(let doseOld) = oldValue, doseNew.isSameDelivery(as: doseOld) {
                         break
                     }
                     // A different bolus is being delivered. This includes starting one straight out of
                     // .canceling: the reporter still tracks the bolus that was just stopped, and reusing
                     // it reports that bolus's delivered units against the new bolus's programmed units.
+                    bolusProgressReporter?.removeObserver(self)
                     bolusProgressReporter = deviceManager.pumpManager?.createBolusProgressReporter(reportingOn: DispatchQueue.main)
                     // A bolus that starts while the previous one's "canceled" row is still showing must
                     // take the row over, or there is nothing to tap to stop it.
@@ -391,6 +392,11 @@ final class StatusTableViewController: LoopChartsTableViewController {
     }
 
     private var bolusProgressReporter: DoseProgressReporter?
+
+    /// The bolus that is being stopped, until the pump answers. A late update about it mustn't bring Stop back.
+    private var cancelingDose: DoseEntry?
+    /// How long to wait for that answer before going by what the pump reports again.
+    private static let cancelAnswerTimeout: TimeInterval = 30
 
     // MARK: - Redesign
 
@@ -450,7 +456,7 @@ final class StatusTableViewController: LoopChartsTableViewController {
                 BolusProgress(delivered: bolusProgressReporter?.progress.deliveredUnits ?? $0.delivered, programmed: $0.programmed, automatic: $0.automatic)
             })
         case .canceledBolus(let dose):
-            status = .bolus(.stopped, BolusProgress(delivered: dose.deliveredUnits ?? 0, programmed: dose.programmedUnits, automatic: dose.automatic == true))
+            status = .bolus(.stopped, BolusProgress(delivered: dose.deliveredUnits, programmed: dose.programmedUnits, automatic: dose.automatic == true))
         case .pumpSuspended(let resuming):
             var since: Date?
             if case .suspended(let date)? = basalDeliveryState { since = date }
@@ -1481,44 +1487,8 @@ final class StatusTableViewController: LoopChartsTableViewController {
                             }
                         }
                     }
-                case .bolusing(var dose):
-                    bolusState = .canceling
-                    updateBannerAndHUDandStatusRows(statusRowMode: .cancelingBolus, newSize: nil, animated: true)
-                    Task {
-                        try? await Task.sleep(nanoseconds: NSEC_PER_SEC)
-                        dose.deliveredUnits = bolusProgressReporter?.progress.deliveredUnits
-                        self.canceledDose = dose
-                        deviceManager.pumpManager?.cancelBolus() { (result) in
-                            DispatchQueue.main.async {
-                                switch result {
-                                case .success(let canceledDose):
-                                    let doseToReport = canceledDose ?? dose
-                                    self.canceledDose = doseToReport
-                                    self.updateBannerAndHUDandStatusRows(statusRowMode: .canceledBolus(dose: doseToReport), newSize: nil, animated: true)
-                                    self.bolusState = .noBolus
-                                    let display = doseToReport.automatic == true ? Self.canceledAutomaticBolusDisplayDuration : Self.canceledBolusDisplayDuration
-                                    Task {
-                                        try? await Task.sleep(nanoseconds: UInt64(display * Double(NSEC_PER_SEC)))
-                                        self.canceledDose = nil
-                                        self.updateBannerAndHUDandStatusRows(statusRowMode: self.determineStatusRowMode(), newSize: nil, animated: true)
-                                    }
-                                case .failure(let error):
-                                    self.canceledDose = nil
-                                    self.presentErrorCancelingBolus(error)
-                                    if self.usesRedesign {
-                                        // Not every pump reports its state again after a failed cancel. Left at
-                                        // "canceling", the card would have no Stop button to try again with.
-                                        self.bolusState = self.deviceManager.pumpManager?.status.bolusState ?? .noBolus
-                                    }
-                                    if case .noBolus = self.bolusState {
-                                        self.updateBannerAndHUDandStatusRows(statusRowMode: .hidden, newSize: nil, animated: true)
-                                    } else {
-                                        self.updateBannerAndHUDandStatusRows(statusRowMode: .bolusing(dose: dose), newSize: nil, animated: true)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                case .bolusing(let dose):
+                    cancelBolus(dose)
                 case .onboardingSuspended:
                     onboardingManager.resume()
                 case .recommendManualGlucoseEntry:
@@ -1562,6 +1532,97 @@ final class StatusTableViewController: LoopChartsTableViewController {
         alert.addAction(action)
         alert.addCancelAction { _ in }
         present(alert, animated: true, completion: nil)
+    }
+
+    /// Stops `dose`, and only `dose`: by the time the pump is asked, it can have finished and another have begun.
+    private func cancelBolus(_ dose: DoseEntry) {
+        cancelingDose = dose
+        bolusState = .canceling
+        updateBannerAndHUDandStatusRows(statusRowMode: .cancelingBolus, newSize: nil, animated: true)
+        Task {
+            if !usesRedesign {
+                // Keeps the classic row's "Canceling Bolus" up long enough to read.
+                try? await Task.sleep(nanoseconds: NSEC_PER_SEC)
+            }
+            switch deviceManager.pumpManager?.status.bolusState ?? .noBolus {
+            case .inProgress(let current) where !current.isSameDelivery(as: dose):
+                stopWaitingForCancel(of: dose)
+                return
+            case .noBolus where usesRedesign:
+                stopWaitingForCancel(of: dose)
+                return
+            default:
+                break
+            }
+            let estimatedUnits = bolusProgressReporter?.progress.deliveredUnits
+            if !usesRedesign {
+                var estimate = dose
+                estimate.deliveredUnits = estimatedUnits
+                canceledDose = estimate
+            }
+            deviceManager.pumpManager?.cancelBolus { result in
+                DispatchQueue.main.async {
+                    self.pumpAnsweredCancel(of: dose, estimatedUnits: estimatedUnits, result: result)
+                }
+            }
+            try? await Task.sleep(nanoseconds: UInt64(Self.cancelAnswerTimeout * Double(NSEC_PER_SEC)))
+            stopWaitingForCancel(of: dose)
+        }
+    }
+
+    /// Goes back to what the pump reports about its bolus, which brings Stop back if `dose` is still going in.
+    private func stopWaitingForCancel(of dose: DoseEntry) {
+        guard let cancelingDose, cancelingDose.isSameDelivery(as: dose) else { return }
+        self.cancelingDose = nil
+        bolusState = deviceManager.pumpManager?.status.bolusState ?? .noBolus
+        updateBannerAndHUDandStatusRows(statusRowMode: determineStatusRowMode(), newSize: nil, animated: true)
+    }
+
+    private func pumpAnsweredCancel(of dose: DoseEntry, estimatedUnits: Double?, result: PumpManagerResult<DoseEntry?>) {
+        if let cancelingDose, cancelingDose.isSameDelivery(as: dose) {
+            self.cancelingDose = nil
+        }
+        let reported = deviceManager.pumpManager?.status.bolusState ?? .noBolus
+        var nextHasBegun = false
+        if case .inProgress(let current) = reported, !current.isSameDelivery(as: dose) { nextHasBegun = true }
+
+        switch result {
+        case .success where nextHasBegun:
+            // The bolus going in now matters more than the one that was stopped.
+            canceledDose = nil
+            bolusState = reported
+            updateBannerAndHUDandStatusRows(statusRowMode: determineStatusRowMode(), newSize: nil, animated: true)
+        case .success(let canceledDose):
+            var doseToReport = canceledDose ?? dose
+            if canceledDose == nil {
+                // Some insulin can go in between the estimate and the pump stopping, so Now doesn't pass it off as the amount.
+                doseToReport.deliveredUnits = usesRedesign ? nil : estimatedUnits
+            }
+            self.canceledDose = doseToReport
+            updateBannerAndHUDandStatusRows(statusRowMode: .canceledBolus(dose: doseToReport), newSize: nil, animated: true)
+            bolusState = .noBolus
+            let display = doseToReport.automatic == true ? Self.canceledAutomaticBolusDisplayDuration : Self.canceledBolusDisplayDuration
+            Task {
+                try? await Task.sleep(nanoseconds: UInt64(display * Double(NSEC_PER_SEC)))
+                // Another bolus can have been given and stopped by now, and its amount isn't this timer's to clear.
+                guard self.canceledDose.map({ $0.isSameDelivery(as: dose) }) ?? true else { return }
+                self.canceledDose = nil
+                self.updateBannerAndHUDandStatusRows(statusRowMode: self.determineStatusRowMode(), newSize: nil, animated: true)
+            }
+        case .failure(let error):
+            canceledDose = nil
+            presentErrorCancelingBolus(error)
+            if usesRedesign || nextHasBegun {
+                // Not every pump reports its state again after a failed cancel. Left at "canceling", the card would have
+                // no Stop button to try again with.
+                bolusState = reported
+                updateBannerAndHUDandStatusRows(statusRowMode: determineStatusRowMode(), newSize: nil, animated: true)
+            } else if case .noBolus = bolusState {
+                updateBannerAndHUDandStatusRows(statusRowMode: .hidden, newSize: nil, animated: true)
+            } else {
+                updateBannerAndHUDandStatusRows(statusRowMode: .bolusing(dose: dose), newSize: nil, animated: true)
+            }
+        }
     }
 
     private func presentErrorCancelingBolus(_ error: (Error)) {
@@ -2375,8 +2436,9 @@ extension StatusTableViewController: PumpManagerStatusObserver {
     func pumpManager(_ pumpManager: PumpManager, didUpdate status: PumpManagerStatus, oldStatus: PumpManagerStatus) {
         log.default("PumpManager:%{public}@ did update status", String(describing: type(of: pumpManager)))
         
+        let reportedBolusState = cancelingDose.map { status.bolusState.whileCanceling($0, waitsForAnswer: usesRedesign) } ?? status.bolusState
         if basalDeliveryState == status.basalDeliveryState,
-           bolusState == status.bolusState
+           bolusState == reportedBolusState
         {
             // if the basal and bolus states have not changed, still update UI
             Task { @MainActor in
@@ -2385,7 +2447,29 @@ extension StatusTableViewController: PumpManagerStatusObserver {
             }
         } else {
             basalDeliveryState = status.basalDeliveryState
-            bolusState = status.bolusState
+            bolusState = reportedBolusState
+        }
+    }
+}
+
+extension DoseEntry {
+    /// Whether this is the same delivery as `other`, whatever its amounts have been updated to since. Not every pump
+    /// identifies its boluses, and then the amount and the time it started have to do.
+    func isSameDelivery(as other: DoseEntry) -> Bool {
+        if let doseId, let otherId = other.doseId { return doseId == otherId }
+        if let syncIdentifier, let otherIdentifier = other.syncIdentifier { return syncIdentifier == otherIdentifier }
+        return programmedUnits == other.programmedUnits && abs(startDate.timeIntervalSince(other.startDate)) < 1
+    }
+}
+
+extension PumpManagerStatus.BolusState {
+    /// What to show for a state the pump reports while `dose` is being stopped. Only a different bolus takes over
+    /// before the pump has answered. The classic row lets "no bolus" through, because it then shows its own estimate.
+    func whileCanceling(_ dose: DoseEntry, waitsForAnswer: Bool) -> Self {
+        switch self {
+        case .inProgress(let current) where !current.isSameDelivery(as: dose): return self
+        case .noBolus where !waitsForAnswer: return self
+        default: return .canceling
         }
     }
 }
@@ -2399,14 +2483,22 @@ extension StatusTableViewController: CGMManagerStatusObserver {
 
 extension StatusTableViewController: DoseProgressObserver {
     func doseProgressReporterDidUpdate(_ doseProgressReporter: DoseProgressReporter) {
+        // The reporter of a bolus that has ended can still call after the next bolus has begun with its own.
+        guard doseProgressReporter === bolusProgressReporter else { return }
 
         updateBolusProgress()
 
         if doseProgressReporter.progress.isComplete {
             // Bolus ended
             self.bolusProgressReporter = nil
+            let finished = self.bolusState
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: {
-                self.bolusState = .noBolus
+                // Another bolus can begin in that half second, and its card and Stop have to stay.
+                switch (finished, self.bolusState) {
+                case (.inProgress(let old), .inProgress(let current)) where !current.isSameDelivery(as: old): break
+                case (_, .canceling) where self.cancelingDose != nil: break
+                default: self.bolusState = .noBolus
+                }
                 Task {
                     self.refreshContext.update(with: .insulin)
                     await self.reloadData(animated: true)
