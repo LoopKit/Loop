@@ -81,7 +81,7 @@ struct HealthAccessView: View {
             Text("Exercise", comment: "Health access section header for exercise data")
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
-                Text(String(format: NSLocalizedString("When on, %1$@ reads your workouts from Apple Health, along with heart rate throughout the day, resting heart rate, heart rate variability, VO2 max, steps, distance, active energy, physical effort and weight. %1$@ shares it with connected services that accept it, and in a future version will use it to learn how activity affects your glucose.", comment: "Health access exercise data footer (1: app name)"), appName))
+                Text(String(format: NSLocalizedString("When on, %1$@ reads your workouts from Apple Health, along with heart rate throughout the day, resting heart rate, walking heart rate average, cardio recovery, heart rate variability, VO2 max, steps, distance, active energy, physical effort and weight. %1$@ shares it with connected services that accept it, and in a future version will use it to learn how activity affects your glucose.", comment: "Health access exercise data footer (1: app name)"), appName))
                 ForEach(sharing.serviceDescriptions, id: \.self) { Text($0) }
             }
         }
