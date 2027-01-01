@@ -185,6 +185,7 @@ class LoopAppManager: NSObject {
 
         if isLaunchComplete {
             askUserToConfirmLoopReset()
+            openPendingCarbEntry()
         }
     }
 
@@ -866,11 +867,21 @@ class LoopAppManager: NSObject {
         }
     }
 
-    /// Opens Add carbs, filled in when the activity carries a meal. The status screen is hosted in SwiftUI, and a
-    /// UIHostingController doesn't pass activities on to it, so it is asked directly, as it is for a deeplink.
+    /// An activity that arrived while Loop was still launching, for the redesign's home screen to open.
+    private var pendingCarbEntry: NSUserActivity?
+
     private func openCarbEntry(_ activity: NSUserActivity) {
-        (rootViewController as? MainTabBarController)?.showNow()
-        statusTableViewController?.restoreUserActivityState(activity)
+        if LoopInterfacePreference.useRedesign, !isLaunchComplete {
+            pendingCarbEntry = activity
+        } else {
+            rootViewController?.restoreUserActivityState(activity)
+        }
+    }
+
+    private func openPendingCarbEntry() {
+        guard let activity = pendingCarbEntry else { return }
+        pendingCarbEntry = nil
+        openCarbEntry(activity)
     }
 
     // MARK: - Interface

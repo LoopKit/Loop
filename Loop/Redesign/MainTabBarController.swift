@@ -90,5 +90,7 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
     override func restoreUserActivityState(_ activity: NSUserActivity) {
         showNow()
         rootNavigationController.restoreUserActivityState(activity)
+        // The status screen is hosted in SwiftUI, and a UIHostingController doesn't pass activities on to it.
+        statusTableViewController?.restoreUserActivityState(activity)
     }
 }
