@@ -310,6 +310,24 @@ class AlertManagerTests: XCTestCase {
         XCTAssertEqual(.critical, mockAlertStore.issuedAlert!.interruptionLevel)
     }
 
+    func testAlertsHeldUntilPlaybackKeepTheirOrder() async {
+        alertManager = AlertManager(alertPresenter: mockPresenter,
+                                    modalAlertScheduler: mockModalScheduler,
+                                    userNotificationAlertScheduler: mockUserNotificationScheduler,
+                                    fileManager: mockFileManager,
+                                    alertStore: mockAlertStore,
+                                    bluetoothProvider: MockBluetoothProvider(),
+                                    analyticsServicesManager: AnalyticsServicesManager())
+        let reissued = Alert(identifier: Self.mockIdentifier, foregroundContent: nil, backgroundContent: Self.backgroundContent, trigger: .delayed(interval: .hours(24)))
+        await alertManager.retractAlert(identifier: Self.mockIdentifier)
+        await alertManager.issueAlert(reissued)
+        XCTAssertEqual([], mockUserNotificationScheduler.actions)
+
+        await alertManager.playbackAlertsFromPersistence()
+
+        XCTAssertEqual([.unschedule(Self.mockIdentifier), .schedule(Self.mockIdentifier)], mockUserNotificationScheduler.actions)
+    }
+
     func testRescheduleMutedLoopNotLoopingAlerts() async {
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         
@@ -330,6 +348,35 @@ class AlertManagerTests: XCTestCase {
         if let request = loopNotRunningRequests.first(where: { $0.content.interruptionLevel == .critical }) {
             XCTAssertEqual(request.content.sound, .defaultCriticalSound(withAudioVolume: 0))
         }
+    }
+
+    func testRescheduleKeepsTheTimeLeftOnADelayedAlert() async {
+        let content = Alert.Content(title: "title", body: "body", acknowledgeActionButtonLabel: "label")
+        let alert = Alert(identifier: Self.mockIdentifier, foregroundContent: content, backgroundContent: content, trigger: .delayed(interval: .minutes(10)))
+        let storedAlert = StoredAlert(from: alert, context: mockAlertStore.managedObjectContext)
+        storedAlert.issuedDate = Date().addingTimeInterval(-.minutes(5))
+        mockAlertStore.storedAlerts = [storedAlert]
+
+        await alertManager.rescheduleDelayedOrRepeatingAlerts()
+
+        guard case .delayed(let interval) = mockUserNotificationScheduler.scheduledAlert?.trigger else {
+            return XCTFail("Alert not rescheduled as delayed")
+        }
+        XCTAssertLessThanOrEqual(interval, .minutes(5))
+        XCTAssertGreaterThan(interval, .minutes(4))
+    }
+
+    func testRescheduleSkipsADelayedAlertThatAlreadyAppeared() async {
+        let content = Alert.Content(title: "title", body: "body", acknowledgeActionButtonLabel: "label")
+        let alert = Alert(identifier: Self.mockIdentifier, foregroundContent: content, backgroundContent: content, trigger: .delayed(interval: .minutes(10)))
+        let storedAlert = StoredAlert(from: alert, context: mockAlertStore.managedObjectContext)
+        storedAlert.issuedDate = Date().addingTimeInterval(-.minutes(15))
+        mockAlertStore.storedAlerts = [storedAlert]
+
+        await alertManager.rescheduleDelayedOrRepeatingAlerts()
+
+        XCTAssertNil(mockUserNotificationScheduler.scheduledAlert)
+        XCTAssertNil(mockModalScheduler.scheduledAlert)
     }
 
     func testBluetoothPoweredOffIssuesDelayedTimeSensitiveAlert() async {

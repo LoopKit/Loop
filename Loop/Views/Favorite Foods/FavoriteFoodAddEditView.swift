@@ -11,10 +11,15 @@ import LoopKit
 import LoopKitUI
 
 struct FavoriteFoodAddEditView: View {
+    private enum Field: Hashable {
+        case name, carbQuantity
+    }
+
     @Environment(\.dismiss) var dismiss
     
     @StateObject private var viewModel: FavoriteFoodAddEditViewModel
     
+    @FocusState private var focusedField: Field?
     @State private var expandedRow: Row?
     @State private var showHowAbsorptionTimeWorks = false
     
@@ -39,15 +44,8 @@ struct FavoriteFoodAddEditView: View {
                         ToolbarItem(placement: .navigationBarLeading) {
                             dismissButton
                         }
-                        
-                        ToolbarItem(placement: .navigationBarTrailing) {
-                            saveButton
-                        }
                     }
                     .navigationBarTitle(String(localized: "New Favorite Food", comment: "Title of new favorite food screen"), displayMode: .inline)
-                    .onAppear {
-                        expandedRow = .name
-                    }
             }
         }
         else {
@@ -57,10 +55,6 @@ struct FavoriteFoodAddEditView: View {
                         if viewModel.updatedFavoriteFood != nil {
                             dismissButton
                         }
-                    }
-                    
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        saveButton
                     }
                 }
                 .navigationBarBackButtonHidden(viewModel.updatedFavoriteFood != nil)
@@ -76,9 +70,20 @@ struct FavoriteFoodAddEditView: View {
             ScrollView {
                 card
                     .padding(.top, 8)
-                
-                saveActionButton
             }
+        }
+        .initialFocus($focusedField, equals: .name, when: isNewEntry && viewModel.name.isEmpty)
+        .inputForm(focus: $focusedField)
+        .actionAreaInset {
+            saveActionButton
+        }
+        .onChange(of: focusedField) { _, field in
+            if field != nil {
+                expandedRow = nil
+            }
+        }
+        .onDisappear {
+            expandedRow = nil
         }
         .alert(item: $viewModel.alert, content: alert(for:))
         .sheet(isPresented: $showHowAbsorptionTimeWorks) {
@@ -88,21 +93,22 @@ struct FavoriteFoodAddEditView: View {
     
     private var card: some View {
         VStack(spacing: 10) {
-            let nameFocused: Binding<Bool> = Binding(get: { expandedRow == .name }, set: { expandedRow = $0 ? .name : nil })
-            let carbQuantityFocused: Binding<Bool> = Binding(get: { expandedRow == .carbQuantity }, set: { expandedRow = $0 ? .carbQuantity : nil })
-            let foodTypeFocused: Binding<Bool> = Binding(get: { expandedRow == .foodType }, set: { expandedRow = $0 ? .foodType : nil })
-            let absorptionTimeFocused: Binding<Bool> = Binding(get: { expandedRow == .absorptionTime }, set: { expandedRow = $0 ? .absorptionTime : nil })
+            let foodTypeFocused = focusBinding(for: .foodType)
+            let absorptionTimeFocused = focusBinding(for: .absorptionTime)
             
-            TextFieldRow(text: $viewModel.name, isFocused: nameFocused, title: String(localized: "Name", comment: "Label for name row on add favorite food screen"), placeholder: String(localized: "Apple", comment: "Default name on add favorite food screen"))
-            
+            TextFieldRow(text: $viewModel.name, focus: $focusedField, equals: .name, title: String(localized: "Name", comment: "Label for name row on add favorite food screen"), placeholder: String(localized: "Apple", comment: "Default name on add favorite food screen"), next: .carbQuantity)
+
             CardSectionDivider()
 
-            CarbQuantityRow(quantity: $viewModel.carbsQuantity, isFocused: carbQuantityFocused, title: String(localized: "Carb Quantity", comment: "Label for carb quantity row on add favorite food screen"), preferredCarbUnit: viewModel.preferredCarbUnit)
-            
+            CarbQuantityRow(quantity: $viewModel.carbsQuantity, focus: $focusedField, equals: .carbQuantity, title: String(localized: "Carb Quantity", comment: "Label for carb quantity row on add favorite food screen"), preferredCarbUnit: viewModel.preferredCarbUnit, next: {
+                focusedField = nil
+                expandedRow = .foodType
+            })
+
             CardSectionDivider()
             
             EmojiRow(text: $viewModel.foodType, isFocused: foodTypeFocused, emojiType: .food, title: String(localized: "Food Type", comment: "Label for food type entry on add favorite food screen"))
-            
+
             CardSectionDivider()
 
             AbsorptionTimePickerRow(absorptionTime: $viewModel.absorptionTime, isFocused: absorptionTimeFocused, validDurationRange: viewModel.absorptionRimesRange, showHowAbsorptionTimeWorks: $showHowAbsorptionTimeWorks)
@@ -113,7 +119,21 @@ struct FavoriteFoodAddEditView: View {
         .background(CardBackground())
         .padding(.horizontal)
     }
-    
+
+    private func focusBinding(for row: Row) -> Binding<Bool> {
+        Binding(
+            get: { expandedRow == row },
+            set: { focused in
+                if focused {
+                    focusedField = nil
+                    expandedRow = row
+                } else if expandedRow == row {
+                    expandedRow = nil
+                }
+            }
+        )
+    }
+
     private func alert(for alert: FavoriteFoodAddEditViewModel.Alert) -> SwiftUI.Alert {
         switch alert {
         case .maxQuantityExceded:
@@ -154,20 +174,13 @@ extension FavoriteFoodAddEditView {
             Text("Save")
         }
         .buttonStyle(ActionButtonStyle())
-        .padding()
         .disabled(viewModel.updatedFavoriteFood == nil)
-    }
-    
-    private var saveButton: some View {
-        Button(action: viewModel.save) {
-            Text("Save")
-        }
-        .disabled(viewModel.updatedFavoriteFood == nil)
+        .accessibilityIdentifier("button_Save")
     }
 }
 
 extension FavoriteFoodAddEditView {
     enum Row {
-        case name, carbQuantity, foodType, absorptionTime
+        case foodType, absorptionTime
     }
 }

@@ -133,6 +133,17 @@ final class DeviceDataManagerTests: XCTestCase {
         XCTAssertEqual(metadata[pumpManager.enactedDoseIds[1]], DoseMetadata(origin: .automatic, device: .phone, decisionId: decisionId, activationType: .automatic))
     }
 
+    func testDeletingThePumpManagerRecordsARemoval() async throws {
+        let before = Date()
+        await deviceDataManager.pumpManagerWantsDeletion(pumpManager)
+
+        XCTAssertNil(deviceDataManager.pumpManager)
+        let doses = try await deviceDataManager.doseStore.getNormalizedDoseEntries(start: before.addingTimeInterval(-.minutes(5)))
+        let suspend = try XCTUnwrap(doses.first { $0.type == .suspend })
+        XCTAssertGreaterThanOrEqual(suspend.startDate, before)
+        XCTAssertEqual(suspend.endDate.timeIntervalSince(suspend.startDate), .hours(1), accuracy: 1)
+    }
+
     func testValidateMaxTempBasalDoesntCancelTempBasalIfHigher() async throws {
         let dose = DoseEntry(
             type: .tempBasal,
@@ -176,10 +187,10 @@ final class DeviceDataManagerTests: XCTestCase {
         XCTAssertEqual(limits.maximumBasalRate, newLimits.maximumBasalRate)
     }
 
-    func testAPumpErrorIsThrownForCallersThatReportTheOutcome() async {
+    func testAPumpErrorIsThrown() async {
         pumpManager.enactBolusError = .communication(nil)
         do {
-            try await deviceDataManager.enactBolus(units: 1, metadata: DoseMetadata(origin: .remote), activationType: .manualNoRecommendation, throwingPumpErrors: true)
+            try await deviceDataManager.enactBolus(units: 1, metadata: DoseMetadata(origin: .remote), activationType: .manualNoRecommendation)
             XCTFail("A failed bolus must not be reported as delivered")
         } catch PumpManagerError.communication {
         } catch {
@@ -190,7 +201,7 @@ final class DeviceDataManagerTests: XCTestCase {
     func testAnUncertainDeliveryIsThrownForCallersThatReportTheOutcome() async {
         pumpManager.enactBolusError = .uncertainDelivery
         do {
-            try await deviceDataManager.enactBolus(units: 1, metadata: DoseMetadata(origin: .remote), activationType: .manualNoRecommendation, throwingPumpErrors: true)
+            try await deviceDataManager.enactBolus(units: 1, metadata: DoseMetadata(origin: .remote), activationType: .manualNoRecommendation, throwingUncertainDelivery: true)
             XCTFail("An uncertain bolus must not be reported as delivered")
         } catch PumpManagerError.uncertainDelivery {
         } catch {
@@ -198,9 +209,7 @@ final class DeviceDataManagerTests: XCTestCase {
         }
     }
 
-    func testPumpErrorsAreNotThrownByDefault() async throws {
-        pumpManager.enactBolusError = .communication(nil)
-        try await deviceDataManager.enactBolus(units: 1, metadata: DoseMetadata(origin: .remote), activationType: .manualNoRecommendation)
+    func testAnUncertainDeliveryIsNotThrownByDefault() async throws {
         pumpManager.enactBolusError = .uncertainDelivery
         try await deviceDataManager.enactBolus(units: 1, metadata: DoseMetadata(origin: .remote), activationType: .manualNoRecommendation)
     }

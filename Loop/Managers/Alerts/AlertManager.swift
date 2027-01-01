@@ -52,9 +52,13 @@ public final class AlertManager {
     private struct WeakAlertForwarder { weak var value: AlertForwarder? }
     private var alertForwarders: [WeakAlertForwarder] = []
 
-    // Defer issuance of new alerts until playback is done
-    private var deferredAlerts: [Alert] = []
-    private var deferredRetractions: [Alert.Identifier] = []
+    private enum DeferredAction {
+        case issue(Alert)
+        case retract(Alert.Identifier)
+    }
+
+    // Defer issuance of new alerts until playback is done, in the order they arrive
+    private var deferredActions: [DeferredAction] = []
     private var playbackFinished: Bool
 
     private let fileManager: FileManager
@@ -85,6 +89,7 @@ public final class AlertManager {
     var getCurrentDate = { return Date() }
     
     init(alertPresenter: AlertPresenter,
+         modalAlertPresenter: AlertPresenter? = nil,
          modalAlertScheduler: InAppModalAlertScheduler? = nil,
          userNotificationAlertScheduler: UserNotificationAlertScheduler,
          fileManager: FileManager = FileManager.default,
@@ -111,7 +116,7 @@ public final class AlertManager {
         self.alertPresenter = alertPresenter
         self.alertMuter = AlertMuter(configuration: UserDefaults.standard.alertMuterConfiguration)
         self.userNotificationAlertScheduler = userNotificationAlertScheduler
-        self.modalAlertScheduler = modalAlertScheduler ?? InAppModalAlertScheduler(alertPresenter: alertPresenter, alertManagerResponder: self)
+        self.modalAlertScheduler = modalAlertScheduler ?? InAppModalAlertScheduler(alertPresenter: modalAlertPresenter ?? alertPresenter, alertManagerResponder: self)
 
         bluetoothProvider.addBluetoothObserver(self, queue: .main)
 
@@ -343,14 +348,19 @@ public final class AlertManager {
         rescheduleLoopNotRunningNotifications()
 
         Task {
-            do {
-                let persistedAlerts = try await lookupAllPendingDelayedOrRepeatingAlerts()
-                for persistedAlert in persistedAlerts {
-                    await self.rescheduleAlertWithSchedulers(persistedAlert.alert, issuedDate: persistedAlert.issuedDate)
-                }
-            } catch {
-                self.log.error("error looking up all delayed or repeating alerts: %{public}@", String(describing: error))
+            await rescheduleDelayedOrRepeatingAlerts()
+        }
+    }
+
+    func rescheduleDelayedOrRepeatingAlerts() async {
+        do {
+            let persistedAlerts = try await lookupAllPendingDelayedOrRepeatingAlerts()
+            // Triggers hold the time left from now. A delayed alert whose time has passed was already shown
+            for persistedAlert in persistedAlerts where persistedAlert.alert.trigger != .immediate {
+                await self.rescheduleAlertWithSchedulers(persistedAlert.alert, issuedDate: Date())
             }
+        } catch {
+            self.log.error("error looking up all delayed or repeating alerts: %{public}@", String(describing: error))
         }
     }
 
@@ -422,9 +432,13 @@ extension AlertManager: AlertIssuer {
 
     public func issueAlert(_ alert: Alert) async {
         guard playbackFinished else {
-            deferredAlerts.append(alert)
+            deferredActions.append(.issue(alert))
             return
         }
+        await issueNow(alert)
+    }
+
+    private func issueNow(_ alert: Alert) async {
         if alert.trigger == .immediate {
             analyticsServicesManager.didDisplayAlert(identifier: alert.identifier.value, interruptionLevel: alert.interruptionLevel, scheduled: false)
         }
@@ -435,9 +449,13 @@ extension AlertManager: AlertIssuer {
     public func retractAlert(identifier: Alert.Identifier) async {
         log.default("retractAlert: %{public}@", String(describing: identifier))
         guard playbackFinished else {
-            deferredRetractions.append(identifier)
+            deferredActions.append(.retract(identifier))
             return
         }
+        await retractNow(identifier: identifier)
+    }
+
+    private func retractNow(identifier: Alert.Identifier) async {
         await unscheduleAlertWithSchedulers(identifier: identifier)
         do {
             try await alertStore.recordRetraction(of: identifier)
@@ -626,15 +644,16 @@ extension AlertManager {
         } catch {
             self.log.error("Could not fetch acknowledged unretracted repeating alerts: %@", error.localizedDescription)
         }
-        self.playbackFinished = true
-        Task { @MainActor in
-            for alert in self.deferredAlerts {
-                await self.issueAlert(alert)
-            }
-            for identifier in self.deferredRetractions {
-                await self.retractAlert(identifier: identifier)
+        // Alerts issued or retracted while this runs join the end of the queue
+        while !deferredActions.isEmpty {
+            switch deferredActions.removeFirst() {
+            case .issue(let alert):
+                await issueNow(alert)
+            case .retract(let identifier):
+                await retractNow(identifier: identifier)
             }
         }
+        playbackFinished = true
     }
 }
 
@@ -715,7 +734,7 @@ extension AlertManager: PersistedAlertStore {
         // the interval provided is not used in the search. Just the trigger stored type value
         let alerts = try await alertStore.lookupAllUnacknowledgedUnretracted(filteredByTriggers: [Alert.Trigger.delayed(interval: 0).storedType, Alert.Trigger.repeating(repeatInterval: 0).storedType])
         return try alerts.compactMap {
-            if let alert = try Alert(from: $0, adjustedForStorageTime: false) {
+            if let alert = try Alert(from: $0, adjustedForStorageTime: true) {
                 return PersistedAlert(
                     alert: alert,
                     issuedDate: $0.issuedDate,

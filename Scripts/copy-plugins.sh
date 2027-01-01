@@ -15,6 +15,14 @@ function copy_plugins {
       plugin=$(basename "$f")
       echo Copying plugin: $plugin to frameworks directory in app
       plugin_path="$(readlink -f "$f" || echo "$f")"
+      executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$plugin_path/Info.plist" 2>/dev/null || true)
+      if [ -z "$executable" ] || [ ! -f "$plugin_path/$executable" ]; then
+        echo "error: $plugin is incomplete (no Info.plist or executable). Its target had not finished building when Loop copied it; build again."
+        exit 1
+      fi
+      if [ "${SCRIPT_INPUT_FILE_LIST_COUNT:-0}" -gt 0 ] && ! grep -q "/$plugin/" "$SCRIPT_INPUT_FILE_LIST_0"; then
+        echo "warning: $plugin is not in \$(LOOP_PLUGIN_INPUT_FILE_LIST), so Loop does not wait for it to finish building."
+      fi
       plugin_as_framework_path="${BUILT_PRODUCTS_DIR}/${FRAMEWORKS_FOLDER_PATH}/${plugin%.*}.framework"
       rsync -va --exclude=Frameworks "$plugin_path/." "${plugin_as_framework_path}"
       # Rename .plugin to .framework

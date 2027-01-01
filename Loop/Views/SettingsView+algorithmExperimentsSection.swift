@@ -13,8 +13,25 @@ import LoopKitUI
 
 extension SettingsView {
     internal var algorithmExperimentsSection: some View {
-        NavigationLink(NSLocalizedString("Algorithm Experiments", comment: "The title of the Algorithm Experiments section in settings")) {
+        NavigationLink {
             ExperimentsSettingsView(automaticDosingStrategy: viewModel.automaticDosingStrategy)
+        } label: {
+            HStack(spacing: 15) {
+                Image(systemName: "flask")
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .fontWeight(.semibold)
+                    .foregroundColor(Color("therapySettings"))
+                    .frame(width: 30, height: 30)
+                    .frame(width: 60, height: 60)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading) {
+                    Text(NSLocalizedString("Algorithm Experiments", comment: "The title of the Algorithm Experiments section in settings"))
+                        .foregroundColor(.primary)
+                    DescriptiveText(label: NSLocalizedString("Optional Algorithm Changes", comment: "Subtitle for the Algorithm Experiments settings row"))
+                }
+            }
+            .padding(.vertical, 10)
         }
     }
 }

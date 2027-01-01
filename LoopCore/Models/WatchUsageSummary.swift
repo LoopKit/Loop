@@ -54,6 +54,8 @@ public struct WatchUsageSummary: Codable, Equatable, Sendable {
     public var utcOffset = TimeZone.current.secondsFromGMT()
     public var foreground = ForegroundSessions()
     public var complicationLaunchCount = 0
+    public var complicationReloadCount: Int?
+    public var complicationEntryCount: Int?
     public var notificationResponseCount = 0
     public var screenCounts: [String: Int] = [:]
 
@@ -66,6 +68,8 @@ public struct WatchUsageSummary: Codable, Equatable, Sendable {
         properties["day"] = ISO8601DateFormatter.string(from: day, timeZone: TimeZone(secondsFromGMT: utcOffset) ?? .current, formatOptions: .withFullDate)
         properties["utcOffset"] = utcOffset
         properties["watchComplicationLaunchCount"] = complicationLaunchCount
+        properties["watchComplicationReloadCount"] = complicationReloadCount ?? 0
+        properties["watchComplicationEntryCount"] = complicationEntryCount ?? 0
         properties["watchNotificationResponseCount"] = notificationResponseCount
         properties["watchScreenCounts"] = screenCounts
         return properties
@@ -136,6 +140,14 @@ public final class WatchUsageRecorder {
 
     public func didLaunchFromComplication() {
         update { $0.complicationLaunchCount += 1 }
+    }
+
+    public func didReloadComplications() {
+        update { $0.complicationReloadCount = ($0.complicationReloadCount ?? 0) + 1 }
+    }
+
+    public func didProvideComplicationEntry() {
+        update { $0.complicationEntryCount = ($0.complicationEntryCount ?? 0) + 1 }
     }
 
     public func didRespondToNotification() {

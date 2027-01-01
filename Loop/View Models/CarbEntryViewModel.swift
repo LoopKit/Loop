@@ -157,7 +157,6 @@ final class CarbEntryViewModel: ObservableObject {
             }
 
             let carbsQuantity = LoopQuantity(unit: preferredCarbUnit, doubleValue: quantity)
-            let entryFoodType = usesCustomFoodType ? foodType : selectedDefaultAbsorptionTimeEmoji
 
             guard let originalCarbEntry else {
                 return .add(NewCarbEntry(
@@ -165,7 +164,7 @@ final class CarbEntryViewModel: ObservableObject {
                     syncIdentifier: newEntrySyncIdentifier,
                     quantity: carbsQuantity,
                     startDate: time,
-                    foodType: entryFoodType,
+                    foodType: effectiveFoodType,
                     absorptionTime: absorptionTime,
                     favoriteFoodID: favoriteFoodID
                 ))
@@ -175,7 +174,7 @@ final class CarbEntryViewModel: ObservableObject {
                 date: date,
                 quantity: carbsQuantity,
                 startDate: time,
-                foodType: entryFoodType,
+                foodType: effectiveFoodType,
                 absorptionTime: absorptionTime,
                 favoriteFoodID: favoriteFoodID
             ))
@@ -185,6 +184,10 @@ final class CarbEntryViewModel: ObservableObject {
         }
     }
     
+    var effectiveFoodType: String {
+        usesCustomFoodType ? foodType : selectedDefaultAbsorptionTimeEmoji
+    }
+
     var saveFavoriteFoodButtonDisabled: Bool {
         get {
             if let carbsQuantity, 0...maxCarbEntryQuantity.doubleValue(for: preferredCarbUnit) ~= carbsQuantity, selectedFavoriteFoodIndex == -1 {

@@ -509,17 +509,19 @@ public final class LoopCycle {
         let host = requiredHost
         guard host.holdsPump else { return }
 
+        let manualRecommendation = roundedToPump(displayState.output?.recommendation?.manual?.loopKit)
+
         if lastManualBolusRecommendation == nil {
-            lastManualBolusRecommendation = displayState.output?.recommendation?.manual?.loopKit
+            lastManualBolusRecommendation = manualRecommendation
         }
 
-        let recommendationChanged = lastManualBolusRecommendation != displayState.output?.recommendation?.manual?.loopKit
+        let recommendationChanged = lastManualBolusRecommendation != manualRecommendation
 
         guard force || recommendationChanged else {
             return
         }
 
-        lastManualBolusRecommendation = displayState.output?.recommendation?.manual?.loopKit
+        lastManualBolusRecommendation = manualRecommendation
 
         guard let output = displayState.output else { return }
 
@@ -531,8 +533,8 @@ public final class LoopCycle {
         switch output.recommendationResult {
         case .success(let recommendation):
             dosingDecision.automaticDoseRecommendation = recommendation.automatic?.loopKit
-            if let recommendationDate = displayState.input?.predictionStart, let manualRec = recommendation.manual {
-                dosingDecision.manualBolusRecommendation = ManualBolusRecommendationWithDate(recommendation: manualRec.loopKit, date: recommendationDate)
+            if let recommendationDate = displayState.input?.predictionStart, let manualRec = roundedToPump(recommendation.manual?.loopKit) {
+                dosingDecision.manualBolusRecommendation = ManualBolusRecommendationWithDate(recommendation: manualRec, date: recommendationDate)
             }
         case .failure(let error):
             if let loopError = error as? LoopError {
@@ -557,6 +559,12 @@ public final class LoopCycle {
 
         os_log("Manual bolus rec = %{public}@", log: log, type: .debug, String(describing: dosingDecision.manualBolusRecommendation))
         await dosingDecisionStore?.storeDosingDecision(dosingDecision)
+    }
+
+    private func roundedToPump(_ recommendation: LoopKit.ManualBolusRecommendation?) -> LoopKit.ManualBolusRecommendation? {
+        guard var recommendation, let deliveryDelegate = requiredHost.deliveryDelegate else { return recommendation }
+        recommendation.amount = deliveryDelegate.roundBolusVolume(units: recommendation.amount)
+        return recommendation
     }
 
     /// The display run: the forecast and recommendations shown between cycles, over a day of doses so

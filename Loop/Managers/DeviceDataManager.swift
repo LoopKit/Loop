@@ -469,7 +469,7 @@ final class DeviceDataManager {
         return Manager.init(rawState: rawState) as? PumpManagerUI
     }
     
-    private func checkPumpDataAndLoop() async {
+    func checkPumpDataAndLoop() async {
         guard !crashRecoveryManager.pendingCrashRecovery else {
             self.log.default("Loop paused pending crash recovery acknowledgement.")
             return
@@ -894,13 +894,12 @@ extension DeviceDataManager {
     }
 
     func enactBolus(units: Double, metadata: DoseMetadata, activationType: BolusActivationType) async throws {
-        try await enactBolus(units: units, metadata: metadata, activationType: activationType, throwingPumpErrors: false)
+        try await enactBolus(units: units, metadata: metadata, activationType: activationType, throwingUncertainDelivery: false)
     }
 
-    /// With `throwingPumpErrors`, the pump's error (uncertain delivery included) is
-    /// thrown after its notification, for callers that report the outcome elsewhere,
-    /// such as a smartwatch, and must not report a failed bolus as delivered.
-    func enactBolus(units: Double, metadata: DoseMetadata, activationType: BolusActivationType, throwingPumpErrors: Bool) async throws {
+    /// With `throwingUncertainDelivery`, an uncertain delivery is thrown too, for callers that report the
+    /// outcome elsewhere, such as a smartwatch, and must not report it as delivered.
+    func enactBolus(units: Double, metadata: DoseMetadata, activationType: BolusActivationType, throwingUncertainDelivery: Bool) async throws {
         guard let pumpManager = pumpManager else {
             throw LoopError.configurationError(.pumpManager)
         }
@@ -921,8 +920,8 @@ extension DeviceDataManager {
         do {
             try await pumpManager.enactBolus(doseId: doseId, units: units, activationType: activationType)
         } catch PumpManagerError.uncertainDelivery {
-            // Do not generate notification on uncertain delivery error
-            if throwingPumpErrors {
+            // Treated as delivered: no failure notification, and callers record the bolus.
+            if throwingUncertainDelivery {
                 throw PumpManagerError.uncertainDelivery
             }
         } catch {
@@ -933,9 +932,7 @@ extension DeviceDataManager {
                     log.error("Error sending bolus failure notification %{public}@", String(describing: error))
                 }
             }
-            if throwingPumpErrors {
-                throw error
-            }
+            throw error
         }
     }
 
@@ -1003,8 +1000,11 @@ extension DeviceDataManager {
 extension DeviceDataManager: DeviceManagerDelegate {
 
     nonisolated func deviceManager(_ manager: DeviceManager, logEventForDeviceIdentifier deviceIdentifier: String?, type: DeviceLogEntryType, message: String, completion: ((Error?) -> Void)?) {
+        let loggedAt = Date()
         Task { @MainActor in
-            deviceLog.log(managerIdentifier: manager.pluginIdentifier, deviceIdentifier: deviceIdentifier, type: type, message: message, completion: completion)
+            let delay = Date().timeIntervalSince(loggedAt)
+            let line = delay >= 2 ? message + String(format: " [written %.1f s later]", delay) : message
+            deviceLog.log(managerIdentifier: manager.pluginIdentifier, deviceIdentifier: deviceIdentifier, type: type, message: line, at: loggedAt, completion: completion)
         }
     }
 
@@ -1238,6 +1238,14 @@ extension DeviceDataManager: PumpManagerDelegate {
     
     func pumpManagerWantsDeletion(_ pumpManager: PumpManager) async {
         log.default("Pump manager with identifier '%{public}@' wants deletion", pumpManager.pluginIdentifier)
+
+        let now = Date()
+        let removal = NewPumpEvent(date: now, dose: nil, raw: Data("PumpRemoved \(pumpManager.pluginIdentifier) \(now.timeIntervalSince1970)".utf8), title: "Pump Removed", type: .pumpRemoved)
+        do {
+            try await doseStore.addPumpEvents([removal], lastReconciliation: doseStore.lastPumpEventsReconciliation, replacePendingEvents: false)
+        } catch {
+            log.error("Failed to record pump removal: %{public}@", String(describing: error))
+        }
 
         self.pumpManager = nil
         deliveryUncertaintyAlertManager = nil

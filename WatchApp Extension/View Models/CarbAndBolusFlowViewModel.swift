@@ -17,6 +17,7 @@ import LoopCore
 final class CarbAndBolusFlowViewModel: ObservableObject {
     enum Error: Swift.Error {
         case potentialCarbEntryMessageSendFailure
+        case carbEntryTimeFailure
         case bolusMessageSendFailure
     }
 
@@ -153,7 +154,7 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
         } catch {
             isComputingRecommendedBolus = false
             WKInterfaceDevice.current().play(.failure)
-            self.error = .potentialCarbEntryMessageSendFailure
+            self.error = error is CarbEntryTimeError ? .carbEntryTimeFailure : .potentialCarbEntryMessageSendFailure
         }
     }
 
@@ -209,6 +210,8 @@ final class CarbAndBolusFlowViewModel: ObservableObject {
 extension CarbAndBolusFlowViewModel.Error: LocalizedError {
     var failureReason: String? {
         switch self {
+        case .carbEntryTimeFailure:
+            return NSLocalizedString("Carb Entry Time Not Allowed", comment: "Watch alert title for a meal time beyond the future-entry limit")
         case .potentialCarbEntryMessageSendFailure:
             return NSLocalizedString("Unable to Reach iPhone", comment: "The title of the alert controller displayed after a potential carb entry send attempt fails")
         case .bolusMessageSendFailure:
@@ -218,6 +221,8 @@ extension CarbAndBolusFlowViewModel.Error: LocalizedError {
 
     var recoverySuggestion: String? {
         switch self {
+        case .carbEntryTimeFailure:
+            return NSLocalizedString("Choose an earlier meal time and try again. No carbs were saved and no bolus was delivered.", comment: "Watch recovery instruction after rejecting a future carb entry")
         case .potentialCarbEntryMessageSendFailure:
             return NSLocalizedString("Make sure your iPhone is nearby and try again.", comment: "The recovery message displayed after a potential carb entry send attempt fails")
         case .bolusMessageSendFailure:
