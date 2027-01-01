@@ -11,6 +11,16 @@ import LoopCore
 import LoopKitUI
 import SwiftUI
 
+extension TemporaryScheduleOverrideHistory {
+    /// Each time a preset was used in the last 7 days, including one that is still on, newest first.
+    func recentRuns(at now: Date) -> [TemporaryScheduleOverride] {
+        recentEvents
+            .map(\.override)
+            .filter({ $0.actualEnd != .deleted && $0.actualEndDate > now.addingTimeInterval(.days(-7)) })
+            .sorted(by: { $0.startDate > $1.startDate })
+    }
+}
+
 struct PresetsHistoryView: View {
     @Environment(\.colorPalette) private var colorPalette
     @Environment(\.settingsManager) private var settingsManager
@@ -45,10 +55,7 @@ struct PresetsHistoryView: View {
     
     var overrides: Dictionary<Bool, [TemporaryScheduleOverride]> {
         Dictionary(
-            grouping: temporaryPresetsManager.presetHistory.recentEvents
-                .map(\.override)
-                .filter({ $0.actualEnd != .deleted && $0.actualEndDate > now.addingTimeInterval(.days(-7)) })
-                .sorted(by: { $0.startDate > $1.startDate })
+            grouping: temporaryPresetsManager.presetHistory.recentRuns(at: now)
         ) { override in
             override.isActive() || override.actualEndDate > now.addingTimeInterval(.days(-1))
         }

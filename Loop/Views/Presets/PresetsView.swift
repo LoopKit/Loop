@@ -26,6 +26,19 @@ enum PresetSortOption: Int, CaseIterable {
             return NSLocalizedString("Date Created", comment: "Preset sorting option description for sorting by date created")
         }
     }
+
+    func sorted(_ presets: [SelectablePreset], descending isDescending: Bool, lastUsed: (String) -> Date?) -> [SelectablePreset] {
+        presets.sorted {
+            switch self {
+            case .name:
+                return ($0.name.lowercased() < $1.name.lowercased()) != isDescending
+            case .dateCreated:
+                return ($0.dateCreated > $1.dateCreated) != isDescending
+            case .lastUsed:
+                return ((lastUsed($0.id) ?? .distantPast) > (lastUsed($1.id) ?? .distantPast)) != isDescending
+            }
+        }
+    }
 }
 
 // Define an enum to represent the active sheet
@@ -64,7 +77,6 @@ struct PresetsView: View {
     @State private var showingMenu: Bool = false
     @State private var presentCreateView: Bool = false
     @State private var presentTrainingNeededAlert: Bool = false
-    @State private var showPresetsTrainingSheet: Bool = false
     @State private var activeSheet: ActiveSheet?
     @State private var navigationPath = NavigationPath()
     
@@ -97,24 +109,13 @@ struct PresetsView: View {
     var isDescending: Bool { !presetsSortAscending }
 
     var presetsSorted: [SelectablePreset] {
-        temporaryPresetsManager.listedPresets
-            .filter { $0.id != temporaryPresetsManager.activeOverride?.presetId }
-            .sorted(by: {
-            switch (selectedSortOption) {
-            case .name:
-                return ($0.name.lowercased() < $1.name.lowercased()) != isDescending
-            case .dateCreated:
-                return ($0.dateCreated > $1.dateCreated) != isDescending
-            default:
-                return ((temporaryPresetsManager.lastUsed(id: $0.id) ?? .distantPast) > (temporaryPresetsManager.lastUsed(id: $1.id) ?? .distantPast)) != isDescending
-            }
-        })
+        selectedSortOption.sorted(
+            temporaryPresetsManager.listedPresets.filter { $0.id != temporaryPresetsManager.activeOverride?.presetId },
+            descending: isDescending,
+            lastUsed: temporaryPresetsManager.lastUsed(id:)
+        )
     }
 
-    var scheduledRange: ClosedRange<LoopQuantity>? {
-        settingsManager.therapySettings.glucoseTargetRangeSchedule?.quantityRange(at: Date())
-    }
-    
     let roundBasalRate: ((Double) -> Double)?
 
     var body: some View {
@@ -270,38 +271,7 @@ struct PresetsView: View {
                     activeSheet = .editPreset(preset)
                 })
             case .editPreset(let preset):
-                Group {
-                    if let scheduledRange {
-                        EditPresetView(
-                            preset: preset,
-                            scheduledRange: scheduledRange,
-                            trainingCompletion: trainingCompletion,
-                            onSave: { updatedPreset in
-                                settingsManager.savePreset(updatedPreset)
-                                Task {
-                                    await temporaryPresetsManager.scheduleNextPresetReminder()
-                                }
-                            },
-                            onDelete: { preset in
-                                settingsManager.deletePreset(preset)
-                                Task {
-                                    await temporaryPresetsManager.unschedulePresetReminderIfNeeded(preset)
-                                    await temporaryPresetsManager.scheduleNextPresetReminder()
-                                }
-                            },
-                            correctionRangeGuardrailForPreset: settingsManager.correctionRangeGuardrailForPreset,
-                            impactForInsulinMultiplier: { settingsManager.therapySettings.impact(for: $0) },
-                            showPresetsTrainingSheet: { showPresetsTrainingSheet = true },
-                            suspendThreshold: { settingsManager.settings.suspendThreshold }
-                        )
-                        .sheet(isPresented: $showPresetsTrainingSheet) {
-                            PresetsTrainingView(
-                                trainingCompletionConfiguration: .trainingCompletion(trainingCompletion),
-                                trainingContent: trainingContent
-                            )
-                        }
-                    }
-                }
+                EditPresetSheet(preset: preset, trainingCompletion: trainingCompletion, trainingContent: trainingContent)
             case .training(let navigationPath, let startingAt, let editPresetWhenComplete):
                 PresetsTrainingView(
                     navigationPath: navigationPath,
@@ -316,14 +286,7 @@ struct PresetsView: View {
             }
         }
         .sheet(isPresented: $presentCreateView) {
-            CreatePresetView(
-                createPreset: settingsManager.createPreset,
-                impactForInsulinMultiplier: { settingsManager.therapySettings.impact(for: $0) },
-                scheduleNextPresetReminder: temporaryPresetsManager.scheduleNextPresetReminder,
-                scheduledRange: { scheduledRange },
-                setScheduleOverride: { temporaryPresetsManager.scheduleOverride = $0 },
-                suspendThreshold: { settingsManager.settings.suspendThreshold }
-            )
+            CreatePresetSheet()
         }
         .alert(isPresented: $presentTrainingNeededAlert) {
             trainingNeededAlert
@@ -373,14 +336,14 @@ struct PresetsView: View {
                 .frame(maxWidth: .infinity))
             .accessibilityIdentifier("toggle_ShowActivityPresets")
 
-            Text(activityPresetsFooter)
+            Text(Self.activityPresetsFooter)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 10)
         }
     }
 
-    private var activityPresetsFooter: String {
+    static var activityPresetsFooter: String {
         let names = ListFormatter.localizedString(byJoining: ActivityPreset.ActivityType.allCases.map(\.name))
         return String(format: NSLocalizedString("%1$@. While hidden, the Presets for Exercise training chapter is optional.", comment: "Footer under the Show Activity Presets toggle. (1: list of activity preset names)"), names)
     }
@@ -454,6 +417,74 @@ struct PresetsView: View {
         }
         .bold()
         .accessibilityIdentifier("button_done")
+    }
+}
+
+/// LoopKit's preset editor, with everything that has to happen when a preset is saved or deleted.
+struct EditPresetSheet: View {
+    @Environment(\.settingsManager) private var settingsManager
+    @Environment(\.temporaryPresetsManager) private var temporaryPresetsManager
+    @State private var showPresetsTrainingSheet: Bool = false
+
+    let preset: SelectablePreset
+    let trainingCompletion: PresetsTrainingCompletion
+    let trainingContent: [MediaContent]
+
+    var body: some View {
+        if let scheduledRange = settingsManager.scheduledCorrectionRange {
+            EditPresetView(
+                preset: preset,
+                scheduledRange: scheduledRange,
+                trainingCompletion: trainingCompletion,
+                onSave: { updatedPreset in
+                    settingsManager.savePreset(updatedPreset)
+                    Task {
+                        await temporaryPresetsManager.scheduleNextPresetReminder()
+                    }
+                },
+                onDelete: { preset in
+                    settingsManager.deletePreset(preset)
+                    Task {
+                        await temporaryPresetsManager.unschedulePresetReminderIfNeeded(preset)
+                        await temporaryPresetsManager.scheduleNextPresetReminder()
+                    }
+                },
+                correctionRangeGuardrailForPreset: settingsManager.correctionRangeGuardrailForPreset,
+                impactForInsulinMultiplier: { settingsManager.therapySettings.impact(for: $0) },
+                showPresetsTrainingSheet: { showPresetsTrainingSheet = true },
+                suspendThreshold: { settingsManager.settings.suspendThreshold }
+            )
+            .sheet(isPresented: $showPresetsTrainingSheet) {
+                PresetsTrainingView(
+                    trainingCompletionConfiguration: .trainingCompletion(trainingCompletion),
+                    trainingContent: trainingContent
+                )
+            }
+        }
+    }
+}
+
+/// LoopKit's steps for making a preset, which can also start it.
+struct CreatePresetSheet: View {
+    @Environment(\.settingsManager) private var settingsManager
+    @Environment(\.temporaryPresetsManager) private var temporaryPresetsManager
+
+    var body: some View {
+        CreatePresetView(
+            createPreset: settingsManager.createPreset,
+            impactForInsulinMultiplier: { settingsManager.therapySettings.impact(for: $0) },
+            scheduleNextPresetReminder: temporaryPresetsManager.scheduleNextPresetReminder,
+            scheduledRange: { settingsManager.scheduledCorrectionRange },
+            setScheduleOverride: { temporaryPresetsManager.scheduleOverride = $0 },
+            suspendThreshold: { settingsManager.settings.suspendThreshold }
+        )
+    }
+}
+
+extension SettingsManager {
+    /// The correction range without any preset, right now.
+    var scheduledCorrectionRange: ClosedRange<LoopQuantity>? {
+        therapySettings.glucoseTargetRangeSchedule?.quantityRange(at: Date())
     }
 }
 

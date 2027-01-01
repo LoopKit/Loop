@@ -10,6 +10,17 @@ import LoopKit
 import LoopKitUI
 import SwiftUI
 
+extension TemporaryScheduleOverride {
+    /// Whether everything in the six hours after the preset has happened, so it can be summed up.
+    var ended6HoursAgo: Bool {
+        guard !isActive() else {
+            return false
+        }
+
+        return actualEndDate.addingTimeInterval(.hours(6)) <= Date()
+    }
+}
+
 struct PresetPerformanceHistoryView: View {
     
     private enum DateRange: Hashable {
@@ -54,11 +65,7 @@ struct PresetPerformanceHistoryView: View {
     let presetsPerformanceHistoryViewModel: PresetsPerformanceHistoryViewModel
     
     private var show6hrData: Bool {
-        guard !override.isActive() else {
-            return false
-        }
-        
-        return override.actualEndDate.addingTimeInterval(.hours(6)) <= Date()
+        override.ended6HoursAgo
     }
     
     private var title: some View {

@@ -11,13 +11,79 @@ import LoopKitUI
 import SwiftUI
 import LoopCore
 
-struct PresetDetentView: View {
-
+/// What can be done with a preset now, and what doing it changes. The classic sheet and the redesign's both ask here,
+/// so they can't come to different answers.
+struct PresetControl {
     enum Operation {
         case start
         case end
     }
-    
+
+    enum StartBlocker {
+        case anotherPresetIsOn
+        /// Pre-meal only changes the target, which does nothing in open loop.
+        case closedLoopIsOff
+    }
+
+    let preset: SelectablePreset
+    let activeOverride: TemporaryScheduleOverride?
+    let settings: StoredSettings
+
+    var operation: Operation? {
+        if activeOverride?.presetId == preset.id {
+            return .end
+        } else if case .custom(let temporaryPreset) = preset,
+            !settings.overridePresets.contains(where: { $0.id == temporaryPreset.id })
+        {
+            // if a custom preset is not saved, it is single use and cannot start again
+            return nil
+        } else {
+            return .start
+        }
+    }
+
+    var startBlocker: StartBlocker? {
+        if let activeOverride, activeOverride.presetId != preset.id {
+            return .anotherPresetIsOn
+        }
+        if preset.isPreMeal && settings.dosingEnabled == false {
+            return .closedLoopIsOff
+        }
+        return nil
+    }
+
+    var canChangeEndTime: Bool {
+        operation == .end && preset.duration != .untilCarbsEntered
+    }
+
+    /// The basal rate, carb ratio and sensitivity Loop works with while the preset is on.
+    static func impact(insulinNeedsScaleFactor: Double, therapySettings: TherapySettings, roundBasalRate: ((Double) -> Double)?) -> TherapySettings.InsulinMultiplierImpact {
+        var settingsImpact = therapySettings.impact(for: insulinNeedsScaleFactor)
+        guard let basalRate = settingsImpact.basalRate,
+              let roundBasalRate
+        else {
+            return settingsImpact
+        }
+
+        settingsImpact.basalRate = LoopQuantity(unit: .internationalUnitsPerHour, doubleValue: roundBasalRate(basalRate.doubleValue(for: .internationalUnitsPerHour)))
+        return settingsImpact
+    }
+
+    /// For a preset that raises insulin so much that Loop also raises the target. (limit: with its unit, e.g. 6.1 mmol/L)
+    static func highInsulinNeedsWarning(for operation: Operation?, appName: String, limit: String) -> String {
+        switch operation {
+        case .start:
+            String(format: NSLocalizedString("%1$@ will set your correction range to %2$@ or higher when this preset is enabled.", comment: "The format string for the high insulin needs preset warning text on the preset detent screen when starting a preset. (1: app name)(2: glucose value with unit)"), appName, limit)
+        case .end:
+            String(format: NSLocalizedString("%1$@ has set your correction range to %2$@ or higher.", comment: "The format string for the high insulin needs preset warning text on the preset detent screen when stopping a preset. (1: app name)(2: glucose value with unit)"), appName, limit)
+        default:
+            ""
+        }
+    }
+}
+
+struct PresetDetentView: View {
+
     @EnvironmentObject private var displayGlucosePreference: DisplayGlucosePreference
     @Environment(\.settingsManager) private var settingsManager
     @Environment(\.temporaryPresetsManager) private var temporaryPresetsManager
@@ -28,18 +94,11 @@ struct PresetDetentView: View {
     let roundBasalRate: ((Double) -> Double)?
     let didTapEdit: () -> Void
 
-    var operation: Operation? {
-        if temporaryPresetsManager.activeOverride?.presetId == preset.id {
-            return .end
-        } else if case .custom(let temporaryPreset) = preset,
-            !settingsManager.settings.overridePresets.contains(where: { $0.id == temporaryPreset.id })
-        {
-            // if a custom preset is not saved, it is single use and cannot start again
-            return nil
-        } else {
-            return .start
-        }
+    private var control: PresetControl {
+        PresetControl(preset: preset, activeOverride: temporaryPresetsManager.activeOverride, settings: settingsManager.settings)
     }
+
+    var operation: PresetControl.Operation? { control.operation }
     
     @ViewBuilder
     private var subtitle: some View {
@@ -88,7 +147,7 @@ struct PresetDetentView: View {
                     dismiss()
                 }
                 .buttonStyle(ActionButtonStyle())
-                .disabled((temporaryPresetsManager.activeOverride != nil && preset.id != temporaryPresetsManager.activeOverride?.presetId) || (preset.isPreMeal && settingsManager.dosingEnabled == false))
+                .disabled(control.startBlocker != nil)
                 .accessibilityIdentifier("button_startPreset")
             case .end:
                 Button("End Preset") {
@@ -98,7 +157,7 @@ struct PresetDetentView: View {
                 .buttonStyle(ActionButtonStyle(.destructive))
                 .accessibilityIdentifier("button_endPreset")
                 
-                if preset.duration != .untilCarbsEntered {
+                if control.canChangeEndTime {
                     NavigationLink("Adjust Preset Duration") {
                         EditPresetDurationView()
                     }
@@ -121,26 +180,11 @@ struct PresetDetentView: View {
     @State var sheetContentHeight: Double = 0
 
     var settingsImpact: TherapySettings.InsulinMultiplierImpact {
-        var settingsImpact = settingsManager.therapySettings.impact(for: preset.insulinNeedsScaleFactor)
-        guard let basalRate = settingsImpact.basalRate,
-              let roundBasalRate
-        else {
-            return settingsImpact
-        }
-        
-        settingsImpact.basalRate = LoopQuantity(unit: .internationalUnitsPerHour, doubleValue:  roundBasalRate(basalRate.doubleValue(for: .internationalUnitsPerHour)))
-        return settingsImpact
+        PresetControl.impact(insulinNeedsScaleFactor: preset.insulinNeedsScaleFactor, therapySettings: settingsManager.therapySettings, roundBasalRate: roundBasalRate)
     }
 
     var highInsulinNeedsWarningText: String {
-        switch operation {
-        case .start:
-            String(format: NSLocalizedString("%1$@ will set your correction range to 110 mg/dL or higher when this preset is enabled.", comment: "The format string for the high insulin needs preset warning text on the preset detent screen when starting a preset. (1: app name)"), appName)
-        case .end:
-            String(format: NSLocalizedString("%1$@ has set your correction range to 110 mg/dL or higher.", comment: "The format string for the high insulin needs preset warning text on the preset detent screen when stopping a preset. (1: app name)"), appName)
-        default:
-            ""
-        }
+        PresetControl.highInsulinNeedsWarning(for: operation, appName: appName, limit: displayGlucosePreference.format(TemporaryScheduleOverride.highInsulinNeedsMitigationCorrectionRangeLimit))
     }
 
     var body: some View {
