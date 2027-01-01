@@ -133,11 +133,6 @@ struct ManualEntryDoseView: View {
         QuantityFormatter(for: viewModel.glucoseUnit).numberFormatter
     }
 
-    private static let doseAmountFormatter: NumberFormatter = {
-        let quantityFormatter = QuantityFormatter(for: .internationalUnit)
-        return quantityFormatter.numberFormatter
-    }()
-    
     private var insulinTypePicker: some View {
         ExpandablePicker(
             with: viewModel.insulinTypePickerOptions,
@@ -146,11 +141,10 @@ struct ManualEntryDoseView: View {
         )
     }
     private var datePicker: some View {
-        // Allow 6 hours before & after due to longest DIA
         DatePicker(
             NSLocalizedString("Date", comment: "Date picker label"),
             selection: $viewModel.selectedDoseDate,
-            in: Date().addingTimeInterval(-.hours(6))...Date().addingTimeInterval(.hours(6)),
+            in: ManualEntryDoseViewModel.doseDateRange,
             displayedComponents: [.date, .hourAndMinute]
         )
     }
@@ -161,7 +155,7 @@ struct ManualEntryDoseView: View {
             Text("Bolus", comment: "Label for bolus entry row on bolus screen")
             Spacer()
             HStack(alignment: .firstTextBaseline) {
-                LengthLimitedTextField(Self.doseAmountFormatter.string(from: 0.0)!, text: typedBolusEntry, maxLength: 5)
+                LengthLimitedTextField(ManualEntryDoseViewModel.doseAmountFormatter.string(from: 0.0)!, text: typedBolusEntry, maxLength: 5)
                     .keyboardType(.decimalPad)
                     .textInputAutocapitalization(.never)
                     .disableAutocorrection(true)
@@ -186,13 +180,13 @@ struct ManualEntryDoseView: View {
             get: { self.enteredBolusString },
             set: { newValue in
                 self.enteredBolusString = newValue
-                self.viewModel.enteredBolus = LoopQuantity(unit: .internationalUnit, doubleValue: Self.doseAmountFormatter.number(from: newValue)?.doubleValue ?? 0)
+                self.viewModel.enteredBolus = LoopQuantity(unit: .internationalUnit, doubleValue: ManualEntryDoseViewModel.doseAmount(from: newValue))
             }
         )
     }
 
     private var enteredBolusAmount: Double {
-        Self.doseAmountFormatter.number(from: enteredBolusString)?.doubleValue ?? 0
+        ManualEntryDoseViewModel.doseAmount(from: enteredBolusString)
     }
 
     private var actionButtonDisabled: Bool {

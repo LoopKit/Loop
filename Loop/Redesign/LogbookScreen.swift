@@ -324,7 +324,8 @@ struct LogbookView: View {
     @State private var path: [Route] = []
     /// Editing is a sheet, as adding carbs is on Now: pushed here, the tab bar covered the bolus screen's button.
     @State private var editingCarbs: CarbEditRoute?
-    @Environment(\.dynamicTypeSize) private var typeSize
+    /// A logged dose waiting for the person to confirm they want it deleted.
+    @State private var deletingDose: DoseEntry?
     private let deviceManager: DeviceDataManager
 
     enum Route: Hashable {
@@ -421,6 +422,12 @@ struct LogbookView: View {
         } message: {
             Text(model.error ?? "")
         }
+        .alert(deletingDose.map { DoseDeletion(dose: $0).confirmationTitle } ?? "", isPresented: Binding(get: { deletingDose != nil }, set: { if !$0 { deletingDose = nil } }), presenting: deletingDose) { dose in
+            Button(NSLocalizedString("Delete", comment: "Swipe action to delete a Logbook entry"), role: .destructive) { model.perform(.deleteDose(dose)) }
+            Button(NSLocalizedString("Cancel", comment: "Button label for cancel"), role: .cancel) {}
+        } message: { dose in
+            if let message = DoseDeletion(dose: dose).confirmationMessage { Text(message) }
+        }
     }
 
     private var chips: some View {
@@ -493,41 +500,7 @@ struct LogbookView: View {
 
     @ViewBuilder
     private func row(_ entry: LogEntry) -> some View {
-        // At accessibility sizes the amount moves under the title, so neither column squeezes the other into fragments.
-        let stacked = typeSize.isAccessibilitySize
-        let titles = VStack(alignment: .leading, spacing: 2) {
-            Text(entry.title)
-                .font(LoopDesign.Typeface.body)
-                .foregroundStyle(P.ink)
-            Text(entry.subtitle)
-                .font(LoopDesign.Typeface.footnote)
-                .foregroundStyle(P.inkMuted)
-        }
-        let amounts = VStack(alignment: stacked ? .leading : .trailing, spacing: 2) {
-            if !entry.amount.isEmpty {
-                Text(entry.amount)
-                    .font(LoopDesign.Typeface.body.weight(entry.quiet ? .regular : .semibold).monospacedDigit())
-                    .foregroundStyle(entry.amountColor)
-            }
-            Text(entry.detail)
-                .font(LoopDesign.Typeface.footnote)
-                .foregroundStyle(P.inkMuted)
-        }
-        let content = HStack(alignment: stacked ? .top : .center, spacing: LoopDesign.Space.s3) {
-            IconTile(systemName: entry.icon, style: entry.iconStyle)
-            if stacked {
-                VStack(alignment: .leading, spacing: LoopDesign.Space.s1) {
-                    titles
-                    amounts
-                }
-                Spacer(minLength: 0)
-            } else {
-                titles
-                Spacer(minLength: LoopDesign.Space.s2)
-                amounts
-            }
-        }
-        .accessibilityElement(children: .combine)
+        let content = LogEntryRow(entry: entry)
 
         if !entry.basalChanges.isEmpty {
             NavigationLink(value: Route.basal(entry.id)) { content }
@@ -537,7 +510,13 @@ struct LogbookView: View {
             content
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if let action = entry.delete, canPerform(action) {
-                        Button(role: .destructive) { model.perform(action) } label: { Label(NSLocalizedString("Delete", comment: "Swipe action to delete a Logbook entry"), systemImage: "trash") }
+                        if case .deleteDose(let dose) = action {
+                            // Without the destructive role, which takes the row away before the person has confirmed.
+                            Button { deletingDose = dose } label: { Label(NSLocalizedString("Delete", comment: "Swipe action to delete a Logbook entry"), systemImage: "trash") }
+                                .tint(P.statusCritical)
+                        } else {
+                            Button(role: .destructive) { model.perform(action) } label: { Label(NSLocalizedString("Delete", comment: "Swipe action to delete a Logbook entry"), systemImage: "trash") }
+                        }
                     }
                     if let carb = entry.edit, model.carbEditingAllowed {
                         Button {
@@ -573,6 +552,54 @@ struct LogbookView: View {
                 .navigationBarTitleDisplayMode(.inline)
             }
         }
+    }
+}
+
+/// The look of one logbook row, shared with the insulin log.
+struct LogEntryRow: View {
+    let entry: LogEntry
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // At accessibility sizes the amount moves under the title, so neither column squeezes the other into fragments.
+        let stacked = typeSize.isAccessibilitySize
+        let titles = VStack(alignment: .leading, spacing: 2) {
+            Text(entry.title)
+                .font(LoopDesign.Typeface.body)
+                .foregroundStyle(P.ink)
+            if !entry.subtitle.isEmpty {
+                Text(entry.subtitle)
+                    .font(LoopDesign.Typeface.footnote)
+                    .foregroundStyle(P.inkMuted)
+            }
+        }
+        let amounts = VStack(alignment: stacked ? .leading : .trailing, spacing: 2) {
+            if !entry.amount.isEmpty {
+                Text(entry.amount)
+                    .font(LoopDesign.Typeface.body.weight(entry.quiet ? .regular : .semibold).monospacedDigit())
+                    .foregroundStyle(entry.amountColor)
+            }
+            if !entry.detail.isEmpty {
+                Text(entry.detail)
+                    .font(LoopDesign.Typeface.footnote)
+                    .foregroundStyle(P.inkMuted)
+            }
+        }
+        HStack(alignment: stacked ? .top : .center, spacing: LoopDesign.Space.s3) {
+            IconTile(systemName: entry.icon, style: entry.iconStyle)
+            if stacked {
+                VStack(alignment: .leading, spacing: LoopDesign.Space.s1) {
+                    titles
+                    amounts
+                }
+                Spacer(minLength: 0)
+            } else {
+                titles
+                Spacer(minLength: LoopDesign.Space.s2)
+                amounts
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

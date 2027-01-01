@@ -1513,8 +1513,13 @@ final class StatusTableViewController: LoopChartsTableViewController {
 
     private func presentManualDoseEntry() {
         let viewModel = ManualEntryDoseViewModel(delegate: loopManager)
-        let manualEntryDoseView = ManualEntryDoseView(viewModel: viewModel)
-        let hostingController = DismissibleHostingController(rootView: manualEntryDoseView, isModalInPresentation: false)
+        let hostingController: UIViewController
+        if LoopInterfacePreference.useRedesign {
+            hostingController = DismissibleHostingController(rootView: LogDoseScreen(viewModel: viewModel)
+                .environmentObject(deviceManager.displayGlucosePreference), isModalInPresentation: false)
+        } else {
+            hostingController = DismissibleHostingController(rootView: ManualEntryDoseView(viewModel: viewModel), isModalInPresentation: false)
+        }
         let navigationWrapper = UINavigationController(rootViewController: hostingController)
         hostingController.navigationItem.leftBarButtonItem = UIBarButtonItem(title: NSLocalizedString("Cancel", comment: ""), style: .plain, target: navigationWrapper, action: #selector(dismissWithAnimation))
         present(navigationWrapper, animated: true)
@@ -1971,6 +1976,11 @@ final class StatusTableViewController: LoopChartsTableViewController {
 
     /// The insulin screen behind the IOB chart and the Now screen's IOB tile.
     private func showInsulinDelivery(sender: Any?) {
+        if LoopInterfacePreference.useRedesign {
+            showInsulinScreen()
+            return
+        }
+
         let showLegacy = false
         
         if !showLegacy, let pumpManager = deviceManager.pumpManager {
@@ -1980,42 +1990,8 @@ final class StatusTableViewController: LoopChartsTableViewController {
                         loopDataManager: loopManager,
                         pumpManager: pumpManager
                     ),
-                    onTapGesture: { [weak navigationController] doseEntry in
-                        Task {
-                            var dosingDecision: StoredDosingDecision?
-                            if let decisionId = doseEntry.decisionId {
-                                do {
-                                    dosingDecision = try await self.loopManager.dosingDecisionStore.findDosingDecisionsById(decisionId)
-                                } catch {
-                                    self.log.error("Error finding dosing decision: %{public}@", String(describing: error))
-                                }
-                            }
-                            
-                            let viewController = CommandResponseViewController(command: { (completionHandler) -> String in
-                                var description = [String]()
-                                
-                                let timeFormatter: DateFormatter = {
-                                    let formatter = DateFormatter()
-                                    
-                                    formatter.dateStyle = .none
-                                    formatter.timeStyle = .short
-                                    
-                                    return formatter
-                                }()
-                                
-                                description.append(timeFormatter.string(from: doseEntry.startDate))
-                                
-                                description.append(String(describing: doseEntry))
-                                
-                                if let dosingDecision {
-                                    description.append(String(describing: dosingDecision))
-                                }
-                                
-                                return description.joined(separator: "\n\n")
-                            })
-                            
-                            navigationController?.pushViewController(viewController, animated: true)
-                        }
+                    onTapGesture: { [weak self] doseEntry in
+                        self?.showDoseRecord(doseEntry)
                     },
                     onEnterManualDose: { [weak self] in
                         self?.presentManualDoseEntry()
@@ -2034,6 +2010,66 @@ final class StatusTableViewController: LoopChartsTableViewController {
             )
         } else {
             performSegue(withIdentifier: InsulinDeliveryTableViewController.className, sender: sender)
+        }
+    }
+
+    private func showInsulinScreen() {
+        let model = InsulinScreenModel(
+            now: nowModel,
+            delivery: InsulinDeliveryLogViewModel(loopDataManager: loopManager, pumpManager: deviceManager.pumpManager),
+            loopDataManager: loopManager
+        )
+        let screen = InsulinScreen(model: model, actions: InsulinScreen.Actions(
+            showRecord: { [weak self] dose in
+                self?.showDoseRecord(dose, title: NSLocalizedString("Technical details", comment: "Dose details row that shows everything Loop recorded about the dose, for a bug report"))
+            },
+            logDose: FeatureFlags.manualDoseEntryEnabled ? { [weak self] in self?.presentManualDoseEntry() } : nil,
+            showStoredRecords: { [weak self] in
+                self?.performSegue(withIdentifier: InsulinDeliveryTableViewController.className, sender: nil)
+            }
+        ))
+        let hostingController = UIHostingController(rootView: screen)
+        hostingController.hidesBottomBarWhenPushed = true
+        navigationController?.pushViewController(hostingController, animated: true)
+    }
+
+    /// Everything recorded about a dose, as text that can be shared in a bug report.
+    private func showDoseRecord(_ doseEntry: DoseEntry, title: String? = nil) {
+        Task {
+            var dosingDecision: StoredDosingDecision?
+            if let decisionId = doseEntry.decisionId {
+                do {
+                    dosingDecision = try await loopManager.dosingDecisionStore.findDosingDecisionsById(decisionId)
+                } catch {
+                    log.error("Error finding dosing decision: %{public}@", String(describing: error))
+                }
+            }
+
+            let viewController = CommandResponseViewController(command: { (completionHandler) -> String in
+                var description = [String]()
+
+                let timeFormatter: DateFormatter = {
+                    let formatter = DateFormatter()
+
+                    formatter.dateStyle = .none
+                    formatter.timeStyle = .short
+
+                    return formatter
+                }()
+
+                description.append(timeFormatter.string(from: doseEntry.startDate))
+
+                description.append(String(describing: doseEntry))
+
+                if let dosingDecision {
+                    description.append(String(describing: dosingDecision))
+                }
+
+                return description.joined(separator: "\n\n")
+            })
+
+            viewController.title = title
+            navigationController?.pushViewController(viewController, animated: true)
         }
     }
 

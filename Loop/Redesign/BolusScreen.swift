@@ -191,7 +191,7 @@ struct BolusScreen: View {
     }
 
     /// Five characters have to fit between the buttons on the narrowest phones too.
-    private static let amountFont: UIFont = {
+    static let amountFont: UIFont = {
         let size: CGFloat = UIScreen.main.bounds.width < 360 ? 40 : 56
         let base = UIFont.monospacedDigitSystemFont(ofSize: size, weight: .bold)
         return UIFont(descriptor: base.fontDescriptor.withDesign(.rounded) ?? base.fontDescriptor, size: size)

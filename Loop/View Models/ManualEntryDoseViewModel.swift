@@ -47,6 +47,9 @@ final class ManualEntryDoseViewModel: ObservableObject {
     @Published var preMealOverride: TemporaryScheduleOverride?
     private var savedPreMealOverride: TemporaryScheduleOverride?
     @Published var scheduleOverride: TemporaryScheduleOverride?
+    @Published private(set) var suspendThreshold: LoopQuantity?
+    /// The entered dose that `predictedGlucoseValues` are for, and how much of it would still be working now.
+    @Published private(set) var predictedDose: (units: Double, stillActive: Double)?
 
     @Published var enteredBolus = LoopQuantity(unit: .internationalUnit, doubleValue: 0)
     private var isInitiatingSaveOrBolus = false
@@ -67,6 +70,21 @@ final class ManualEntryDoseViewModel: ObservableObject {
     @Published var selectedDoseDate: Date = Date()
     
     var insulinTypePickerOptions: [InsulinType]
+
+    /// Allow 6 hours before & after due to longest DIA
+    static var doseDateRange: ClosedRange<Date> {
+        Date().addingTimeInterval(-.hours(6))...Date().addingTimeInterval(.hours(6))
+    }
+
+    static let doseAmountFormatter: NumberFormatter = {
+        let quantityFormatter = QuantityFormatter(for: .internationalUnit)
+        return quantityFormatter.numberFormatter
+    }()
+
+    /// What was typed, in units; zero when it isn't a number.
+    static func doseAmount(from text: String) -> Double {
+        doseAmountFormatter.number(from: text)?.doubleValue ?? 0
+    }
 
     // MARK: - Seams
     private weak var delegate: ManualDoseViewModelDelegate?
@@ -257,6 +275,7 @@ final class ManualEntryDoseViewModel: ObservableObject {
         } else {
             predictedGlucoseValues = []
         }
+        predictedDose = (enteredBolusDose.volume, enteredBolusDose.volume * insulinModel.percentEffectRemaining(at: now().timeIntervalSince(enteredBolusDose.startDate)))
 
         updateSettings()
     }
@@ -267,6 +286,7 @@ final class ManualEntryDoseViewModel: ObservableObject {
         }
 
         targetGlucoseSchedule = delegate.settings.glucoseTargetRangeSchedule
+        suspendThreshold = delegate.settings.suspendThreshold?.quantity
         scheduleOverride = delegate.scheduleOverride
 
         if preMealOverride?.hasFinished() == true {
