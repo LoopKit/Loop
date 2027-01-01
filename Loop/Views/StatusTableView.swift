@@ -142,8 +142,14 @@ struct StatusTableView: View {
             }
             .sheet(item: $viewModel.pendingPreset) { preset in
                 // This is the active preset; edit disabled
-                PresetDetentView(preset: preset, roundBasalRate: viewModel.loopDataManager.deliveryDelegate?.roundBasalRate, didTapEdit: { })
-                    .accessibilityIdentifier("bar_Presets")
+                Group {
+                    if LoopInterfacePreference.useRedesign {
+                        PresetSheet(preset: preset, roundBasalRate: viewModel.loopDataManager.deliveryDelegate?.roundBasalRate, glucoseStore: viewModel.deviceDataManager.glucoseStore)
+                    } else {
+                        PresetDetentView(preset: preset, roundBasalRate: viewModel.loopDataManager.deliveryDelegate?.roundBasalRate, didTapEdit: { })
+                    }
+                }
+                .accessibilityIdentifier("bar_Presets")
             }
     }
 

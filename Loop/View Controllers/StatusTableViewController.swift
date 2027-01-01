@@ -1820,16 +1820,35 @@ final class StatusTableViewController: LoopChartsTableViewController {
     
     private(set) var isShowingPresets: Bool = false
     
-    func presentPresets() {
-        let hostingController = DismissibleHostingController(
-            rootView: PresetsView(
+    /// Both interfaces take the same inputs; only the screen differs.
+    @ViewBuilder
+    private var presetsContent: some View {
+        let trainingContent = supportManager.availableSupports.flatMap({ $0.trainingMedia(for: .presets) })
+        let automationHistory: () -> [AutomationHistoryEntry] = { [weak self] in self?.loopManager.automationHistory ?? [] }
+        if usesRedesign {
+            PresetsScreen(
                 roundBasalRate: deviceManager.roundBasalRate,
                 carbStore: deviceManager.carbStore,
                 doseStore: deviceManager.doseStore,
                 glucoseStore: deviceManager.glucoseStore,
-                trainingContent: supportManager.availableSupports.flatMap({ $0.trainingMedia(for: .presets) }),
-                automationHistory: { [weak self] in self?.loopManager.automationHistory ?? [] }
+                trainingContent: trainingContent,
+                automationHistory: automationHistory
             )
+        } else {
+            PresetsView(
+                roundBasalRate: deviceManager.roundBasalRate,
+                carbStore: deviceManager.carbStore,
+                doseStore: deviceManager.doseStore,
+                glucoseStore: deviceManager.glucoseStore,
+                trainingContent: trainingContent,
+                automationHistory: automationHistory
+            )
+        }
+    }
+
+    func presentPresets() {
+        let hostingController = DismissibleHostingController(
+            rootView: presetsContent
             .onAppear { self.isShowingPresets = true }
             .onDisappear { self.isShowingPresets = false }
             .environmentObject(deviceManager.displayGlucosePreference)
