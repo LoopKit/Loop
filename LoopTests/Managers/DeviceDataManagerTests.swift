@@ -35,6 +35,9 @@ final class DeviceDataManagerTests: XCTestCase {
     }
 
     override func setUp() async throws {
+        UserDefaults.standard.failedBasalScheduleWrite = nil
+        UserDefaults.standard.scheduledProfileSwitchDeliverySuspendedAlertIssued = false
+
         let mockUserNotificationCenter = MockUserNotificationCenter()
         let mockBluetoothProvider = MockBluetoothProvider()
         let alertPresenter = MockPresenter()
