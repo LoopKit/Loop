@@ -191,7 +191,7 @@ struct BolusCard: View {
             .accessibilityLabel(NSLocalizedString("Stop bolus", comment: "VoiceOver label for the button on the Now screen that stops the bolus being given"))
             .accessibilityIdentifier("button_StopBolus")
             // A new button for a new bolus, so a tap that began on the last one doesn't end on it.
-            .id(progress?.dose?.startDate)
+            .id(progress?.dose.map { $0.doseId.map(AnyHashable.init) ?? AnyHashable($0.startDate) })
         case .stopped:
             if progress?.automatic == true {
                 Button(action: showInfo) {
