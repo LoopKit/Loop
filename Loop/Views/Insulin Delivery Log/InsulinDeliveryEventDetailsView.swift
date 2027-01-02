@@ -9,6 +9,58 @@
 import LoopKit
 import SwiftUI
 
+/// Whether a dose can be deleted, and the words that ask first. Every screen that deletes doses uses these.
+struct DoseDeletion {
+    let dose: DoseEntry
+
+    private var isExternalDose: Bool {
+        dose.manuallyEntered
+    }
+
+    private var isDeletableDoseType: Bool {
+        switch dose.type {
+        case .bolus, .basal, .tempBasal:
+            return true
+        case .suspend, .resume:
+            return false
+        }
+    }
+
+    // External (manually-entered) doses can always be deleted; deleting any other
+    // (Loop-recorded) dose is gated behind the doseDeletion feature flag. In-progress
+    // (mutable) doses can never be deleted: you can't delete a dose still being delivered.
+    var isAllowed: Bool {
+        !dose.isMutable && isAllowedOnceFinished
+    }
+
+    var isAllowedOnceFinished: Bool {
+        isDeletableDoseType && (isExternalDose || FeatureFlags.doseDeletionEnabled)
+    }
+
+    /// True while the dose still contributes active insulin (within the ~6h insulin activity window).
+    private var doseHasActiveInsulin: Bool {
+        dose.endDate > Date().addingTimeInterval(-.hours(6))
+    }
+
+    var buttonTitle: String {
+        isExternalDose
+            ? NSLocalizedString("Delete External Insulin", comment: "Button to delete a manually-entered insulin dose")
+            : NSLocalizedString("Delete Dose", comment: "Button to delete a dose")
+    }
+
+    var confirmationTitle: String {
+        isExternalDose
+            ? NSLocalizedString("Delete this manually-entered insulin entry?", comment: "Confirmation title for deleting a manually-entered insulin dose")
+            : NSLocalizedString("Delete this dose?", comment: "Confirmation title for deleting a dose")
+    }
+
+    /// Extra warning shown when deleting a Loop-recorded dose that still has active insulin.
+    var confirmationMessage: String? {
+        guard !isExternalDose, doseHasActiveInsulin else { return nil }
+        return NSLocalizedString("This dose still has active insulin. Deleting it may cause Loop to make up for the reduced active insulin by dosing more.", comment: "Warning when deleting a Loop-recorded dose that still has active insulin")
+    }
+}
+
 struct InsulinDeliveryEventDetailsView: View {
 
     @Environment(\.dismiss) private var dismiss
@@ -91,48 +143,7 @@ struct InsulinDeliveryEventDetailsView: View {
         }
     }
     
-    private var isExternalDose: Bool {
-        doseEntry.manuallyEntered
-    }
-
-    private var isDeletableDoseType: Bool {
-        switch pumpEventType {
-        case .bolus, .basal:
-            return true
-        case .insulin:
-            return false
-        }
-    }
-
-    // External (manually-entered) doses can always be deleted; deleting any other
-    // (Loop-recorded) dose is gated behind the doseDeletion feature flag. In-progress
-    // (mutable) doses can never be deleted — you can't delete a dose still being delivered.
-    private var showDeleteButton: Bool {
-        onDelete != nil && isDeletableDoseType && !doseEntry.isMutable && (isExternalDose || FeatureFlags.doseDeletionEnabled)
-    }
-
-    /// True while the dose still contributes active insulin (within the ~6h insulin activity window).
-    private var doseHasActiveInsulin: Bool {
-        doseEntry.endDate > Date().addingTimeInterval(-.hours(6))
-    }
-
-    private var deleteButtonTitle: String {
-        isExternalDose
-            ? NSLocalizedString("Delete External Insulin", comment: "Button to delete a manually-entered insulin dose")
-            : NSLocalizedString("Delete Dose", comment: "Button to delete a dose")
-    }
-
-    private var deleteConfirmationTitle: String {
-        isExternalDose
-            ? NSLocalizedString("Delete this manually-entered insulin entry?", comment: "Confirmation title for deleting a manually-entered insulin dose")
-            : NSLocalizedString("Delete this dose?", comment: "Confirmation title for deleting a dose")
-    }
-
-    /// Extra warning shown when deleting a Loop-recorded dose that still has active insulin.
-    private var deleteConfirmationMessage: String? {
-        guard !isExternalDose, doseHasActiveInsulin else { return nil }
-        return NSLocalizedString("This dose still has active insulin. Deleting it may cause Loop to make up for the reduced active insulin by dosing more.", comment: "Warning when deleting a Loop-recorded dose that still has active insulin")
-    }
+    private var deletion: DoseDeletion { DoseDeletion(dose: doseEntry) }
 
     var body: some View {
         List {
@@ -215,20 +226,20 @@ struct InsulinDeliveryEventDetailsView: View {
                 onTapGesture(doseEntry)
             }
 
-            if showDeleteButton, let onDelete {
+            if deletion.isAllowed, let onDelete {
                 Section {
                     Button(role: .destructive) {
                         showingDeleteConfirmation = true
                     } label: {
                         HStack {
                             Spacer()
-                            Text(deleteButtonTitle)
+                            Text(deletion.buttonTitle)
                             Spacer()
                         }
                     }
                 }
                 .confirmationDialog(
-                    Text(deleteConfirmationTitle),
+                    Text(deletion.confirmationTitle),
                     isPresented: $showingDeleteConfirmation,
                     titleVisibility: .visible
                 ) {
@@ -240,8 +251,8 @@ struct InsulinDeliveryEventDetailsView: View {
                     }
                     Button("Cancel", role: .cancel) { }
                 } message: {
-                    if let deleteConfirmationMessage {
-                        Text(deleteConfirmationMessage)
+                    if let message = deletion.confirmationMessage {
+                        Text(message)
                     }
                 }
             }
