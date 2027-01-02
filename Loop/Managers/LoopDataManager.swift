@@ -1028,7 +1028,7 @@ extension LoopDataManager: FavoriteFoodInsightsViewModelDelegate {
         let doses = try await doseStore.getNormalizedDoseEntries(
             start: dosesStart,
             end: end
-        )
+        ).removingScheduledBasal()
 
         dosesStart = doses.map { $0.startDate }.min() ?? dosesStart
 

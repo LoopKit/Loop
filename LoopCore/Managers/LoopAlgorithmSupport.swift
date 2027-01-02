@@ -268,10 +268,7 @@ public extension StoredDataAlgorithmInput {
         let doses = try await doseStore.getNormalizedDoseEntries(
             start: dosesStart,
             end: projectOngoingDoses ? nil : baseTime
-        ).compactMap { dose in
-            // Scheduled basal still running follows the schedule from here on, whatever end date the pump gave it.
-            dose.type == .basal ? dose.trimmed(to: baseTime, syncIdentifier: dose.syncIdentifier) : dose
-        }
+        ).removingScheduledBasal()
 
         // Doses that were included because they cover dosesStart might have a start time earlier than dosesStart
         // This moves the start time back to ensure basal covers
