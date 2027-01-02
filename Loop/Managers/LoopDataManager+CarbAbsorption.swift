@@ -34,7 +34,7 @@ extension LoopDataManager {
         let doses = try await doseStore.getNormalizedDoseEntries(
             start: dosesStart,
             end: end
-        ).map { $0.simpleDose(with: insulinModel(for: $0.insulinType)) }
+        ).removingScheduledBasal().map { $0.simpleDose(with: insulinModel(for: $0.insulinType)) }
 
         dosesStart = doses.map { $0.startDate }.min() ?? dosesStart
 

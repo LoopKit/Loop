@@ -57,6 +57,13 @@ extension DoseEntry {
     }
 }
 
+public extension Array where Element == DoseEntry {
+    /// Scheduled basal is neutral to the algorithm, which treats time without a dose the same way.
+    func removingScheduledBasal() -> [DoseEntry] {
+        filter { $0.type != .basal }
+    }
+}
+
 public extension Array where Element == SimpleInsulinDose {
     func trimmed(to end: Date? = nil) -> [SimpleInsulinDose] {
         return self.compactMap { (dose) -> SimpleInsulinDose? in

@@ -268,7 +268,7 @@ public extension StoredDataAlgorithmInput {
         let doses = try await doseStore.getNormalizedDoseEntries(
             start: dosesStart,
             end: projectOngoingDoses ? nil : baseTime
-        )
+        ).removingScheduledBasal()
 
         // Doses that were included because they cover dosesStart might have a start time earlier than dosesStart
         // This moves the start time back to ensure basal covers

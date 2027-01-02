@@ -608,6 +608,55 @@ class LoopDataManagerTests: XCTestCase {
     }
 
 
+    func testRunningScheduledBasalDoesNotChangeTheBolusRecommendation() async throws {
+        glucoseStore.storedGlucose = [
+            StoredGlucoseSample(startDate: d(.minutes(-1)), quantity: .glucose(value: 200)),
+        ]
+        settingsProvider.basalHistory = [
+            AbsoluteScheduleValue(startDate: d(.hours(-48)), endDate: d(.hours(1)), value: 1),
+            AbsoluteScheduleValue(startDate: d(.hours(1)), endDate: d(.hours(48)), value: 2),
+        ]
+        doseStore.doseHistory = []
+        let withoutDose = try await loopDataManager.recommendManualBolus()
+        let expected = try XCTUnwrap(withoutDose).amount
+        XCTAssertGreaterThan(expected, 0)
+
+        // MinimedKit reports scheduled basal as one 24-hour dose at the current rate.
+        doseStore.doseHistory = [
+            DoseEntry(type: .basal, startDate: d(.minutes(-30)), endDate: d(.hours(23.5)), value: 1, unit: .unitsPerHour)
+        ]
+        let withDose = try await loopDataManager.recommendManualBolus()
+        XCTAssertEqual(try XCTUnwrap(withDose).amount, expected, accuracy: 0.01)
+    }
+
+    func testScheduledBasalIsNeutralAfterTheScheduleChanges() async throws {
+        glucoseStore.storedGlucose = [
+            StoredGlucoseSample(startDate: d(.minutes(-1)), quantity: .glucose(value: 200)),
+        ]
+        settingsProvider.basalHistory = [
+            AbsoluteScheduleValue(startDate: d(.hours(-48)), endDate: d(.hours(-3)), value: 1),
+            AbsoluteScheduleValue(startDate: d(.hours(-3)), endDate: d(.hours(48)), value: 2),
+        ]
+        doseStore.doseHistory = []
+        let withoutDose = try await loopDataManager.recommendManualBolus()
+        let expected = try XCTUnwrap(withoutDose).amount
+        settingsProvider.dosingEnabled = false
+        await loopDataManager.loop()
+        let expectedAutomaticDose = try XCTUnwrap(dosingDecisionStore.dosingDecisions.last { $0.reason == "loop" }?.automaticDoseRecommendation)
+
+        doseStore.doseHistory = [
+            DoseEntry(type: .basal, startDate: d(.hours(-4)), endDate: d(.hours(20)), value: 1, unit: .unitsPerHour)
+        ]
+        let withDose = try await loopDataManager.recommendManualBolus()
+        XCTAssertEqual(try XCTUnwrap(withDose).amount, expected, accuracy: 0.01)
+
+        await loopDataManager.updateDisplayState()
+        XCTAssertEqual(try XCTUnwrap(loopDataManager.activeInsulin).value, 0, accuracy: 0.01)
+
+        await loopDataManager.loop()
+        XCTAssertEqual(dosingDecisionStore.dosingDecisions.last { $0.reason == "loop" }?.automaticDoseRecommendation, expectedAutomaticDose)
+    }
+
     func testLoopRecommendsTempBasalWithoutEnactingIfOpenLoop() async {
         glucoseStore.storedGlucose = [
             StoredGlucoseSample(startDate: d(.minutes(-1)), quantity: .glucose(value: 150)),
@@ -1051,7 +1100,7 @@ extension StoredGlucoseSample {
 extension DoseEntry {
     static func from(fixture: FixtureInsulinDose) -> DoseEntry {
         return DoseEntry(
-            type: fixture.deliveryType == .bolus ? .bolus : .basal,
+            type: fixture.deliveryType == .bolus ? .bolus : .tempBasal,
             startDate: fixture.startDate,
             endDate: fixture.endDate,
             value: fixture.volume,
