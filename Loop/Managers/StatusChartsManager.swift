@@ -26,6 +26,7 @@ class StatusChartsManager: ChartsManager {
     let cob: COBChart
 
     fileprivate var lastPredictedGlucoseValues: [GlucoseValue] = []
+    fileprivate var lastPredictedGlucoseUnit: LoopUnit?
 
     init(colors: ChartColorPalette, settings: ChartSettings, traitCollection: UITraitCollection) {
         let glucose = PredictedGlucoseChart(predictedGlucoseBounds: FeatureFlags.predictedGlucoseChartClampEnabled ? .default : nil,
@@ -60,13 +61,16 @@ extension StatusChartsManager {
     }
 
     func setPredictedGlucoseValues(_ glucoseValues: [GlucoseValue]) {
-        // Skip invalidating the chart when the prediction is unchanged to avoid needless redraws
-        if glucoseValues.count == lastPredictedGlucoseValues.count,
+        // Skip invalidating the chart when the prediction and display unit are unchanged to avoid needless redraws
+        if lastPredictedGlucoseUnit == glucose.glucoseUnit,
+           glucose.predictedGlucosePoints.count == glucoseValues.count,
+           glucoseValues.count == lastPredictedGlucoseValues.count,
            zip(glucoseValues, lastPredictedGlucoseValues).allSatisfy({ $0.startDate == $1.startDate && $0.quantity == $1.quantity })
         {
             return
         }
         lastPredictedGlucoseValues = glucoseValues
+        lastPredictedGlucoseUnit = glucose.glucoseUnit
         glucose.setPredictedGlucoseValues(glucoseValues)
         invalidateChart(atIndex: ChartIndex.glucose.rawValue)
     }
