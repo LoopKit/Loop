@@ -104,6 +104,7 @@ struct PluginPickerView: View {
                 }
             }
             .insetGroupedListStyle()
+            .settingsSpacing()
             .navigationBarTitle(Text(pluginType.localizedTitle))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -121,11 +122,11 @@ struct PluginPickerView: View {
                     PluginIconView(image: item.image, fallbackSystemImage: pluginType.fallbackSystemImage)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.title)
-                            .font(.headline)
+                            .font(inRedesign(.body, classic: .headline))
                             .foregroundColor(.primary)
                         if let subtitle = item.subtitle {
                             Text(subtitle)
-                                .font(.callout)
+                                .font(inRedesign(.footnote, classic: .callout))
                                 .foregroundColor(.secondary)
                         }
                     }
@@ -156,18 +157,18 @@ private struct PluginIconView: View {
                 Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .foregroundColor(.accentColor)
+                    .foregroundColor(inRedesign(LoopDesign.Palette.ink, classic: .accentColor))
                     .padding(6)
             } else {
                 Image(systemName: fallbackSystemImage)
                     .font(.system(size: 21))
-                    .foregroundColor(.accentColor)
+                    .foregroundColor(inRedesign(LoopDesign.Palette.ink, classic: .accentColor))
             }
         }
         .frame(width: 48, height: 48)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color(UIColor.tertiarySystemFill))
+                .fill(inRedesign(LoopDesign.Palette.surfaceSunken, classic: Color(UIColor.tertiarySystemFill)))
         )
     }
 

@@ -22,8 +22,14 @@ struct CurrentSetupView: View {
     var body: some View {
         List {
             if let selected = viewModel.selected {
+                let sentences = summary(selected)
                 Section {
-                    Text(summary(selected))
+                    if LoopInterfacePreference.useRedesign {
+                        Text(sentences[0])
+                            .font(LoopDesign.Typeface.headline)
+                    } else {
+                        Text(sentences.joined(separator: " "))
+                    }
                     if let comparison = viewModel.comparison {
                         if let before = comparison.before {
                             TimeInRangeStripe(title: NSLocalizedString("Before", comment: "Title of the time in range bar for the period before the setup change"), timeInRange: before.glucose.timeInRange)
@@ -32,14 +38,30 @@ struct CurrentSetupView: View {
                     } else if viewModel.isLoading {
                         HStack { Spacer(); ProgressView(); Spacer() }
                     }
+                    if LoopInterfacePreference.useRedesign, sentences.count > 1 {
+                        Text(sentences.dropFirst().joined(separator: " "))
+                            .font(LoopDesign.Typeface.subhead)
+                            .foregroundStyle(LoopDesign.Palette.inkMuted)
+                    }
                 }
                 if let comparison = viewModel.comparison {
                     resultsSection(comparison)
+                    if LoopInterfacePreference.useRedesign, !comparison.after.glucose.agpProfile.isEmpty {
+                        Section(header: SectionHeader(label: NSLocalizedString("Daily pattern", comment: "Trends card title: the ambulatory glucose profile, glucose by time of day across the period"))) {
+                            SetupPatternChart(before: comparison.before?.glucose.agpProfile ?? [], after: comparison.after.glucose.agpProfile,
+                                              unit: GlucoseUnitStyle(unit: displayGlucosePreference.unit))
+                                .padding(.vertical, LoopDesign.Space.s2)
+                        }
+                    }
                 }
                 if viewModel.isCurrentSelected, let builder = viewModel.outcomesPackageBuilder {
                     Section(footer: Text(NSLocalizedString("Help improve Loop by sending these results, and the history behind them, to the Loop developers. Sharing after about 2 weeks without setup changes is ideal, but you can share at any time. Any changes are included in the history.", comment: "Footer of the share outcomes link on the current setup screen"))) {
                         NavigationLink(destination: ShareOutcomesView(viewModel: ShareOutcomesViewModel(change: selected, builder: builder))) {
-                            Text(NSLocalizedString("Share Outcomes with Loop Developers", comment: "Link to the share outcomes screen"))
+                            if LoopInterfacePreference.useRedesign {
+                                SettingsRow(symbol: "square.and.arrow.up", title: NSLocalizedString("Share Outcomes", comment: "Title of the share outcomes screen"))
+                            } else {
+                                Text(NSLocalizedString("Share Outcomes with Loop Developers", comment: "Link to the share outcomes screen"))
+                            }
                         }
                     }
                 }
@@ -50,8 +72,15 @@ struct CurrentSetupView: View {
                 }
             }
             Section(footer: Text(NSLocalizedString("Mark a change of your own, such as a new routine or supplement, to see results since it and share them with a note.", comment: "Footer of the button to mark a custom setup change"))) {
-                Button(NSLocalizedString("Mark a Change", comment: "Button to mark a custom setup change")) {
+                let title = NSLocalizedString("Mark a Change", comment: "Button to mark a custom setup change")
+                Button {
                     isAddingCustomChange = true
+                } label: {
+                    if LoopInterfacePreference.useRedesign {
+                        SettingsRow(symbol: "plus", title: title)
+                    } else {
+                        Text(title)
+                    }
                 }
             }
             if let history = viewModel.history, !history.changes.isEmpty {
@@ -62,6 +91,7 @@ struct CurrentSetupView: View {
             }
         }
         .insetGroupedListStyle()
+        .settingsPage()
         .navigationTitle(NSLocalizedString("Current Setup", comment: "Title of the current setup screen"))
         .task { await viewModel.load() }
         .sheet(isPresented: $isAddingCustomChange) {
@@ -75,23 +105,26 @@ struct CurrentSetupView: View {
         let before = comparison.before
         let after = comparison.after
         return Section(header: SectionHeader(label: NSLocalizedString("Results", comment: "Header of the setup comparison results")),
-                       footer: Text(before.map {
+                       footer: LoopInterfacePreference.useRedesign ? nil : Text(before.map {
                                         String(format: NSLocalizedString("Median glucose by time of day: dashed for the %@ before the change, solid since the change, with its 25–75% band.", comment: "Setup comparison chart explanation (1: length of the before period, e.g. 3 weeks)"), periodDescription($0.days))
                                     } ?? NSLocalizedString("Median glucose by time of day since the change, with its 25–75% band.", comment: "Setup comparison chart explanation without a before period"))) {
-            comparisonRow(NSLocalizedString("Time in Range", comment: "Setup comparison row for time in range"),
-                          before?.timeInRange.map(percent), after.timeInRange.map(percent))
-            comparisonRow(String(format: NSLocalizedString("Time Below %@", comment: "Setup comparison row for time below the low threshold (1: glucose value, e.g. 70 mg/dL)"), lowThreshold),
-                          before?.timeBelowRange.map(percent), after.timeBelowRange.map(percent))
+            // In the redesign the bars above already carry both of these.
+            if !LoopInterfacePreference.useRedesign {
+                comparisonRow(NSLocalizedString("Time in Range", comment: "Setup comparison row for time in range"),
+                              before?.timeInRange.map(percent), after.timeInRange.map(percent))
+                comparisonRow(String(format: NSLocalizedString("Time Below %@", comment: "Setup comparison row for time below the low threshold (1: glucose value, e.g. 70 mg/dL)"), lowThreshold),
+                              before?.timeBelowRange.map(percent), after.timeBelowRange.map(percent))
+            }
             comparisonRow(NSLocalizedString("Average Glucose", comment: "Setup comparison row for average glucose"),
                           before?.glucose.averageGlucose.map(glucose), after.glucose.averageGlucose.map(glucose))
             comparisonRow(NSLocalizedString("Insulin per Day", comment: "Setup comparison row for average daily insulin"),
-                          before?.insulinPerDay.map(units), after.insulinPerDay.map(units))
+                          before?.insulinPerDay.map(units), after.insulinPerDay.map(units), color: LoopDesign.Palette.insulinInk)
             if let insulinStart = before?.insulinStart {
                 Text(String(format: NSLocalizedString("Insulin before the change is from %@, when the dose records start.", comment: "Note under insulin per day when the dose records start partway into the 3 weeks before the change (1: date)"), insulinStart.formatted(date: .abbreviated, time: .omitted)))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            if !after.glucose.agpProfile.isEmpty {
+            if !LoopInterfacePreference.useRedesign, !after.glucose.agpProfile.isEmpty {
                 MedianComparisonChartView(before: before?.glucose.agpProfile ?? [], after: after.glucose.agpProfile, unit: displayGlucosePreference.unit)
                     .frame(height: 200)
                     .padding(.vertical, 8)
@@ -123,7 +156,7 @@ struct CurrentSetupView: View {
                         Spacer()
                         if change == viewModel.selected {
                             Image(systemName: "checkmark")
-                                .foregroundColor(.accentColor)
+                                .foregroundColor(inRedesign(LoopDesign.Palette.accent, classic: .accentColor))
                         }
                     }
                 }
@@ -155,9 +188,20 @@ struct CurrentSetupView: View {
         return formatter.string(from: max(60, end.timeIntervalSince(start))) ?? ""
     }
 
-    private func comparisonRow(_ title: String, _ before: String?, _ after: String?) -> some View {
+    private func comparisonRow(_ title: String, _ before: String?, _ after: String?, color: Color = LoopDesign.Palette.ink) -> some View {
         LabeledContent(title) {
-            if let before {
+            if LoopInterfacePreference.useRedesign {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(after ?? "–")
+                        .font(LoopDesign.Typeface.statValueSmall)
+                        .foregroundStyle(color)
+                    if let before {
+                        Text(String(format: NSLocalizedString("was %1$@", comment: "The value before a setup change, under the value since it. (1: value, e.g. 78%)"), before))
+                            .font(LoopDesign.Typeface.footnote)
+                            .foregroundStyle(LoopDesign.Palette.inkMuted)
+                    }
+                }
+            } else if let before {
                 Text(String(format: NSLocalizedString("%1$@ → %2$@", comment: "A value before and since the setup change (1: before, 2: since)"), before, after ?? "–"))
             } else {
                 Text(after ?? "–")
@@ -182,10 +226,10 @@ struct CurrentSetupView: View {
         String(format: NSLocalizedString("%@ U", comment: "Insulin amount in units (1: number)"), value.formatted(.number.precision(.fractionLength(1))))
     }
 
-    private func summary(_ change: SetupChange) -> String {
+    private func summary(_ change: SetupChange) -> [String] {
         guard !change.isLowerBound else {
-            return String(format: NSLocalizedString("No setup change has been recorded since %@, so there's no earlier setup to compare with.", comment: "Setup summary when the start of the setup isn't known (1: date)"),
-                          change.date.formatted(date: .abbreviated, time: .omitted))
+            return [String(format: NSLocalizedString("No setup change has been recorded since %@, so there's no earlier setup to compare with.", comment: "Setup summary when the start of the setup isn't known (1: date)"),
+                           change.date.formatted(date: .abbreviated, time: .omitted))]
         }
         let changed = ListFormatter.localizedString(byJoining: change.items.map(\.title))
         let isLatest = viewModel.history?.end(of: change) == nil
@@ -205,7 +249,7 @@ struct CurrentSetupView: View {
             if !viewModel.isLoading {
                 sentences.append(NSLocalizedString("Results appear after a day with the new setup.", comment: "Setup summary before a day has passed since the change"))
             }
-            return sentences.joined(separator: " ")
+            return sentences
         }
         let after = comparison.after
         if let before = comparison.before, let tirBefore = before.timeInRange, let tirAfter = after.timeInRange,
@@ -224,7 +268,7 @@ struct CurrentSetupView: View {
         if comparison.isSettling {
             sentences.append(NSLocalizedString("With less than 2 weeks so far, these numbers can still change a lot.", comment: "Setup summary note while the new setup has run less than two weeks"))
         }
-        return sentences.joined(separator: " ")
+        return sentences
     }
 
     private func changeDescription(_ before: Double, _ after: Double, threshold: Double) -> String {
@@ -256,6 +300,15 @@ extension SetupChange {
             return String(format: NSLocalizedString("at least %@", comment: "Time since the setup last changed, when the change date is not known exactly (1: duration, e.g. 3 days)"), duration)
         }
         return duration
+    }
+
+    /// What changed, in as few words as fit a settings row.
+    var shortDescription: String? {
+        guard let item = items.first else { return nil }
+        if isInitialSetup { return itemsDescription }
+        return items.count > 1
+            ? String(format: NSLocalizedString("%@ and more", comment: "Several settings changed together (1: the first one)"), item.title)
+            : item.title
     }
 
     var itemsDescription: String {
@@ -333,6 +386,21 @@ extension ExperimentOption {
             return NSLocalizedString("Integral Retrospective Correction", comment: "Title of integral retrospective correction experiment")
         case .slowRetrospectiveCorrection:
             return NSLocalizedString("Slow Retrospective Correction", comment: "Title of slow retrospective correction experiment")
+        }
+    }
+
+    /// What the experiment does, as both interfaces show it. Paragraphs are separated by a blank line, and the first
+    /// says what it is.
+    var explanation: String {
+        switch self {
+        case .guardAndRunway:
+            return NSLocalizedString("Guard + Runway pairs a guard against lows with a little more automatic correction when there is room for it.\n\nAfter a low: for 12 hours after a reading below 70 mg/dL (3.9 mmol/L), while glucose is below 180 mg/dL (10 mmol/L), rises count less toward retrospective correction, so the rebound after treating a low is not taken as a lasting need for more insulin.\n\nVolatility: with no carbs on board, the low guard checks the first two hours of the forecast lowered according to how much glucose has been varying recently, so Loop holds back insulin sooner when glucose is unsettled. The forecast you see and the size of corrections are not lowered.\n\nRunway: at 150 mg/dL (8.3 mmol/L) or above, Loop gives some extra automatic insulin when glucose is calm enough that suspending basal could still take it back before reaching your glucose safety limit. The extra shrinks as carbs on board rise, and stops at 20 g.\n\nNew in version 2: the volatility band only affects the low guard, and the runway fades out with carbs instead of stopping at any carbs.\n\nYour correction range, manual bolus recommendations and glucose safety limit are unchanged. This experiment has been evaluated in simulation and in replays of real data, not yet by people using it.", comment: "Description of Guard + Runway experiment, second version.")
+        case .slowRetrospectiveCorrection:
+            return NSLocalizedString("Slow Retrospective Correction looks back over the last 3 days for a lasting difference between what your settings expect and what your glucose did.\n\nWhen glucose has kept rising more than Loop's forecasts explained, Loop doses as if your insulin sensitivity were lower, giving more insulin. When glucose has kept falling more than expected, it gives less. The adjustment builds over about a day and stays between 0.7 and 1.3 times your insulin sensitivity.\n\nIt applies to the forecast, automatic dosing and bolus recommendations. Meals eaten without a carb entry in those 3 days look like unexplained rises and lead to more insulin. With less than 3 days of data it adjusts less.\n\nThis experiment has been evaluated in simulation and in replays of real data, not yet by people using it.", comment: "Description of Slow Retrospective Correction experiment.")
+        case .glucoseBasedApplicationFactor:
+            return NSLocalizedString("Loop normally gives 40% of your predicted insulin needs each dosing cycle.\n\nWhen the Glucose Based Partial Application experiment is enabled, Loop will vary the percentage of recommended bolus delivered each cycle with glucose level.\n\nNear correction range, it will use 20% (similar to Temp Basal), and gradually increase to a maximum of 80% at high glucose (200 mg/dL, 11.1 mmol/L).\n\nPlease be aware that during fast rising glucose, such as after an unannounced meal, this feature, combined with velocity and retrospective correction effects, may result in a larger dose than your ISF would call for.", comment: "Description of Glucose Based Partial Application toggle.")
+        case .integralRetrospectiveCorrection:
+            return NSLocalizedString("Integral Retrospective Correction (IRC) is an extension of the standard Retrospective Correction (RC) algorithm component in Loop, which adjusts the forecast based on the history of discrepancies between predicted and actual glucose levels.\n\nIn contrast to RC, which looks at discrepancies over the last 30 minutes, with IRC, the history of discrepancies adds up over time. So continued positive discrepancies over time will result in increased dosing. If the discrepancies are negative over time, Loop will reduce dosing further.", comment: "Description of Integral Retrospective Correction toggle.")
         }
     }
 }

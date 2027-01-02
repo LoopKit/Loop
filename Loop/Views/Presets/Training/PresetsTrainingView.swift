@@ -10,6 +10,35 @@ import LoopKit
 import LoopKitUI
 import SwiftUI
 
+/// Both interfaces show the same training, in the same words. Only its grounds, accents and buttons differ.
+enum TrainingStyle {
+    private static var isRedesign: Bool { LoopInterfacePreference.useRedesign }
+
+    static func ground(of step: PresetsTraining.Step) -> Color {
+        isRedesign ? LoopDesign.Palette.surface : step.contentBackground
+    }
+
+    /// A panel that stands out from the page.
+    static var card: Color { isRedesign ? LoopDesign.Palette.surfaceRaised : Color(UIColor.systemBackground) }
+    /// A panel the classic page sets a shade darker than itself.
+    static var inset: Color { isRedesign ? LoopDesign.Palette.surfaceRaised : Color(UIColor.secondarySystemBackground) }
+    static var accent: Color { isRedesign ? LoopDesign.Palette.accentInk : .accentColor }
+    static var cornerRadius: CGFloat { isRedesign ? LoopDesign.Radius.lg : 10 }
+    static var title: Font { isRedesign ? LoopDesign.Typeface.title : .largeTitle.bold() }
+    static var showsTitleRule: Bool { !isRedesign }
+}
+
+private extension View {
+    @ViewBuilder
+    func trainingButton(isSecondary: Bool = false) -> some View {
+        if LoopInterfacePreference.useRedesign {
+            buttonStyle(.loopAction(isSecondary ? .quiet : .primary))
+        } else {
+            buttonStyle(ActionButtonStyle(isSecondary ? .secondary : .primary))
+        }
+    }
+}
+
 public struct PresetsTrainingView: View {
 
     @Environment(\.appName) private var appName
@@ -81,19 +110,19 @@ public struct PresetsTrainingView: View {
             Button("Start Required Training") {
                 training.next()
             }
-            .buttonStyle(ActionButtonStyle())
+            .trainingButton()
         case .continue:
             Button("Continue") {
                 training.next()
             }
-            .buttonStyle(ActionButtonStyle())
+            .trainingButton()
         case .close:
             Button("Close") {
                 close()
                 training.trainingCompletion.completedChapters[.trainingComplete] = true
                 onComplete?()
             }
-            .buttonStyle(ActionButtonStyle())
+            .trainingButton()
         case .closeOrContinue(let continueTo, let chapter):
             VStack(spacing: 12) {
                 Button("Close Training") {
@@ -103,12 +132,12 @@ public struct PresetsTrainingView: View {
 
                     close()
                 }
-                .buttonStyle(ActionButtonStyle(.secondary))
+                .trainingButton(isSecondary: true)
 
                 Button("Continue to \(continueTo)") {
                     training.next()
                 }
-                .buttonStyle(ActionButtonStyle())
+                .trainingButton()
             }
         }
     }
@@ -119,7 +148,7 @@ public struct PresetsTrainingView: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(spacing: 8) {
                     Text(step.title(appName: appName))
-                        .font(.largeTitle.bold())
+                        .font(TrainingStyle.title)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 16)
@@ -131,7 +160,9 @@ public struct PresetsTrainingView: View {
                             showSkipToChapterSelector = true
                         }
 
-                    Divider()
+                    if TrainingStyle.showsTitleRule {
+                        Divider()
+                    }
                 }
                 .padding(.bottom, 24)
 
@@ -162,7 +193,7 @@ public struct PresetsTrainingView: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .background(step.contentBackground.ignoresSafeArea(.all))
+        .background(TrainingStyle.ground(of: step).ignoresSafeArea(.all))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarHidden(false)
         .toolbar {

@@ -55,7 +55,7 @@ struct TintedContent<Content: View>: View {
         }
         .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 10)
+            RoundedRectangle(cornerRadius: TrainingStyle.cornerRadius)
                 .fill(tint.opacity(0.1))
         )
     }
@@ -75,7 +75,7 @@ struct TintedTip: View {
                 tintColor.color
                     .cornerRadius(10)
                     .overlay(
-                        Color(UIColor.systemBackground)
+                        TrainingStyle.card
                             .cornerRadius(10)
                             .padding(.leading, 3)
                     )

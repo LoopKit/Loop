@@ -14,18 +14,49 @@ import HealthKit
 struct LiveActivityManagementView: View {
     @EnvironmentObject private var displayGlucosePreference: DisplayGlucosePreference
     @StateObject private var viewModel = LiveActivityManagementViewModel()
-    @State private var previousViewModel = LiveActivityManagementViewModel()
-    
-    @State private var isDirty = false
    
     var body: some View {
+        if LoopInterfacePreference.useRedesign {
+            redesignedBody
+        } else {
+            classicBody
+        }
+    }
+    
+    private var redesignedBody: some View {
+        List {
+            Section(header: Text(NSLocalizedString("Lock Screen, Dynamic Island and CarPlay", comment: "Header over the switch for Loop's Live Activity")).settingsHeader()) {
+                enabledToggle
+            }
+            
+            Section(header: Text(NSLocalizedString("What it shows", comment: "Header over the choices for what Loop's Live Activity shows")).settingsHeader()) {
+                Picker(NSLocalizedString("Mode", comment: "Title for mode live activity toggle"), selection: $viewModel.mode) {
+                    ForEach(LiveActivityMode.all, id: \.self) { mode in
+                        Text(mode.name()).tag(mode)
+                    }
+                }
+                displayOptions
+                configureDisplayLink
+            }
+        }
+        .insetGroupedListStyle()
+        .settingsPage()
+        .safeAreaInset(edge: .bottom) {
+            Button(NSLocalizedString("Save", comment: ""), action: viewModel.save)
+                .buttonStyle(.loopAction(.primary))
+                .disabled(!viewModel.hasChanges)
+                .padding(.horizontal, LoopDesign.Space.s4)
+                .padding(.vertical, LoopDesign.Space.s2)
+                .background(LoopDesign.Palette.surface)
+        }
+        .navigationTitle(NSLocalizedString("Live Activity", comment: "Live Activity settings button text"))
+    }
+    
+    private var classicBody: some View {
         VStack {
             List {
                 Section(header: Text("Lock Screen / Dynamic Island / CarPlay")) {
-                    Toggle(NSLocalizedString("Enabled", comment: "Title for enable live activity toggle"), isOn: $viewModel.enabled)
-                        .onChange(of: viewModel.enabled) {
-                            self.isDirty = previousViewModel.enabled != viewModel.enabled
-                        }
+                    enabledToggle
                 }
 
                 Section(header: Text("Select Lock Screen Display Options")){
@@ -49,70 +80,56 @@ struct LiveActivityManagementView: View {
                             .labelsHidden()
                         }
                     )
-                    .onChange(of: viewModel.mode) {
-                        self.isDirty = previousViewModel.mode != viewModel.mode
-                    }
                 }
                 
                 Section(header: Text("Display Control Options")) {
-                    Toggle(NSLocalizedString("Display prediction in plot", comment: "Title for prediction line toggle"), isOn: $viewModel.addPredictiveLine)
-                        .transition(.move(edge: viewModel.mode == .large ? .top : .bottom))
-                        .onChange(of: viewModel.addPredictiveLine) {
-                            self.isDirty = previousViewModel.addPredictiveLine != viewModel.addPredictiveLine
-                        }
-                    
-                    Toggle(NSLocalizedString("Display colors for glucose", comment: "Title for glucose coloring"), isOn: $viewModel.useLimits)
-                        .transition(.move(edge: viewModel.mode == .large ? .top : .bottom))
-                        .onChange(of: viewModel.useLimits) {
-                            self.isDirty = previousViewModel.useLimits != viewModel.useLimits
-                        }
-                    
-                    if self.viewModel.useLimits {
-                        if self.displayGlucosePreference.unit == .millimolesPerLiter {
-                            TextInput(label: "Upper limit", value: $viewModel.upperLimitChartMmol)
-                                .transition(.move(edge: viewModel.useLimits ? .top : .bottom))
-                                .onChange(of: viewModel.upperLimitChartMmol) {
-                                    self.isDirty = previousViewModel.upperLimitChartMmol != viewModel.upperLimitChartMmol
-                                }
-                            TextInput(label: "Lower limit", value: $viewModel.lowerLimitChartMmol)
-                                .transition(.move(edge: viewModel.useLimits ? .top : .bottom))
-                                .onChange(of: viewModel.lowerLimitChartMmol) {
-                                    self.isDirty = previousViewModel.lowerLimitChartMmol != viewModel.lowerLimitChartMmol
-                                }
-                        } else {
-                            TextInput(label: "Upper limit", value: $viewModel.upperLimitChartMg)
-                                .transition(.move(edge: viewModel.useLimits ? .top : .bottom))
-                                .onChange(of: viewModel.upperLimitChartMg) {
-                                    self.isDirty = previousViewModel.upperLimitChartMg != viewModel.upperLimitChartMg
-                                }
-                            TextInput(label: "Lower limit", value: $viewModel.lowerLimitChartMg)
-                                .transition(.move(edge: viewModel.useLimits ? .top : .bottom))
-                                .onChange(of: viewModel.lowerLimitChartMg) {
-                                    self.isDirty = previousViewModel.lowerLimitChartMg != viewModel.lowerLimitChartMg
-                           }
-                        }
-                    }
+                    displayOptions
                 }
                 
                 Section(header: Text("Configure Lock Screen / Carplay Row")) {
-                    NavigationLink(
-                        destination: LiveActivityBottomRowManagerView(),
-                        label: { Text(NSLocalizedString("Configure Display", comment: "")) }
-                    )
+                    configureDisplayLink
                 }
             }
             .animation(.easeInOut, value: UUID())
             .insetGroupedListStyle()
             
             Spacer()
-            Button(action: save) {
+            Button(action: viewModel.save) {
                 Text(NSLocalizedString("Save", comment: ""))
             }
             .buttonStyle(ActionButtonStyle())
-            .disabled(!isDirty)
+            .disabled(!viewModel.hasChanges)
             .padding([.bottom, .horizontal])
         }
             .navigationBarTitle(Text(NSLocalizedString("Live activity", comment: "Live activity screen title")))
+    }
+    
+    private var enabledToggle: some View {
+        Toggle(NSLocalizedString("Enabled", comment: "Title for enable live activity toggle"), isOn: $viewModel.enabled)
+    }
+    
+    @ViewBuilder
+    private var displayOptions: some View {
+        Toggle(NSLocalizedString("Display prediction in plot", comment: "Title for prediction line toggle"), isOn: $viewModel.addPredictiveLine)
+            .transition(.move(edge: viewModel.mode == .large ? .top : .bottom))
+        
+        Toggle(NSLocalizedString("Display colors for glucose", comment: "Title for glucose coloring"), isOn: $viewModel.useLimits)
+            .transition(.move(edge: viewModel.mode == .large ? .top : .bottom))
+        
+        if self.viewModel.useLimits {
+            let isMmol = self.displayGlucosePreference.unit == .millimolesPerLiter
+            TextInput(label: "Upper limit", value: isMmol ? $viewModel.upperLimitChartMmol : $viewModel.upperLimitChartMg)
+                .transition(.move(edge: viewModel.useLimits ? .top : .bottom))
+            TextInput(label: "Lower limit", value: isMmol ? $viewModel.lowerLimitChartMmol : $viewModel.lowerLimitChartMg)
+                .transition(.move(edge: viewModel.useLimits ? .top : .bottom))
+        }
+    }
+    
+    private var configureDisplayLink: some View {
+        NavigationLink(
+            destination: LiveActivityBottomRowManagerView(),
+            label: { Text(NSLocalizedString("Configure Display", comment: "")) }
+        )
     }
     
     @ViewBuilder
@@ -124,23 +141,5 @@ struct LiveActivityManagementView: View {
                 .multilineTextAlignment(.trailing)
             Text(self.displayGlucosePreference.unit.localizedShortUnitString)
         }
-    }
-    
-    private func save() {
-        var settings = UserDefaults.standard.liveActivity ?? LiveActivitySettings()
-        settings.enabled = viewModel.enabled
-        settings.mode = viewModel.mode
-        settings.addPredictiveLine = viewModel.addPredictiveLine
-        settings.useLimits = viewModel.useLimits
-        settings.upperLimitChartMmol = viewModel.upperLimitChartMmol
-        settings.lowerLimitChartMmol = viewModel.lowerLimitChartMmol
-        settings.upperLimitChartMg = viewModel.upperLimitChartMg
-        settings.lowerLimitChartMg = viewModel.lowerLimitChartMg
-        
-        UserDefaults.standard.liveActivity = settings
-        NotificationCenter.default.post(name: .LiveActivitySettingsChanged, object: settings)
-        
-        self.isDirty = false
-        previousViewModel = LiveActivityManagementViewModel()
     }
 }

@@ -123,6 +123,172 @@ class BolusEntryViewModelTests: XCTestCase {
         await bolusEntryViewModel.generateRecommendationAndStartObserving()
     }
 
+    // MARK: Prediction without the bolus
+
+    private func prediction(_ values: [Double]) -> [PredictedGlucoseValue] {
+        values.enumerated().map {
+            PredictedGlucoseValue(startDate: now.addingTimeInterval(.minutes(5 * Double($0.offset))), quantity: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: $0.element))
+        }
+    }
+
+    func testBolusIsComparedForWhatThePumpCanGive() async throws {
+        bolusEntryViewModel.comparesPredictionWithoutBolus = true
+        bolusEntryViewModel.updateEnteredBolus(1.06)
+        await bolusEntryViewModel.update()
+        XCTAssertEqual(try XCTUnwrap(bolusEntryViewModel.bolusComparison).units, 1.05, accuracy: 0.0001)
+        XCTAssertTrue(delegate.predictedDoses.contains { abs($0 - 1.05) < 0.0001 })
+    }
+
+    // MARK: Recommendations for an earlier reading
+
+    func testRecommendationForAnEarlierReadingIsDropped() async throws {
+        await bolusEntryViewModel.generateRecommendationAndStartObserving()
+        XCTAssertTrue(bolusEntryViewModel.isRecommendationCurrent)
+        let before = bolusEntryViewModel.recommendedBolus
+
+        // The reading is deleted while Loop is still recommending for it.
+        delegate.recommendationResult = .success(ManualBolusRecommendation(amount: 7, notice: nil))
+        delegate.duringRecommendation = { [unowned self] in
+            self.delegate.duringRecommendation = nil
+            self.bolusEntryViewModel.manualGlucoseQuantity = nil
+        }
+        await bolusEntryViewModel.update()
+        XCTAssertFalse(bolusEntryViewModel.isRecommendationCurrent)
+        XCTAssertEqual(bolusEntryViewModel.recommendedBolus, before)
+    }
+
+    func testAChangeOfReadingWarnsOnlyWhenLoopMadeIt() async throws {
+        func fingerstick() async {
+            bolusEntryViewModel.activeAlert = nil
+            delegate.mostRecentGlucoseDataDate = .distantPast
+            delegate.recommendationResult = .success(ManualBolusRecommendation(amount: 2, notice: nil))
+            bolusEntryViewModel.isManualGlucoseEntryEnabled = true
+            bolusEntryViewModel.manualGlucoseQuantity = Self.exampleManualGlucoseQuantity
+            await bolusEntryViewModel.update()
+            bolusEntryViewModel.activeAlert = nil
+            delegate.recommendationResult = .success(ManualBolusRecommendation(amount: 7, notice: nil))
+        }
+
+        await fingerstick()
+        bolusEntryViewModel.manualGlucoseQuantity = nil
+        await bolusEntryViewModel.update()
+        XCTAssertNil(bolusEntryViewModel.activeAlert, "The person deleted the reading")
+
+        // The CGM is back, so Loop drops the reading.
+        await fingerstick()
+        delegate.mostRecentGlucoseDataDate = now
+        await bolusEntryViewModel.update()
+        XCTAssertFalse(bolusEntryViewModel.isManualGlucoseEntryEnabled)
+        XCTAssertEqual(bolusEntryViewModel.recommendedBolus?.doubleValue(for: .internationalUnit), 7)
+        XCTAssertEqual(bolusEntryViewModel.activeAlert, .recommendationChanged)
+    }
+
+    func testBolusIsNotComparedUnlessAsked() async throws {
+        bolusEntryViewModel.enteredBolus = Self.exampleBolusQuantity
+        await bolusEntryViewModel.update()
+        XCTAssertNil(bolusEntryViewModel.bolusComparison)
+        XCTAssertEqual(delegate.predictedDoses.last, 1, "Only the prediction with the bolus should run")
+    }
+
+    func testBolusComparisonHasBothPredictionsAndLeavesTheDecisionAlone() async throws {
+        delegate.prediction = prediction([150, 120, 90])
+        delegate.predictionWithoutDose = prediction([150, 180, 210])
+        bolusEntryViewModel.comparesPredictionWithoutBolus = true
+        bolusEntryViewModel.enteredBolus = Self.exampleBolusQuantity
+        await bolusEntryViewModel.update()
+
+        let comparison = try XCTUnwrap(bolusEntryViewModel.bolusComparison)
+        XCTAssertEqual(comparison.units, 1)
+        XCTAssertEqual(comparison.withBolus.map { $0.quantity.doubleValue(for: .milligramsPerDeciliter) }, [150, 120, 90])
+        XCTAssertEqual(comparison.withoutBolus.map { $0.quantity.doubleValue(for: .milligramsPerDeciliter) }, [150, 180, 210])
+        // The prediction stored with the decision is the one with the bolus.
+        XCTAssertEqual(bolusEntryViewModel.predictedGlucoseValues.map { $0.quantity.doubleValue(for: .milligramsPerDeciliter) }, [150, 120, 90])
+    }
+
+    func testBolusComparisonWithNoBolusIsOnePrediction() async throws {
+        delegate.prediction = prediction([150, 160])
+        delegate.predictionWithoutDose = prediction([1, 1])
+        bolusEntryViewModel.comparesPredictionWithoutBolus = true
+        await bolusEntryViewModel.update()
+        let comparison = try XCTUnwrap(bolusEntryViewModel.bolusComparison)
+        XCTAssertEqual(comparison.units, 0)
+        XCTAssertEqual(comparison.withoutBolus.map(\.quantity), comparison.withBolus.map(\.quantity))
+    }
+
+    func testBolusOutcomeFindsWhenGlucoseDropsBelowTheSafetyLimit() throws {
+        let limit = LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: 75)
+        func outcome(_ with: [Double]) throws -> BolusOutcome {
+            try XCTUnwrap(BolusOutcome(.init(units: 2, withBolus: prediction(with), withoutBolus: prediction(with.map { $0 + 40 })), readings: [], safetyLimit: limit, now: now))
+        }
+        XCTAssertNil(try outcome([150, 100, 75]).low)
+        XCTAssertEqual(try outcome([150, 100, 74, -60]).low?.date, now.addingTimeInterval(.minutes(10)))
+        XCTAssertNil(BolusOutcome(.init(units: 2, withBolus: [], withoutBolus: []), readings: [], safetyLimit: limit, now: now))
+    }
+
+    func testBolusOutcomeSaysWhenGlucoseIsAlreadyLow() throws {
+        let reading = SimpleGlucoseValue(startDate: now.addingTimeInterval(.minutes(-3)), quantity: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: 70))
+        let outcome = try XCTUnwrap(BolusOutcome(.init(units: 0, withBolus: prediction([80, 110]), withoutBolus: prediction([80, 110])), readings: [reading],
+                                                 safetyLimit: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: 75), now: now))
+        XCTAssertEqual(outcome.low?.isNow, true)
+    }
+
+    func testDeletedFingerstickIsNotUsed() async throws {
+        bolusEntryViewModel.manualGlucoseQuantity = Self.exampleManualGlucoseQuantity
+        XCTAssertNotNil(bolusEntryViewModel.manualGlucoseSample)
+        bolusEntryViewModel.manualGlucoseQuantity = nil
+        XCTAssertNil(bolusEntryViewModel.manualGlucoseSample)
+    }
+
+    func testAmountFollowsTheRecommendationUntilEdited() {
+        let format = { (units: Double) in "\(units)" }
+        var amount = BolusAmount()
+        amount.recommendationUpdated(nil, format: format)
+        XCTAssertEqual(amount.text, "")
+        amount.recommendationUpdated(4.4, format: format)
+        XCTAssertEqual(amount.text, "4.4")
+        amount.recommendationUpdated(3.9, format: format)
+        XCTAssertEqual(amount.text, "3.9")
+        XCTAssertFalse(amount.wasCleared)
+        amount.recommendationUpdated(0, format: format)
+        XCTAssertEqual(amount.text, "")
+    }
+
+    func testAmountChangedByHandIsClearedOnlyWhenTheRecommendationChanges() {
+        let format = { (units: Double) in "\(units)" }
+        var amount = BolusAmount()
+        amount.recommendationUpdated(4.4, format: format)
+        amount.edit("1.")
+        // Loop publishes on every update. The same recommendation mustn't wipe "1." and let "5" become the amount.
+        amount.recommendationUpdated(4.4, format: format)
+        XCTAssertEqual(amount.text, "1.")
+        XCTAssertFalse(amount.wasCleared)
+
+        for changed in [3.9, 0, nil] {
+            amount.edit("1.5")
+            amount.recommendationUpdated(changed, format: format)
+            XCTAssertEqual(amount.text, "")
+            XCTAssertTrue(amount.wasCleared)
+        }
+        amount.follow(3.9, format: format)
+        XCTAssertEqual(amount.text, "3.9")
+        XCTAssertFalse(amount.edited)
+    }
+
+    func testBolusScreenStepsToTheNextTenth() {
+        XCTAssertEqual(BolusAmount.step(from: 4.35, up: true, by: 0.1, maximum: 10), 4.4)
+        XCTAssertEqual(BolusAmount.step(from: 4.35, up: false, by: 0.1, maximum: 10), 4.3)
+        XCTAssertEqual(BolusAmount.step(from: 0.3, up: false, by: 0.1, maximum: 10), 0.2)
+        XCTAssertEqual(BolusAmount.step(from: 0.3, up: true, by: 0.1, maximum: 10), 0.4)
+        XCTAssertEqual(BolusAmount.step(from: 0.05, up: false, by: 0.1, maximum: 10), 0)
+        XCTAssertEqual(BolusAmount.step(from: 9.95, up: true, by: 0.1, maximum: 9.98), 9.98)
+        // Every tenth survives the trip through the formatter, which rounds down.
+        for tenths in 1...300 {
+            let units = BolusAmount.step(from: Double(tenths - 1) / 10, up: true, by: 0.1, maximum: 30)
+            bolusEntryViewModel.updateEnteredBolus(bolusEntryViewModel.formatBolusAmount(units))
+            XCTAssertEqual(bolusEntryViewModel.enteredBolusAmount, Double(tenths) / 10, accuracy: 1e-9)
+        }
+    }
+
     func testInitialConditions() throws {
         XCTAssertEqual(0, bolusEntryViewModel.glucoseValues.count)
         XCTAssertEqual(0, bolusEntryViewModel.predictedGlucoseValues.count)
@@ -1001,6 +1167,9 @@ fileprivate class MockBolusEntryViewModelDelegate: BolusEntryViewModelDelegate {
     var activeCarbs: CarbValue?
 
     var prediction: [PredictedGlucoseValue] = []
+    /// What a prediction with no dose returns, when it should differ from `prediction`.
+    var predictionWithoutDose: [PredictedGlucoseValue]?
+    private(set) var predictedDoses: [Double] = []
     var lastGeneratePredictionInput: StoredDataAlgorithmInput?
 
 
@@ -1009,11 +1178,17 @@ fileprivate class MockBolusEntryViewModelDelegate: BolusEntryViewModelDelegate {
         potentialDose: SimpleInsulinDose?,
         manualGlucose: NewGlucoseSample?
     ) async throws -> (historicGlucose: [StoredGlucoseSample], predictedGlucose: [PredictedGlucoseValue]) {
+        predictedDoses.append(potentialDose?.volume ?? 0)
+        if potentialDose == nil, let predictionWithoutDose {
+            return (historicGlucose: loopStateInput.glucoseHistory, predictedGlucose: predictionWithoutDose)
+        }
         return (historicGlucose: loopStateInput.glucoseHistory, predictedGlucose: prediction)
     }
 
     var recommendationResult: Result<ManualBolusRecommendation?, Error> = .success(nil)
 
+    /// Runs while a recommendation is being worked out, for what can change meanwhile.
+    var duringRecommendation: (@MainActor () async -> Void)?
     var manualGlucoseSampleForBolusRecommendation: NewGlucoseSample?
     var carbEntryChangeForBolusRecommendation: CarbEntryChange?
 
@@ -1025,6 +1200,7 @@ fileprivate class MockBolusEntryViewModelDelegate: BolusEntryViewModelDelegate {
 
         manualGlucoseSampleForBolusRecommendation = manualGlucoseSample
         carbEntryChangeForBolusRecommendation = carbEntryChange
+        await duringRecommendation?()
 
         switch recommendationResult {
         case .success(let recommendation):
