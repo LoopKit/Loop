@@ -27,7 +27,7 @@ struct WatchActionsView: View {
 
             HStack(spacing: 0) {
                 CircleTintedButton(
-                    label: "Carbs",
+                    label: NSLocalizedString("Carbs", comment: "Watch action button label for carb entry"),
                     image: Image("carbs"),
                     foregroundTint: .carbs,
                     backgroundTint: .darkCarbs
@@ -36,7 +36,7 @@ struct WatchActionsView: View {
                     loopManager.bolusViewModel = CarbAndBolusFlowViewModel(configuration: .carbEntry(nil))
                 }
                 CircleTintedButton(
-                    label: "Bolus",
+                    label: NSLocalizedString("Bolus", comment: "Watch action button label for bolus entry"),
                     image: Image("bolus"),
                     foregroundTint: .insulin,
                     backgroundTint: .darkInsulin
@@ -48,7 +48,7 @@ struct WatchActionsView: View {
             .padding(.bottom, 4)
             HStack {
                 CircleTintedButton(
-                    label: "Presets",
+                    label: NSLocalizedString("Presets", comment: "Watch action button label for presets"),
                     image: Image("presets"),
                     foregroundTint: overrideActive ? .darkPresets : .presets,
                     backgroundTint: overrideActive ? .presets : .darkPresets

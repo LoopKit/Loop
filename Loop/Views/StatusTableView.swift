@@ -139,7 +139,7 @@ struct StatusTableView: View {
                 }
         } tabs: {
             ActionTab(
-                title: "Add Carbs",
+                title: NSLocalizedString("Add Carbs", comment: "The label of the carb entry tab bar button"),
                 icon: "carbs",
                 tintColor: .carbTintColor
             ) {
@@ -147,7 +147,7 @@ struct StatusTableView: View {
             }
             
             ActionTab(
-                title: "Bolus",
+                title: NSLocalizedString("Bolus", comment: "The label of the bolus tab bar button"),
                 icon: "bolus",
                 tintColor: .insulinTintColor
             ) {
@@ -155,7 +155,7 @@ struct StatusTableView: View {
             }
             
             ActionTab(
-                title: "Presets",
+                title: NSLocalizedString("Presets", comment: "The label of the presets tab bar button"),
                 icon: viewModel.temporaryPresetsManager.activeOverride != nil
                     ? "presets-selected"
                     : "presets",
@@ -165,7 +165,7 @@ struct StatusTableView: View {
             }
             
             ActionTab(
-                title: "Settings",
+                title: NSLocalizedString("Settings", comment: "The label of the settings tab bar button"),
                 icon: "settings",
                 tintColor: .secondaryLabel
             ) {

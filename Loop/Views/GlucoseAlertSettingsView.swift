@@ -191,17 +191,17 @@ struct AlertProfileDetailView: View {
             }
 
             Section("Glucose Alerts") {
-                alertRow(title: "Urgent Low",
-                         value: config.urgentLowEnabled ? formatGlucose(config.urgentLowThresholdMgDL, displayGlucosePreference) : "Off",
+                alertRow(title: NSLocalizedString("Urgent Low", comment: "Urgent low glucose alert name"),
+                         value: config.urgentLowEnabled ? formatGlucose(config.urgentLowThresholdMgDL, displayGlucosePreference) : NSLocalizedString("Off", comment: "Glucose alert disabled status"),
                          destination: GlucoseAlertDetailView.urgentLow(manager: manager, profileID: profileID, detail: self))
-                alertRow(title: "Predicted Low",
-                         value: config.predictedLowEnabled ? "On" : "Off",
+                alertRow(title: NSLocalizedString("Predicted Low", comment: "Predicted low glucose alert name"),
+                         value: config.predictedLowEnabled ? NSLocalizedString("On", comment: "Glucose alert enabled status") : NSLocalizedString("Off", comment: "Glucose alert disabled status"),
                          destination: GlucoseAlertDetailView.predictedLow(manager: manager, profileID: profileID, detail: self))
-                alertRow(title: "Low",
-                         value: config.lowEnabled ? formatGlucose(config.lowThresholdMgDL, displayGlucosePreference) : "Off",
+                alertRow(title: NSLocalizedString("Low", comment: "Low glucose alert name"),
+                         value: config.lowEnabled ? formatGlucose(config.lowThresholdMgDL, displayGlucosePreference) : NSLocalizedString("Off", comment: "Glucose alert disabled status"),
                          destination: GlucoseAlertDetailView.low(manager: manager, profileID: profileID, detail: self))
-                alertRow(title: "High",
-                         value: config.highEnabled ? formatGlucose(config.highThresholdMgDL, displayGlucosePreference) : "Off",
+                alertRow(title: NSLocalizedString("High", comment: "High glucose alert name"),
+                         value: config.highEnabled ? formatGlucose(config.highThresholdMgDL, displayGlucosePreference) : NSLocalizedString("Off", comment: "Glucose alert disabled status"),
                          destination: GlucoseAlertDetailView.high(manager: manager, profileID: profileID, detail: self))
             }
             .disabled(!manager.effectiveLoopAlertsEnabled)

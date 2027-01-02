@@ -240,13 +240,14 @@ public final class LoopCompletionHUDView: BaseHUDView {
         
         let timeAgoString: NSAttributedString
         if includeGreaterThan {
-            timeAgoString = NSAttributedString(string: String(format: LocalizedString(" >%@ ago", comment: "Format string describing the time interval since the last completion date, last cgm or last pump communication. (1: The localized date components"), timeString))
+            timeAgoString = NSAttributedString(string: String(format: LocalizedString(">%@ ago", comment: "Format string describing the time interval since the last completion date, last cgm or last pump communication. (1: The localized date components"), timeString))
         } else {
-            timeAgoString = NSAttributedString(string: String(format: LocalizedString(" %@ ago", comment: "Format string describing the time interval since the last completion date, last cgm or last pump communication. (1: The localized date components"), timeString))
+            timeAgoString = NSAttributedString(string: String(format: LocalizedString("%@ ago", comment: "Format string describing the time interval since the last completion date, last cgm or last pump communication. (1: The localized date components"), timeString))
         }
         
         let combined = NSMutableAttributedString()
         combined.append(imageString)
+        combined.append(NSAttributedString(string: " "))
         combined.append(timeAgoString)
         
         return combined

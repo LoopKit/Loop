@@ -23,38 +23,38 @@ public enum BottomRowConfiguration: Codable {
     public func name() -> String {
         switch self {
         case .iob:
-            return NSLocalizedString("IOB", comment: "Label used for the Insulin On Board value in the Live Activity view")
+            return LocalizedString("IOB", comment: "Label used for the Insulin On Board value in the Live Activity view")
         case .cob:
-            return NSLocalizedString("COB", comment: "Label used for the Carbohydrates On Board value in the Live Activity view")
+            return LocalizedString("COB", comment: "Label used for the Carbohydrates On Board value in the Live Activity view")
         case .basal:
-            return NSLocalizedString("Basal", comment: "Label used for the Basal Rate plot in the Live Activity view")
+            return LocalizedString("Basal", comment: "Label used for the Basal Rate plot in the Live Activity view")
         case .currentBg:
-            return NSLocalizedString("Current BG", comment: "Label not shown in the Live Activity view")
+            return LocalizedString("Current BG", comment: "Label not shown in the Live Activity view")
         case .eventualBg:
-            return NSLocalizedString("Eventual BG", comment: "Label used for the Forecasted Glucose in the Live Activity view")
+            return LocalizedString("Eventual BG", comment: "Label used for the Forecasted Glucose in the Live Activity view")
         case .deltaBg:
-            return NSLocalizedString("Delta", comment: "Label used for the Delta Glucose in the Live Activity view")
+            return LocalizedString("Delta", comment: "Label used for the Delta Glucose in the Live Activity view")
         case .updatedAt:
-            return NSLocalizedString("at", comment: "Label used for the Updated time value in the Live Activity view")
+            return LocalizedString("at", comment: "Label used for the Updated time value in the Live Activity view")
         }
     }
     
     public func description() -> String {
         switch self {
         case .iob:
-            return NSLocalizedString("Active Insulin (IOB)", comment: "Description for the Insulin On Board selection for the Live Activity configuration")
+            return LocalizedString("Active Insulin (IOB)", comment: "Description for the Insulin On Board selection for the Live Activity configuration")
         case .cob:
-            return NSLocalizedString("Active Carbohydrates (COB)", comment: "Description for the Carbohydrates On Board selection for the Live Activity configuration")
+            return LocalizedString("Active Carbohydrates (COB)", comment: "Description for the Carbohydrates On Board selection for the Live Activity configuration")
         case .basal:
-            return NSLocalizedString("Relative Basal Rate (Basal)", comment: "Description for the Basal Rate plot selection for the Live Activity configuration")
+            return LocalizedString("Relative Basal Rate (Basal)", comment: "Description for the Basal Rate plot selection for the Live Activity configuration")
         case .currentBg:
-            return NSLocalizedString("Current Glucose (Value and Arrow)", comment: "Description for the Current Glucose selection for the Live Activity configuration")
+            return LocalizedString("Current Glucose (Value and Arrow)", comment: "Description for the Current Glucose selection for the Live Activity configuration")
         case .eventualBg:
-            return NSLocalizedString("Forecasted Glucose (Eventual BG)", comment: "Description for the Forecasted Glucose selection for the Live Activity configuration")
+            return LocalizedString("Forecasted Glucose (Eventual BG)", comment: "Description for the Forecasted Glucose selection for the Live Activity configuration")
         case .deltaBg:
-            return NSLocalizedString("Delta Glucose (Delta)", comment: "Description for the Delta Glucose selection for the Live Activity configuration")
+            return LocalizedString("Delta Glucose (Delta)", comment: "Description for the Delta Glucose selection for the Live Activity configuration")
         case .updatedAt:
-            return NSLocalizedString("Updated (at)", comment: "Description for the Updated time selection for the Live Activity configuration")
+            return LocalizedString("Updated (at)", comment: "Description for the Updated time selection for the Live Activity configuration")
         }
     }
 }
@@ -65,15 +65,15 @@ public enum LiveActivityMode: Codable, CustomStringConvertible {
     
     public static let all: [LiveActivityMode] = [.large, .small]
     public var description: String {
-        NSLocalizedString("In which mode do you want to render the Live Activity", comment: "")
+        LocalizedString("In which mode do you want to render the Live Activity", comment: "")
     }
     
     public func name() -> String {
         switch self {
         case .large:
-            return NSLocalizedString("Plot and Row", comment: "Short name to choose the Lock Screen display including the the plot")
+            return LocalizedString("Plot and Row", comment: "Short name to choose the Lock Screen display including the the plot")
         case .small:
-            return NSLocalizedString("Row Only", comment: "Short name to choose the Lock Screen display without the plot")
+            return LocalizedString("Row Only", comment: "Short name to choose the Lock Screen display without the plot")
         }
     }
 }
