@@ -165,6 +165,9 @@
         }
       }
     },
+    "%1$@ already on board" : {
+      "comment" : "On Add carbs: carbs still on board from earlier meals (1: amount, e.g. 5 g)"
+    },
     "%1$@ didn't go in" : {
       "comment" : "Under a stopped bolus on the Now screen: the part that was not delivered. (1: amount of insulin, e.g. 0.55 U)"
     },
@@ -191,6 +194,9 @@
     },
     "%1$@ left" : {
       "comment" : "How long the running preset has to go. (1: duration, e.g. 48m)"
+    },
+    "%1$@ expected left" : {
+      "comment" : "On the carb chart of a meal already eaten: carbs that should still be unabsorbed by now (1: amount, e.g. 32 g)"
     },
     "%1$@ left, battery %2$@" : {
       "comment" : "Under the pump's name in settings. (1: insulin left with its unit, e.g. 120 U; 2: battery level, e.g. 80%)"
@@ -353,6 +359,9 @@
     "%1$@ of your usual insulin" : {
       "comment" : "VoiceOver: how much insulin a preset plans for. (1: percentage)"
     },
+    "%1$@ on board, gone by %2$@" : {
+      "comment" : "On Add carbs before an amount is typed: carbs still on board from earlier meals (1: amount, e.g. 5 g; 2: the time they'll be absorbed)"
+    },
     "%1$@ over %2$@" : {
       "comment" : "A favourite food's carbs and how long they take to absorb. (1: amount, e.g. 45 g; 2: duration, e.g. 3h)"
     },
@@ -377,6 +386,9 @@
     "%1$@, %2$@" : {
       "comment" : "Dose details: the day and time of a dose. (1: weekday and date; 2: time or times)"
     },
+    "%1$@, all gone by %2$@" : {
+      "comment" : "VoiceOver value of the carb chart (1: how long the carbs take to absorb, e.g. 3 hours; 2: the time)"
+    },
     "%1$@, as scheduled" : {
       "comment" : "Insulin log: a basal rate the same as the schedule. (1: rate, e.g. 1.25 U/h)"
     },
@@ -388,6 +400,9 @@
     },
     "%1$@, raised by Loop" : {
       "comment" : "Insulin log: a basal rate above the schedule. (1: rate, e.g. 1.60 U/h)"
+    },
+    "%1$@, until" : {
+      "comment" : "On the carb chart before an amount is typed, over the time absorption would end (1: how long it takes, e.g. 3 hours)"
     },
     "%1$@, usually %2$@" : {
       "comment" : "Under a target range on a preset's sheet. (1: glucose unit; 2: usual target range)"
@@ -1786,6 +1801,9 @@
     "All app sounds are muted until %1$@" : {
       "comment" : "Under the Alert Management row in settings while sounds are muted. (1: time of day)"
     },
+    "All gone by" : {
+      "comment" : "On the carb chart, over the time by which the whole meal will have been absorbed"
+    },
     "All presets" : {
       "comment" : "Heading over the list on the Presets screen"
     },
@@ -1806,6 +1824,9 @@
     },
     "Asks whether to unmute" : {
       "comment" : "VoiceOver hint for the notice on the Now screen saying app sounds are muted"
+    },
+    "at %1$@ yesterday" : {
+      "comment" : "On Add carbs, after Eaten: a meal eaten before midnight (1: time)"
     },
     "Automatic %1$@" : {
       "comment" : "Basal and bolus: bolus Loop gave automatically. (1: units, e.g. 5.4 U)",
@@ -2850,6 +2871,9 @@
     "Carb ratio" : {
       "comment" : "Label of the carb ratio while a preset is on"
     },
+    "Carbs left" : {
+      "comment" : "VoiceOver label of the chart of a meal's carbs running down to nothing"
+    },
     "Carbs on board" : {
       "comment" : "Title of the screen showing how logged carbs are absorbing"
     },
@@ -2999,6 +3023,15 @@
     "Change end time" : {
       "comment" : "Button that changes when the running preset ends"
     },
+    "Change time" : {
+      "comment" : "Button that opens the time panel on Add carbs"
+    },
+    "Changes it" : {
+      "comment" : "VoiceOver hint for the absorption and time buttons on Add carbs"
+    },
+    "Check the time" : {
+      "comment" : "Title of the alert when Add carbs has been open too long to record the meal as eaten now"
+    },
     "Clear" : {
       "comment" : "Button on the bolus screen that clears the amount when Loop recommends no bolus"
     },
@@ -3037,149 +3070,6 @@
     },
     "Critical Alerts are off" : {
       "comment" : "Under an alerts row in settings when iOS doesn't allow Loop's Critical Alerts"
-    },
-    "Custom" : {
-      "comment" : "Carb entry absorption choice Other, before it is chosen: you set the food and absorption time yourself",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مخصص"
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vlastní"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brugerdefineret"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eigene"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personalizado"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oma"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personnalisé"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מותאם אישית"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Egyéni"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personalizzato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カスタム"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Egendefinert"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aangepast"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Własne"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personalizado"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personalizat"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Своё"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vlastné"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anpassad"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Özel"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Власне"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tùy chỉnh"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自定义"
-          }
-        }
-      }
     },
     "Data and services" : {
       "comment" : "Header of the settings for Apple Health, connected services and usage data"
@@ -3344,6 +3234,9 @@
     },
     "eaten since %1$@" : {
       "comment" : "Carbs on board screen, under the day's total carbs. (1: time of the day's first entry)"
+    },
+    "Eating" : {
+      "comment" : "On Add carbs, before the time of a meal that will be eaten later, as in: Eating at 19:30"
     },
     "Edit preset" : {
       "comment" : "VoiceOver label for the button that opens a preset for editing"
@@ -3545,6 +3438,9 @@
     "Glucose from %1$@ at %2$@ to %3$@ %4$@ at %5$@" : {
       "comment" : "VoiceOver summary of a preset's chart. (1: first glucose; 2: its time; 3: last glucose; 4: glucose unit; 5: its time)"
     },
+    "Half gone by %1$@" : {
+      "comment" : "On the carb chart: when half the meal will have been absorbed (1: time)"
+    },
     "Half gone by %1$@ and all gone by %2$@, if nothing more is given." : {
       "comment" : "Under the amount of active insulin on the Insulin screen: when it runs out. (1: time half is left; 2: time none is left)"
     },
@@ -3554,148 +3450,8 @@
     "How fast glucose has been moving" : {
       "comment" : "Prediction screen, under Glucose Momentum: what it is, in a few words"
     },
-    "How fast it absorbs" : {
-      "comment" : "Carb entry section title: choose how quickly the food's carbs absorb",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سرعة الامتصاص"
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jak rychle se vstřebá"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hvor hurtigt det optages"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wie schnell es aufgenommen wird"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Qué tan rápido se absorbe"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kuinka nopeasti imeytyy"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vitesse d'absorption"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "באיזו מהירות נספג"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Milyen gyorsan szívódik fel"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Velocità di assorbimento"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "吸収の速さ"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hvor raskt det tas opp"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hoe snel het wordt opgenomen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jak szybko się wchłania"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Velocidade de absorção"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cât de repede se absoarbe"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скорость усвоения"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ako rýchlo sa vstrebe"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hur snabbt det tas upp"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ne kadar hızlı emilir"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Швидкість засвоєння"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tốc độ hấp thu"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "吸收速度"
-          }
-        }
-      }
+    "How long it takes to absorb" : {
+      "comment" : "Title of the panel on Add carbs that sets the absorption time"
     },
     "How Loop works them out" : {
       "comment" : "Heading over the explanations of each input at the foot of the prediction screen"
@@ -4444,6 +4200,9 @@
     "outside the recommended range" : {
       "comment" : "VoiceOver: one of a preset's settings has a warning"
     },
+    "Over" : {
+      "comment" : "On Add carbs, before how long the meal takes to absorb, as in: Over 3 hours"
+    },
     "over %1$@" : {
       "comment" : "Beside a favourite food's carbs: how long they take to absorb. (1: duration, e.g. 3h)"
     },
@@ -4823,6 +4582,9 @@
     "Slower than expected" : {
       "comment" : "Carbs on board screen: a meal is absorbing, or absorbed, more slowly than expected"
     },
+    "Star a meal to keep it here." : {
+      "comment" : "On Add carbs, in place of the saved foods while there are none"
+    },
     "start" : {
       "comment" : "On the preset history chart's time axis: when the preset was started"
     },
@@ -5028,6 +4790,9 @@
     },
     "This meal" : {
       "comment" : "Label of the carbs being added, under the chart on the bolus screen"
+    },
+    "This page has been open for over an hour, so the latest time it can use is %1$@. For a later time, cancel and add the carbs again." : {
+      "comment" : "Alert when Add carbs has been open too long to record the meal as eaten now (1: time)"
     },
     "This preset has ended." : {
       "comment" : "On a preset's sheet when a one-off preset ended while the sheet was open"
@@ -6054,9 +5819,6 @@
     "Treatment" : {
       "comment" : "Header of the settings that decide how insulin is given: therapy settings, presets and favourite foods"
     },
-    "Type an amount to see when it'll be absorbed" : {
-      "comment" : "Carb entry preview before an amount is typed"
-    },
     "Until you add carbs" : {
       "comment" : "When the pre-meal preset will end if it is started now"
     },
@@ -6262,6 +6024,9 @@
     },
     "When" : {
       "comment" : "Dose details row: the day and time of the dose"
+    },
+    "When it was eaten" : {
+      "comment" : "Title of the time panel on Add carbs"
     },
     "Where the bars rise past the line, something other than your logged carbs is raising glucose." : {
       "comment" : "Under the chart of glucose change from carbs: how to read it"
@@ -16377,9 +16142,6 @@
     },
     "Above range (>180): %d%% · goal <25%%" : {
       "comment" : "TIR above-range summary"
-    },
-    "Absorbed by %1$@" : {
-      "comment" : "Under the end of the carb absorption curve: when the carbs will have absorbed (1: time)"
     },
     "Absorption Time" : {
       "comment" : "Label for food absorption entry on add favorite food screen",
@@ -26692,9 +26454,6 @@
           }
         }
       }
-    },
-    "Eaten at %1$@, absorbed by %2$@" : {
-      "comment" : "Accessibility summary of the carb entry preview chart (1: time eaten, 2: time absorbed)"
     },
     "Edit" : {
       "comment" : "Swipe action to edit a Logbook carb entry",

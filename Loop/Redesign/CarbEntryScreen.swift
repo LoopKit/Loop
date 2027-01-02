@@ -9,16 +9,15 @@ import SwiftUI
 import LoopKit
 import LoopKitUI
 import LoopCore
-import Charts
 
 private typealias P = LoopDesign.Palette
 
 /// Adding or editing carbs in the redesign. It drives the same CarbEntryViewModel as CarbEntryView, so validation,
 /// favourite foods and the hand-off to the bolus screen are unchanged; only the layout is new.
 ///
-/// The top of the screen is a preview of the meal as Loop will model it: the amount, over Loop's absorption curve
-/// drawn on a real time axis. The amount sets the curve's height, the speed its length, and when it was eaten where
-/// it sits against now, so every choice below shows its effect there.
+/// The amount and the graph are one drawing: the grams typed are the top of the scale, and the curve runs them down to
+/// nothing. Where it lands is a handle that sets how long they take. Below is always the one tool for what's being set:
+/// the iPhone's number pad for the grams, or a panel of the same height, so nothing above it ever moves.
 struct CarbEntryScreen: View {
     @EnvironmentObject private var displayGlucosePreference: DisplayGlucosePreference
     @Environment(\.dismissAction) private var dismiss
@@ -27,29 +26,47 @@ struct CarbEntryScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @ObservedObject var viewModel: CarbEntryViewModel
+    /// Carbs on board from earlier meals, drawn beneath this one. Nil when editing: Loop's figure already has this meal in it.
+    private let loadEarlierCarbs: (() async -> [TimedValue])?
 
-    @State private var eatenChoice: Int?
-    @State private var showHowAbsorptionTimeWorks = false
-    @State private var showAddFavoriteFood = false
-    @State private var showTimePicker = false
-    /// Other was tapped, so it stays chosen even while its food and time still match a preset.
-    @State private var otherChosen = false
-    @FocusState private var focusedField: Field?
-    @Namespace private var thumbs
+    /// What's being set, and so what fills the bottom of the page.
+    private enum Tool {
+        case amount, absorption, time
+    }
+
+    @State private var tool: Tool = .amount
+    /// The panel in place. It stays while the pad slides back over it.
+    @State private var panel: Tool?
+    /// Whether the amount has, or wants, the number pad. It gives it up for a panel, a sheet or the bolus screen.
+    @State private var amountFocused = true
+    @State private var space = KeyboardSpaceReader.Space()
+    @State private var toolHeight = Self.lastPadHeight
+    @State private var noticesHeight: CGFloat = 0
+    @State private var rowsHeight: CGFloat = 92
+    /// Minutes before now, when the time was chosen that way.
+    @State private var minutesAgo: Int?
+    @State private var now = Date()
+    @State private var earlier = CarbsTimeline()
+    /// How often a saved food has filled the amount in.
+    @State private var fills = 0
+    @State private var showHelp = false
+    @State private var showSaveFood = false
+    /// "Now" passed the latest time Loop takes, so the page changed the time. It asks before going on with that.
+    @State private var timeNeedsCheck = false
+    @State private var showTimeCheck = false
 
     private let isNewEntry: Bool
 
-    private enum Field: Hashable {
-        case amount, foodType
-    }
+    /// The pad's height on this iPhone, so the page opens already leaving room for it.
+    private static var lastPadHeight: CGFloat = 320
+    private static let minutesChoices = [0, 15, 30, 60]
+    private static let step: TimeInterval = 30 * 60
 
-    /// Minutes before now offered as one-tap times.
-    private static let eatenChoices = [0, 15, 30, 60]
-
-    init(viewModel: CarbEntryViewModel) {
+    init(viewModel: CarbEntryViewModel, loadEarlierCarbs: (() async -> [TimedValue])? = nil) {
         self.viewModel = viewModel
         isNewEntry = viewModel.originalCarbEntry == nil
-        _eatenChoice = State(initialValue: viewModel.originalCarbEntry == nil && abs(viewModel.time.timeIntervalSinceNow) < 60 ? 0 : nil)
+        self.loadEarlierCarbs = loadEarlierCarbs
+        _minutesAgo = State(initialValue: viewModel.originalCarbEntry == nil && abs(viewModel.time.timeIntervalSinceNow) < 60 ? 0 : nil)
     }
 
     var body: some View {
@@ -70,36 +87,56 @@ struct CarbEntryScreen: View {
     }
 
     private var content: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: LoopDesign.Space.s4) {
-                if let override = viewModel.currentOverride {
-                    ActivePresetRow(override: override)
-                }
-                ForEach(Array(viewModel.warnings).sorted { $0.priority < $1.priority }) { warning in
-                    warningView(warning)
-                }
-                mealPreview
-                if isNewEntry, FeatureFlags.allowExperimentalFeatures {
-                    favourites
-                }
-                absorption
-                eaten
-            }
-            .padding(.horizontal, LoopDesign.Space.s4)
-            .padding(.top, LoopDesign.Space.s2)
-            .padding(.bottom, LoopDesign.Space.s6)
+        VStack(spacing: 0) {
+            form
+            continueBar
+            toolArea
         }
-        // Any scroll puts the keyboard away: at large text sizes it otherwise covers the rest of the form for good.
-        .scrollDismissesKeyboard(.immediately)
-        .initialFocus($focusedField, equals: .amount, when: viewModel.shouldBeginEditingQuantity)
-        .inputForm(focus: $focusedField)
+        .ignoresSafeArea(edges: .bottom)
+        .background {
+            KeyboardSpaceReader(changed: keyboardChanged)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+        }
         .background(P.surface)
-        .safeAreaInset(edge: .bottom) { entryBar }
+        .inputForm(isInteractiveDismissDisabled: false)
+        .supportedInterfaceOrientations(.portrait)
+        .task {
+            // "Now" and "30 min ago" keep up with the clock for as long as the page is open.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                keepTimeCurrent()
+            }
+        }
+        .task(loadEarlier)
+        // Loop posts this from its data queue; SwiftUI faults on publishers that emit off the main thread.
+        .onReceive(NotificationCenter.default.publisher(for: .LoopDataUpdated).receive(on: RunLoop.main)) { _ in Task { await loadEarlier() } }
+        .onChange(of: viewModel.selectedFavoriteFoodIndex) { _, index in
+            // An edited entry keeps the grams it has, so nothing was filled in.
+            if isNewEntry, index >= 0 { fills += 1 }
+        }
         .onAppear {
+            // A link can bring more decimal places than the page shows or takes.
+            if isNewEntry, let grams = viewModel.carbsQuantity { viewModel.carbsQuantity = CarbAmountText.entered(grams) }
             // As FoodTypeRow does: a new entry starts as the medium food, so the entry carries its emoji.
             if isNewEntry && !viewModel.usesCustomFoodType && viewModel.selectedDefaultAbsorptionTimeEmoji.isEmpty {
-                viewModel.selectedDefaultAbsorptionTimeEmoji = Speed.medium.emoji
+                viewModel.selectedDefaultAbsorptionTimeEmoji = MealSpeed.medium.emoji
             }
+        }
+        .task(id: viewModel.bolusViewModel == nil) {
+            // Back from the bolus screen, the pad comes up again once the page has settled.
+            guard viewModel.bolusViewModel == nil, !amountFocused, tool == .amount, !isCovered else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            // Another control may have been opened meanwhile.
+            guard !Task.isCancelled, viewModel.bolusViewModel == nil, tool == .amount, !isCovered else { return }
+            amountFocused = true
+        }
+        .task(id: amountFocused) {
+            // With a hardware keyboard no pad comes, so the room kept for one closes up.
+            guard amountFocused else { return }
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, tool == .amount, space.keyboard < 100 else { return }
+            animated { toolHeight = space.inset }
         }
         .navigationDestination(isPresented: Binding(get: { viewModel.bolusViewModel != nil }, set: { if !$0 { viewModel.bolusViewModel = nil } })) {
             if let bolusViewModel = viewModel.bolusViewModel {
@@ -110,18 +147,19 @@ struct CarbEntryScreen: View {
             }
         }
         .alert(item: $viewModel.alert, content: alert(for:))
-        .sheet(isPresented: $showHowAbsorptionTimeWorks) {
+        .sheet(isPresented: $showHelp) {
             CarbHelpSheet.absorptionTime
         }
-        .sheet(isPresented: $showAddFavoriteFood) {
-            FoodEditScreen(carbsQuantity: viewModel.carbsQuantity,
-                           foodType: viewModel.usesCustomFoodType ? viewModel.foodType : viewModel.selectedDefaultAbsorptionTimeEmoji,
-                           absorptionTime: viewModel.absorptionTime) { food in
-                showAddFavoriteFood = false
+        .sheet(isPresented: $showSaveFood, onDismiss: useNumberPad) {
+            FoodEditScreen(carbsQuantity: viewModel.carbsQuantity, foodType: viewModel.effectiveFoodType, absorptionTime: viewModel.absorptionTime) { food in
+                showSaveFood = false
                 viewModel.onFavoriteFoodSave(food)
             }
         }
+        .sensoryFeedback(.selection, trigger: viewModel.absorptionTime)
     }
+
+    private var isCovered: Bool { showHelp || showSaveFood || showTimeCheck || viewModel.alert != nil }
 
     private func animated(_ change: () -> Void) {
         if reduceMotion {
@@ -131,285 +169,529 @@ struct CarbEntryScreen: View {
         }
     }
 
-    // MARK: Meal preview
-
-    private var mealPreview: some View {
-        MealPreviewCard(grams: $viewModel.carbsQuantity, focus: $focusedField, field: .amount,
-                        absorptionTime: viewModel.absorptionTime, eaten: viewModel.time,
-                        axisLength: max(viewModel.defaultAbsorptionTimes.slow, viewModel.absorptionTime))
+    private func loadEarlier() async {
+        guard let loadEarlierCarbs else { return }
+        earlier = CarbsTimeline(await loadEarlierCarbs())
     }
+
+    // MARK: The page
 
     private var hasAmount: Bool { (viewModel.carbsQuantity ?? 0) > 0 }
 
-    /// Puts the number pad away when another choice is made, so what it covered comes back into view.
-    private func endEditing() {
-        focusedField = nil
-    }
-
-    // MARK: Favourites
-
-    @ViewBuilder
-    private var favourites: some View {
-        if !viewModel.favoriteFoods.isEmpty || !viewModel.saveFavoriteFoodButtonDisabled {
-            VStack(alignment: .leading, spacing: LoopDesign.Space.s2) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: LoopDesign.Space.s2) {
-                        ForEach(Array(viewModel.favoriteFoods.enumerated()), id: \.element.id) { index, food in
-                            let selected = viewModel.selectedFavoriteFoodIndex == index
-                            Button {
-                                endEditing()
-                                // A favourite brings its own food and time, so the speed shown follows it rather than an earlier Other.
-                                otherChosen = false
-                                animated {
-                                    viewModel.selectedFavoriteFoodIndex = selected ? -1 : index
-                                    // Letting a new meal's favourite go resets it to medium absorption, so the speed shown and
-                                    // the food type saved go back to medium too, rather than a speed chosen before the favourite.
-                                    if selected && viewModel.originalCarbEntry == nil {
-                                        viewModel.selectedDefaultAbsorptionTimeEmoji = Speed.medium.emoji
-                                    }
-                                }
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Text(food.foodType)
-                                    Text(food.name).foregroundStyle(P.ink)
-                                    Text(LoopFormat.grams(food.carbsQuantity.doubleValue(for: .gram)))
-                                        .monospacedDigit()
-                                        .foregroundStyle(selected ? P.carbsInk : P.inkMuted)
-                                }
-                                .font(LoopDesign.Typeface.subhead.weight(.medium))
-                                .padding(.horizontal, 14)
-                                .frame(minHeight: 40)
-                                .background(selected ? P.carbs.opacity(0.18) : P.surfaceRaised, in: Capsule())
-                                .overlay(Capsule().strokeBorder(selected ? P.carbs : .clear, lineWidth: 1.5))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                        }
-                        if viewModel.selectedFavoriteFood == nil {
-                            Button {
-                                showAddFavoriteFood = true
-                            } label: {
-                                Label(NSLocalizedString("Save as favorite food", comment: "Button on the carb entry screen to save the entry as a favourite food"), systemImage: "star")
-                                    .font(LoopDesign.Typeface.subhead.weight(.medium))
-                                    .padding(.horizontal, 14)
-                                    .frame(minHeight: 40)
-                                    .overlay(Capsule().strokeBorder(P.separator.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(P.accentInk)
-                            .disabled(viewModel.saveFavoriteFoodButtonDisabled)
-                            .opacity(viewModel.saveFavoriteFoodButtonDisabled ? 0.4 : 1)
-                        }
+    private var form: some View {
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: 0) {
+                    notices
+                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { noticesHeight = $0 }
+                    // The graph takes the room the rest leaves, up to a point.
+                    chart.frame(height: min(max(geometry.size.height - noticesHeight - rowsHeight, typeSize.isAccessibilitySize ? 250 : 180), 340))
+                    VStack(spacing: 0) {
+                        details
+                        if showsSavedFoods { foods }
                     }
-                    .padding(.vertical, 1)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { rowsHeight = $0 }
                 }
-                .scrollClipDisabled()
-                .accessibilityLabel(NSLocalizedString("Favorite Foods", comment: "The section title for Carb entry screen where Favorite Foods can be selected"))
             }
+            .scrollDismissesKeyboard(.never)
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 
-    // MARK: Eaten
-
-    private func eatenTitle(_ minutes: Int) -> String {
-        minutes == 0
-            ? NSLocalizedString("Now", comment: "Carb entry time choice: eaten now")
-            : String(format: NSLocalizedString("%1$@ ago", comment: "Carb entry time choice: eaten this long before now. (1: duration, e.g. 15m or 1h)"), LoopFormat.duration(Double(minutes) * 60))
-    }
-
-    /// One row: the usual times, then a clock for any other. A time picked there takes the clock's place.
-    private var eaten: some View {
-        VStack(alignment: .leading, spacing: LoopDesign.Space.s2) {
-            InputSectionTitle(title: NSLocalizedString("Eaten", comment: "Carb entry section title: when the food was eaten"))
-            HStack(spacing: LoopDesign.Space.s2) {
-                ChoiceTrack(choices: Self.eatenChoices, selection: eatenChoice, thumb: "eaten", namespace: thumbs) { minutes in
-                    endEditing()
-                    let date = Date().addingTimeInterval(-Double(minutes) * 60)
-                    animated {
-                        eatenChoice = minutes
-                        viewModel.time = min(max(date, viewModel.minimumDate), viewModel.maximumDate)
+    private var notices: some View {
+        VStack(spacing: 0) {
+            if !viewModel.warnings.isEmpty || (typeSize.isAccessibilitySize && viewModel.currentOverride != nil) {
+                VStack(spacing: LoopDesign.Space.s2) {
+                    // Elsewhere the preset is a line beside the amount.
+                    if typeSize.isAccessibilitySize, let override = viewModel.currentOverride {
+                        ActivePresetRow(override: override)
                     }
-                } label: { minutes, selected in
-                    Text(eatenTitle(minutes))
-                        .font(LoopDesign.Typeface.subhead.weight(selected ? .semibold : .medium).monospacedDigit())
-                        .foregroundStyle(selected ? P.carbsInk : P.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .padding(.vertical, LoopDesign.Space.s2)
-                }
-                .frame(maxWidth: .infinity)
-                .layoutPriority(1)
-                Button {
-                    endEditing()
-                    showTimePicker = true
-                } label: {
-                    Group {
-                        if eatenChoice == nil {
-                            Text(LoopFormat.time(viewModel.time))
-                                .font(LoopDesign.Typeface.subhead.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(P.carbsInk)
-                                // Otherwise the row beside it squeezes the time onto two lines.
-                                .fixedSize()
-                        } else {
-                            Image(systemName: "clock")
-                                .font(LoopDesign.Typeface.subhead.weight(.semibold))
-                                .foregroundStyle(P.ink)
-                        }
-                    }
-                    .padding(.horizontal, LoopDesign.Space.s3)
-                    .frame(minWidth: 52, minHeight: 52)
-                    .background(eatenChoice == nil ? P.carbs.opacity(0.18) : P.surfaceRaised,
-                                in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                    .overlay {
-                        if eatenChoice == nil {
-                            RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(P.carbs, lineWidth: 1.5)
-                        }
+                    ForEach(Array(viewModel.warnings).sorted { $0.priority < $1.priority }) { warning in
+                        warningView(warning)
                     }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(NSLocalizedString("Time", comment: "Carb entry row label: the exact time the food was eaten"))
-                .accessibilityValue(LoopFormat.time(viewModel.time))
-            }
-        }
-        .sheet(isPresented: $showTimePicker) {
-            NavigationStack {
-                DatePicker(selection: Binding(get: { viewModel.time }, set: { viewModel.time = $0; eatenChoice = nil }),
-                           in: (viewModel.originalCarbEntry.map { min($0.startDate, viewModel.minimumDate) } ?? viewModel.minimumDate)...viewModel.maximumDate,
-                           displayedComponents: [.date, .hourAndMinute]) {
-                    Text(NSLocalizedString("Time", comment: "Carb entry row label: the exact time the food was eaten"))
-                }
-                .datePickerStyle(.wheel)
-                .labelsHidden()
                 .padding(.horizontal, LoopDesign.Space.s4)
-                .navigationTitle(NSLocalizedString("Eaten", comment: "Carb entry section title: when the food was eaten"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(NSLocalizedString("Done", comment: "Button to close the carb entry time picker")) { showTimePicker = false }
+                .padding(.bottom, LoopDesign.Space.s1)
+            }
+        }
+    }
+
+    private var chart: some View {
+        CarbsLeftChart(grams: viewModel.carbsQuantity ?? 0, absorptionTime: viewModel.absorptionTime, eaten: viewModel.time, now: now, earlier: earlier,
+                       range: viewModel.absorptionRimesRange, header: typeSize.isAccessibilitySize ? 84 : 70,
+                       setLength: set(absorptionTime:), tapHandle: { use(.absorption) })
+            .overlay(alignment: .top) {
+                HStack(alignment: .top, spacing: LoopDesign.Space.s3) {
+                    amount.fixedSize().layoutPriority(1)
+                    Spacer(minLength: 0)
+                    legend
+                }
+                .padding(.horizontal, 20)
+            }
+    }
+
+    private var amount: some View {
+        let size: CGFloat = typeSize.isAccessibilitySize ? 64 : 54
+        return HStack(alignment: .lastTextBaseline, spacing: 2) {
+            CarbAmountPadField(grams: $viewModel.carbsQuantity, isFocused: $amountFocused, fills: fills, font: CarbAmountText.font(size: size))
+                .alignmentGuide(.lastTextBaseline) { $0.height + CarbAmountText.font(size: size).descender }
+            Text(NSLocalizedString("g", comment: "Abbreviation for grams"))
+                .font(.system(size: 26, weight: .semibold, design: .rounded))
+                .foregroundStyle(P.inkMuted)
+                .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: useNumberPad)
+        .onChange(of: amountFocused) { _, focused in
+            // Tapping the number itself brings the pad straight up.
+            if focused { tool = .amount }
+        }
+    }
+
+    /// What's in force, and what the dashed slope is.
+    private var legend: some View {
+        VStack(alignment: .trailing, spacing: 3) {
+            if !typeSize.isAccessibilitySize, let override = viewModel.currentOverride {
+                HStack(spacing: 5) {
+                    Circle().fill(P.accent).frame(width: 6, height: 6)
+                    Text("\(override.createPreset().name) \(ActivePresetRow.timing(of: override, now: now))")
+                }
+                .accessibilityElement(children: .combine)
+            }
+            let left = earlier.grams(at: now)
+            if left >= 0.5 {
+                HStack(spacing: 5) {
+                    Path { path in
+                        path.move(to: CGPoint(x: 1, y: 1))
+                        path.addLine(to: CGPoint(x: 17, y: 1))
+                    }
+                    .stroke(P.carbsInk, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, dash: [4, 3.2]))
+                    .frame(width: 18, height: 2)
+                    Text(earlierWords(left))
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .font(.caption.weight(.medium).monospacedDigit())
+        .foregroundStyle(P.inkMuted)
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .frame(minHeight: 50, alignment: .bottomTrailing)
+    }
+
+    private func earlierWords(_ grams: Double) -> String {
+        let amount = LoopFormat.grams(grams)
+        if !hasAmount, let gone = earlier.gone(after: now) {
+            return String(format: NSLocalizedString("%1$@ on board, gone by %2$@", comment: "On Add carbs before an amount is typed: carbs still on board from earlier meals (1: amount, e.g. 5 g; 2: the time they'll be absorbed)"), amount, LoopFormat.time(gone))
+        }
+        return String(format: NSLocalizedString("%1$@ already on board", comment: "On Add carbs: carbs still on board from earlier meals (1: amount, e.g. 5 g)"), amount)
+    }
+
+    /// When it was eaten, and over how long it's absorbed. Either opens its panel.
+    private var details: some View {
+        let eaten = MealWords.eaten(viewModel.time, minutesAgo: minutesAgo, now: now)
+        return AdaptiveRow(spacing: LoopDesign.Space.s2) {
+            detailButton(eaten.lead, eaten.value, tool: .time, identifier: "button_Eaten")
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            detailButton(NSLocalizedString("Over", comment: "On Add carbs, before how long the meal takes to absorb, as in: Over 3 hours"), MealWords.duration(viewModel.absorptionTime), tool: .absorption, identifier: "button_Absorption")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+    }
+
+    private func detailButton(_ lead: String, _ value: String, tool: Tool, identifier: String) -> some View {
+        let isOpen = self.tool == tool
+        return Button {
+            if isOpen { useNumberPad() } else { use(tool) }
+        } label: {
+            HStack(spacing: isOpen ? 1 : 5) {
+                Text(lead).foregroundStyle(P.inkMuted)
+                Text(value)
+                    .fontWeight(.medium)
+                    .foregroundStyle(P.accentInk)
+                    .padding(.vertical, 4)
+                    .padding(.horizontal, isOpen ? 8 : 0)
+                    .background(P.accent.opacity(isOpen ? 0.18 : 0), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            }
+            .font(LoopDesign.Typeface.subhead.monospacedDigit())
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(NSLocalizedString("Changes it", comment: "VoiceOver hint for the absorption and time buttons on Add carbs"))
+        .accessibilityIdentifier(identifier)
+    }
+
+    // MARK: Saved foods
+
+    private var showsSavedFoods: Bool { isNewEntry && FeatureFlags.allowExperimentalFeatures }
+
+    private var foods: some View {
+        HStack(spacing: LoopDesign.Space.s2) {
+            if viewModel.favoriteFoods.isEmpty {
+                Text(NSLocalizedString("Star a meal to keep it here.", comment: "On Add carbs, in place of the saved foods while there are none"))
+                    .font(LoopDesign.Typeface.footnote)
+                    .foregroundStyle(P.inkMuted)
+                    .padding(.leading, 20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: LoopDesign.Space.s2) {
+                            ForEach(Array(viewModel.favoriteFoods.enumerated()), id: \.element.id) { index, food in
+                                foodButton(food, index: index).id(food.id)
+                            }
+                        }
+                        .padding(.leading, 20)
+                        .padding(.trailing, LoopDesign.Space.s6)
+                    }
+                    .mask {
+                        HStack(spacing: 0) {
+                            Rectangle()
+                            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: LoopDesign.Space.s6)
+                        }
+                    }
+                    // A food just saved joins the end, which can be out of sight.
+                    .onChange(of: viewModel.selectedFavoriteFood?.id) { _, chosen in
+                        if let chosen { animated { proxy.scrollTo(chosen) } }
                     }
                 }
             }
-            .presentationDetents([.height(320)])
+            saveButton
         }
+        .frame(minHeight: 44)
+        .padding(.trailing, 20)
+        .padding(.bottom, LoopDesign.Space.s1)
     }
 
-    // MARK: Absorption
-
-    enum Speed: CaseIterable {
-        case fast, medium, slow, other
-
-        /// The emoji FoodTypeRow uses for each default absorption time; the entry stores it as its food type.
-        var emoji: String {
-            switch self {
-            case .fast: return "🍭"
-            case .medium: return "🌮"
-            case .slow: return "🍕"
-            case .other: return "🍽️"
+    private func foodButton(_ food: StoredFavoriteFood, index: Int) -> some View {
+        let chosen = viewModel.selectedFavoriteFoodIndex == index
+        return Button {
+            viewModel.selectedFavoriteFoodIndex = chosen ? -1 : index
+            // Letting a saved food go resets the meal to medium absorption, so its picture goes back too.
+            if chosen { viewModel.selectedDefaultAbsorptionTimeEmoji = MealSpeed.medium.emoji }
+        } label: {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(food.name)
+                    .font(LoopDesign.Typeface.subhead.weight(.semibold))
+                    .foregroundStyle(P.ink)
+                Text(String(format: NSLocalizedString("%1$@ over %2$@", comment: "A favourite food's carbs and how long they take to absorb. (1: amount, e.g. 45 g; 2: duration, e.g. 3h)"),
+                            LoopFormat.enteredGrams(food.carbsQuantity.doubleValue(for: .gram)), LoopFormat.duration(food.absorptionTime)))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(chosen ? P.carbsInk : P.inkMuted)
             }
+            .lineLimit(1)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 4)
+            .frame(minHeight: 44)
+            .background(chosen ? P.carbs.opacity(0.26) : P.surfaceRaised, in: RoundedRectangle(cornerRadius: LoopDesign.Radius.lg, style: .continuous))
+            .contentShape(Rectangle())
         }
-
-        var title: String {
-            switch self {
-            case .fast: return NSLocalizedString("Fast", comment: "Carb entry absorption choice: food that absorbs quickly, such as sweets")
-            case .medium: return NSLocalizedString("Medium", comment: "Carb entry absorption choice: a typical mixed meal")
-            case .slow: return NSLocalizedString("Slow", comment: "Carb entry absorption choice: food that absorbs slowly, such as pizza")
-            case .other: return NSLocalizedString("Other", comment: "Carb entry absorption choice: set your own food and absorption time")
-            }
-        }
-
-        /// Nil for Other, which has no time of its own.
-        func absorptionTime(in times: DefaultAbsorptionTimes) -> TimeInterval? {
-            switch self {
-            case .fast: return times.fast
-            case .medium: return times.medium
-            case .slow: return times.slow
-            case .other: return nil
-            }
-        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
-    private func hours(_ speed: Speed) -> TimeInterval {
-        speed.absorptionTime(in: viewModel.defaultAbsorptionTimes) ?? viewModel.absorptionTime
-    }
-
-    private var selectedSpeed: Speed {
-        let presets = Speed.allCases.filter { $0 != .other }
-        if viewModel.usesCustomFoodType {
-            if otherChosen { return .other }
-            // A saved entry comes back as a custom food; one that is exactly a preset's emoji and time shows as that preset.
-            return presets.first { $0.emoji == viewModel.foodType && hours($0) == viewModel.absorptionTime } ?? .other
+    private var saveButton: some View {
+        let isSaved = viewModel.selectedFavoriteFood != nil
+        let canSave = hasAmount && !viewModel.saveFavoriteFoodButtonDisabled
+        return Button {
+            putPadAway()
+            showSaveFood = true
+        } label: {
+            Image(systemName: isSaved ? "star.fill" : "star")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(canSave || isSaved ? P.accentInk : P.inkMuted.opacity(0.6))
+                .frame(width: 44, height: 44)
+                .background(P.surfaceRaised, in: Circle())
         }
-        return presets.first { $0.emoji == viewModel.selectedDefaultAbsorptionTimeEmoji } ?? .medium
+        .buttonStyle(.plain)
+        .disabled(!canSave)
+        .accessibilityLabel(NSLocalizedString("Save as favorite food", comment: "Button on the carb entry screen to save the entry as a favourite food"))
+        .accessibilityIdentifier("button_SaveFood")
     }
 
-    private var absorption: some View {
-        SpeedPicker(selection: selectedSpeed, times: viewModel.defaultAbsorptionTimes, absorptionTime: viewModel.absorptionTime, otherFood: viewModel.foodType) { speed in
-            animated { choose(speed) }
-        } showHelp: {
-            showHowAbsorptionTimeWorks = true
-        } other: {
-            InputRows {
-                FoodTypeField(foodType: $viewModel.foodType, focus: $focusedField, field: .foodType)
-                Divider()
-                AbsorptionTimeStepper(absorptionTime: Binding(get: { viewModel.absorptionTime }, set: { newValue in animated { viewModel.absorptionTime = newValue } }),
-                                      range: viewModel.absorptionRimesRange)
-            }
+    /// A saved food sets its own time and picture, so changing the time lets it go, but keeps the grams.
+    private func set(absorptionTime: TimeInterval) {
+        guard absorptionTime != viewModel.absorptionTime else { return }
+        if let original = viewModel.originalCarbEntry, original.absorptionTime == absorptionTime {
+            // Back to the time it was saved with, so its food comes back too, and nothing counts as changed.
+            let quantity = viewModel.carbsQuantity
+            let index = original.favoriteFoodID.flatMap { id in viewModel.favoriteFoods.firstIndex { $0.id == id } } ?? -1
+            if index != viewModel.selectedFavoriteFoodIndex { viewModel.selectedFavoriteFoodIndex = index }
+            viewModel.carbsQuantity = quantity
+            viewModel.usesCustomFoodType = true
+            viewModel.foodType = original.foodType ?? ""
+            viewModel.absorptionTime = absorptionTime
+            return
         }
-    }
-
-    private func choose(_ speed: Speed) {
-        endEditing()
-        // Re-choosing the shown speed changes nothing, so an unedited entry stays unedited.
-        guard speed != selectedSpeed else { return }
-        // A favourite sets its own food and absorption; choosing a speed instead lets it go but keeps the amount.
+        let food = viewModel.effectiveFoodType
         if viewModel.selectedFavoriteFood != nil {
             let quantity = viewModel.carbsQuantity
             viewModel.selectedFavoriteFoodIndex = -1
             viewModel.carbsQuantity = quantity
         }
-        otherChosen = speed == .other
-        if speed == .other {
-            viewModel.usesCustomFoodType = true
-            focusedField = .foodType
-        } else {
+        // A picture that only stands for a speed follows the time. One the person chose stays.
+        let picture = MealSpeed.isStandIn(food) ? MealSpeed.nearest(to: absorptionTime, in: viewModel.defaultAbsorptionTimes).emoji : food
+        if isNewEntry, MealSpeed.isStandIn(food) {
             viewModel.usesCustomFoodType = false
             viewModel.foodType = ""
-            viewModel.selectedDefaultAbsorptionTimeEmoji = speed.emoji
-            viewModel.absorptionTime = hours(speed)
+            viewModel.selectedDefaultAbsorptionTimeEmoji = picture
+        } else {
+            // A saved entry always keeps its food as its own.
+            viewModel.usesCustomFoodType = true
+            viewModel.foodType = picture
+        }
+        viewModel.absorptionTime = absorptionTime
+    }
+
+    // MARK: Tools
+
+    private func use(_ tool: Tool) {
+        putPadAway()
+        panel = tool
+        animated {
+            self.tool = tool
+            toolHeight = Self.lastPadHeight
         }
     }
 
-    // MARK: Pad and Continue
+    private func useNumberPad() {
+        // Already there. With a hardware keyboard, making room again would leave it empty.
+        guard tool != .amount || !amountFocused else { return }
+        animated {
+            tool = .amount
+            toolHeight = max(toolHeight, Self.lastPadHeight)
+        }
+        amountFocused = true
+    }
 
-    /// Continue rides above the number pad while it's up.
-    private var entryBar: some View {
-        VStack(spacing: LoopDesign.Space.s3) {
-            Button(action: viewModel.continueToBolus) {
-                Text(hasAmount || !viewModel.continueButtonDisabled
-                     ? NSLocalizedString("Continue", comment: "Button label for continue")
-                     : NSLocalizedString("Enter an amount", comment: "Carb entry Continue button while no amount has been typed"))
+    private func putPadAway() {
+        amountFocused = false
+        // At once, not on the next update: a field still holding the pad when the bolus screen is pushed gets it back from
+        // UIKit during the pop, before the page can make room for it.
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+
+    private func keyboardChanged(_ space: KeyboardSpaceReader.Space) {
+        self.space = space
+        // A panel keeps the pad's height, and so does the page while a sheet or an alert has the pad.
+        guard tool == .amount, space.keyboard > 100 else { return }
+        Self.lastPadHeight = space.keyboard
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { toolHeight = space.keyboard }
+    }
+
+    private var toolArea: some View {
+        ZStack(alignment: .top) {
+            if let panel {
+                Group {
+                    if panel == .time { timePanel } else { absorptionPanel }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .padding(.bottom, space.inset)
+                .background(P.surfaceRaised, in: UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26, style: .continuous))
+                .allowsHitTesting(tool != .amount)
+                .accessibilityHidden(tool == .amount)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: max(toolHeight, space.inset), alignment: .top)
+        .clipped()
+        .task(id: tool) {
+            // Gone once the pad covers it.
+            guard tool == .amount, panel != nil else { return }
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { panel = nil }
+        }
+    }
+
+    private func panelHeader<Detail: View>(_ title: String, @ViewBuilder detail: () -> Detail) -> some View {
+        HStack(spacing: 0) {
+            Text(title)
+                .font(LoopDesign.Typeface.subhead.weight(.semibold))
+                .foregroundStyle(P.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+            detail()
+            Spacer(minLength: LoopDesign.Space.s2)
+            Button(action: useNumberPad) {
+                Text(NSLocalizedString("Done", comment: "Button that closes a panel on Add carbs and brings back the number pad"))
                     .font(LoopDesign.Typeface.headline)
-                    .foregroundStyle(viewModel.continueButtonDisabled ? P.inkMuted : P.onFill)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(viewModel.continueButtonDisabled ? P.surfaceSunken : P.carbs,
-                                in: RoundedRectangle(cornerRadius: LoopDesign.Radius.button, style: .continuous))
-                    .contentShape(RoundedRectangle(cornerRadius: LoopDesign.Radius.button, style: .continuous))
+                    .foregroundStyle(P.accentInk)
+                    .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(viewModel.continueButtonDisabled)
-            .accessibilityIdentifier("button_Continue")
+            .accessibilityIdentifier("button_PanelDone")
         }
-        .padding(.horizontal, LoopDesign.Space.s4)
-        .padding(.top, LoopDesign.Space.s3)
-        .padding(.bottom, LoopDesign.Space.s1)
-        .background {
-            P.surface
-                .overlay(alignment: .top) { Rectangle().fill(P.separator.opacity(0.35)).frame(height: 0.5) }
-                .ignoresSafeArea(edges: .bottom)
+        .padding(.horizontal, 20)
+        .padding(.top, LoopDesign.Space.s1)
+    }
+
+    private func panelChoice(_ title: String, _ detail: String, chosen: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 1) {
+                Text(title)
+                    .font(LoopDesign.Typeface.subhead.weight(.semibold))
+                    .foregroundStyle(chosen ? P.accentInk : P.ink)
+                Text(detail)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(P.inkMuted)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, LoopDesign.Space.s1)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(chosen ? P.accent.opacity(0.18) : P.surfaceSunken, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .overlay { if chosen { RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(P.accent, lineWidth: 1.5) } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+
+    private var absorptionPanel: some View {
+        VStack(spacing: 0) {
+            panelHeader(NSLocalizedString("How long it takes to absorb", comment: "Title of the panel on Add carbs that sets the absorption time")) {
+                Button { showHelp = true } label: {
+                    Image(systemName: "info.circle")
+                        .foregroundStyle(P.accentInk)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(NSLocalizedString("Absorption Time", comment: "Accessibility label for the button that explains carb absorption time"))
+            }
+            HStack(spacing: LoopDesign.Space.s2) {
+                ForEach(MealSpeed.allCases, id: \.self) { speed in
+                    let time = speed.absorptionTime(in: viewModel.defaultAbsorptionTimes)
+                    panelChoice(MealWords.duration(time), speed.title, chosen: viewModel.absorptionTime == time) { set(absorptionTime: time) }
+                }
+            }
+            .padding(.horizontal, LoopDesign.Space.s4)
+            wheel {
+                AbsorptionPicker(absorptionTime: Binding(get: { viewModel.absorptionTime }, set: set(absorptionTime:)), range: viewModel.absorptionRimesRange)
+                    .pickerStyle(.wheel)
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    private var timeRange: ClosedRange<Date> {
+        (viewModel.originalCarbEntry.map { min($0.startDate, viewModel.minimumDate) } ?? viewModel.minimumDate)...viewModel.maximumDate
+    }
+
+    private var timePanel: some View {
+        VStack(spacing: 0) {
+            panelHeader(NSLocalizedString("When it was eaten", comment: "Title of the time panel on Add carbs")) { EmptyView() }
+            HStack(spacing: 6) {
+                ForEach(Self.minutesChoices, id: \.self) { minutes in
+                    let moment = now.addingTimeInterval(-Double(minutes) * 60)
+                    let isAllowed = MealWords.isSameMinute(moment, time(minutesAgo: minutes, before: now))
+                    panelChoice(MealWords.ago(minutes), LoopFormat.time(moment), chosen: minutesAgo == minutes) {
+                        minutesAgo = minutes
+                        timeNeedsCheck = false
+                        keepTimeCurrent()
+                    }
+                    .disabled(!isAllowed)
+                    .opacity(isAllowed ? 1 : 0.4)
+                }
+            }
+            .padding(.horizontal, LoopDesign.Space.s4)
+            // Hours and minutes are enough: the times on offer span less than a day.
+            wheel {
+                DatePicker(selection: Binding(get: { viewModel.time }, set: { time in
+                    let moment = MealWords.moment(at: time, within: timeRange, keeping: viewModel.time)
+                    // The wheel has no seconds. Back on the minute an entry was saved with, it's unchanged.
+                    let original = viewModel.originalCarbEntry?.startDate
+                    viewModel.time = original.flatMap { MealWords.isSameMinute($0, moment) ? $0 : nil } ?? moment
+                    minutesAgo = nil
+                    timeNeedsCheck = false
+                }), displayedComponents: .hourAndMinute) {
+                    Text(NSLocalizedString("Time", comment: "Carb entry row label: the exact time the food was eaten"))
+                }
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    /// A wheel in the room the panel has left.
+    private func wheel<Wheel: View>(@ViewBuilder _ wheel: () -> Wheel) -> some View {
+        let wheel = wheel()
+        return Color.clear
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay { wheel }
+            .clipped()
+            .contentShape(Rectangle())
+            .padding(.horizontal, LoopDesign.Space.s4)
+    }
+
+    private func time(minutesAgo minutes: Int, before now: Date) -> Date {
+        min(max(now.addingTimeInterval(-Double(minutes) * 60), viewModel.minimumDate), viewModel.maximumDate)
+    }
+
+    /// The latest time Loop takes is set when the page opens. Once "now" is past it, the page gives the time itself.
+    private func keepTimeCurrent() {
+        guard viewModel.bolusViewModel == nil else { return }
+        now = Date()
+        guard let minutesAgo else { return }
+        viewModel.time = time(minutesAgo: minutesAgo, before: now)
+        if !MealWords.isSameMinute(now.addingTimeInterval(-Double(minutesAgo) * 60), viewModel.time) {
+            self.minutesAgo = nil
+            timeNeedsCheck = true
         }
     }
 
-    // MARK: Pieces
+    // MARK: Continue
+
+    /// A saved food's own grams need no second look. Grams typed over them do, as any others would.
+    private var needsLargeMealCheck: Bool {
+        guard let food = viewModel.selectedFavoriteFood, let grams = viewModel.carbsQuantity, grams != food.carbsQuantity.doubleValue(for: .gram) else { return false }
+        return grams > viewModel.warningCarbEntryQuantity.doubleValue(for: .gram) && grams <= viewModel.maxCarbEntryQuantity.doubleValue(for: .gram)
+    }
+
+    private func continueToBolus() {
+        keepTimeCurrent()
+        putPadAway()
+        animated { tool = .amount }
+        if timeNeedsCheck {
+            showTimeCheck = true
+        } else if needsLargeMealCheck {
+            viewModel.alert = .warningQuantityValidation
+        } else {
+            viewModel.continueToBolus()
+        }
+    }
+
+    private var continueBar: some View {
+        Button(NSLocalizedString("Continue", comment: "Button label for continue"), action: continueToBolus)
+            .buttonStyle(.loopAction(.primary))
+            .disabled(viewModel.continueButtonDisabled)
+            .accessibilityIdentifier("button_Continue")
+            .padding(.horizontal, 20)
+            .padding(.top, LoopDesign.Space.s2)
+            .padding(.bottom, LoopDesign.Space.s3)
+            .alert(NSLocalizedString("Check the time", comment: "Title of the alert when Add carbs has been open too long to record the meal as eaten now"), isPresented: $showTimeCheck) {
+                Button(NSLocalizedString("Change time", comment: "Button that opens the time panel on Add carbs")) { use(.time) }
+                // The time is on the page as well, so seeing it here is enough to go on with it.
+                Button(NSLocalizedString("OK", comment: "Button that closes an alert on Add carbs"), role: .cancel) {
+                    timeNeedsCheck = false
+                    useNumberPad()
+                }
+            } message: {
+                Text(String(format: NSLocalizedString("This page has been open for over an hour, so the latest time it can use is %1$@. For a later time, cancel and add the carbs again.", comment: "Alert when Add carbs has been open too long to record the meal as eaten now (1: time)"), LoopFormat.time(viewModel.time)))
+            }
+    }
+
+    // MARK: Warnings
 
     private func warningView(_ warning: CarbEntryViewModel.Warning) -> some View {
         HStack(alignment: .top, spacing: LoopDesign.Space.s3) {
@@ -417,11 +699,12 @@ struct CarbEntryScreen: View {
                 .foregroundStyle(P.criticalInk)
                 .accessibilityHidden(true)
             Text(warningText(warning))
-                .font(LoopDesign.Typeface.subhead)
+                .font(LoopDesign.Typeface.footnote)
                 .foregroundStyle(P.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(LoopDesign.Space.s3)
+        .padding(.horizontal, LoopDesign.Space.s3)
+        .padding(.vertical, LoopDesign.Space.s2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(P.statusCritical.opacity(0.16), in: RoundedRectangle(cornerRadius: LoopDesign.Radius.lg, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: LoopDesign.Radius.lg, style: .continuous).strokeBorder(P.statusCritical.opacity(0.45), lineWidth: 1))
@@ -436,12 +719,28 @@ struct CarbEntryScreen: View {
         }
     }
 
+    /// The alert can have been up long enough for "now" to move.
+    private func acceptLargeMeal() {
+        keepTimeCurrent()
+        if timeNeedsCheck {
+            viewModel.clearAlert()
+            Task { showTimeCheck = true }
+        } else {
+            viewModel.clearAlertAndContinueToBolus()
+        }
+    }
+
+    private func editAmount() {
+        viewModel.clearAlert()
+        useNumberPad()
+    }
+
     private func alert(for alert: CarbEntryViewModel.Alert) -> SwiftUI.Alert {
         switch alert {
         case .maxQuantityExceded:
-            return LargeMealAlert.overMaximum(viewModel.maxCarbEntryQuantity, dismiss: viewModel.clearAlert)
+            return LargeMealAlert.overMaximum(viewModel.maxCarbEntryQuantity, dismiss: editAmount)
         case .warningQuantityValidation:
-            return LargeMealAlert.confirm(grams: viewModel.carbsQuantity ?? 0, editAmount: viewModel.clearAlert, accept: viewModel.clearAlertAndContinueToBolus)
+            return LargeMealAlert.confirm(grams: viewModel.carbsQuantity ?? 0, editAmount: editAmount, accept: acceptLargeMeal)
         }
     }
 }
@@ -464,7 +763,7 @@ enum LargeMealAlert {
     static func confirm(grams: Double, editAmount: @escaping () -> Void, accept: @escaping () -> Void) -> SwiftUI.Alert {
         let message = String(
             format: NSLocalizedString("Did you intend to enter %1$@ grams as the amount of carbohydrates for this meal?", comment: "Alert body when entered carbohydrates is greater than threshold (1: entered quantity in grams)"),
-            NumberFormatter.localizedString(from: NSNumber(value: grams), number: .none)
+            CarbAmountText.text(for: grams)
         )
         return SwiftUI.Alert(
             title: title,
@@ -475,74 +774,33 @@ enum LargeMealAlert {
     }
 }
 
-/// The meal as Loop will model it: the amount to type, over its absorption curve.
-struct MealPreviewCard<Field: Hashable>: View {
-    @Binding var grams: Double?
-    let focus: FocusState<Field?>.Binding
-    let field: Field
-    let absorptionTime: TimeInterval
-    /// Nil draws the meal as if it were eaten now.
-    var eaten: Date? = nil
-    let axisLength: TimeInterval
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: LoopDesign.Space.s2) {
-            CarbAmountField(grams: $grams, focus: focus, field: field)
-            TimelineView(.everyMinute) { context in
-                MealAbsorptionChart(grams: grams ?? 0, absorptionTime: absorptionTime, eaten: eaten ?? context.date, now: context.date, axisLength: axisLength)
-            }
-        }
-        .padding(.horizontal, LoopDesign.Space.s4)
-        .padding(.top, LoopDesign.Space.s1)
-        .padding(.bottom, LoopDesign.Space.s4)
-        .background(P.surfaceRaised, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-    }
-}
-
-private enum CarbAmount {
-    static let formatter: NumberFormatter = {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.maximumFractionDigits = 1
-        formatter.usesGroupingSeparator = false
-        return formatter
-    }()
-
-    static let font: UIFont = {
-        let base = UIFont.monospacedDigitSystemFont(ofSize: 56, weight: .bold)
-        return UIFont(descriptor: base.fontDescriptor.withDesign(.rounded) ?? base.fontDescriptor, size: 56)
-    }()
-}
-
 /// The amount, typed on the iPhone's number pad. It reads as the meal's size: carbs green once there is one.
 /// A hidden copy of the text sizes the field, so the unit sits right after the number.
-private struct CarbAmountField<Field: Hashable>: View {
+struct CarbAmountField<Field: Hashable>: View {
     @Binding var grams: Double?
     let focus: FocusState<Field?>.Binding
     let field: Field
     @State private var text: String
 
+    private static var font: UIFont { CarbAmountText.font(size: 54) }
+
     init(grams: Binding<Double?>, focus: FocusState<Field?>.Binding, field: Field) {
         _grams = grams
         self.focus = focus
         self.field = field
-        _text = State(initialValue: Self.text(for: grams.wrappedValue))
-    }
-
-    private static func text(for grams: Double?) -> String {
-        grams.flatMap { $0 > 0 ? CarbAmount.formatter.string(from: NSNumber(value: $0)) : nil } ?? ""
+        _text = State(initialValue: CarbAmountText.text(for: grams.wrappedValue))
     }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: LoopDesign.Space.s1) {
             Text(text.isEmpty ? "0" : text)
-                .font(Font(CarbAmount.font))
+                .font(Font(Self.font))
                 .padding(.trailing, 4)
                 .hidden()
                 .overlay(alignment: .leading) {
                     LengthLimitedTextField("0", text: $text, maxLength: 5)
                         .textFieldStyle(.plain)
-                        .font(Font(CarbAmount.font))
+                        .font(Font(Self.font))
                         .foregroundStyle(P.carbsInk)
                         .keyboardType(.decimalPad)
                         .inputField(focus: focus, equals: field)
@@ -551,90 +809,27 @@ private struct CarbAmountField<Field: Hashable>: View {
                         .accessibilityIdentifier("textField_CarbsAmount")
                 }
             Text(NSLocalizedString("g", comment: "Abbreviation for grams"))
-                .font(.system(size: 28, weight: .semibold, design: .rounded))
+                .font(.system(size: 26, weight: .semibold, design: .rounded))
                 .foregroundStyle(P.inkMuted)
                 .accessibilityHidden(true)
             Spacer(minLength: 0)
         }
         .onChange(of: text) { _, text in
             // One decimal place at most, as Loop's carb entry allows.
-            let separator = CarbAmount.formatter.decimalSeparator ?? "."
+            let separator = CarbAmountText.separator
             let parts = text.components(separatedBy: separator)
             if parts.count > 2 || (parts.count == 2 && parts[1].count > 1) {
                 self.text = parts[0] + separator + String((parts.dropFirst().joined()).prefix(1))
                 return
             }
-            grams = CarbAmount.formatter.number(from: text)?.doubleValue
+            grams = CarbAmountText.grams(in: text)
         }
         .onChange(of: grams) { _, grams in
             // A favourite fills the amount in. What's typed already shows its own amount ("3." is 3), so only a
             // change from elsewhere rewrites it.
-            guard CarbAmount.formatter.number(from: text)?.doubleValue != grams else { return }
-            text = Self.text(for: grams)
+            guard CarbAmountText.grams(in: text) != grams else { return }
+            text = CarbAmountText.text(for: grams)
         }
-    }
-}
-
-/// How fast the food absorbs: one of Loop's usual speeds, or Other to set it yourself in the rows that open below.
-struct SpeedPicker<Other: View>: View {
-    typealias Speed = CarbEntryScreen.Speed
-
-    let selection: Speed
-    let times: DefaultAbsorptionTimes
-    /// What Other is set to.
-    let absorptionTime: TimeInterval
-    let otherFood: String
-    let choose: (Speed) -> Void
-    let showHelp: () -> Void
-    @ViewBuilder let other: Other
-
-    @Namespace private var thumb
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: LoopDesign.Space.s2) {
-            HStack {
-                InputSectionTitle(title: NSLocalizedString("How fast it absorbs", comment: "Carb entry section title: choose how quickly the food's carbs absorb"))
-                Spacer()
-                Button(action: showHelp) {
-                    Image(systemName: "info.circle")
-                        .font(LoopDesign.Typeface.subhead.weight(.semibold))
-                        .frame(minWidth: 44, minHeight: 28, alignment: .trailing)
-                }
-                .foregroundStyle(P.accentInk)
-                .accessibilityLabel(NSLocalizedString("Absorption Time", comment: "Accessibility label for the button that explains carb absorption time"))
-            }
-            ChoiceTrack(choices: Speed.allCases, selection: selection, thumb: "speed", namespace: thumb, action: choose) { speed, selected in
-                VStack(spacing: 2) {
-                    Text(speed.title)
-                        .font(LoopDesign.Typeface.subhead.weight(selected ? .semibold : .medium))
-                        .foregroundStyle(selected ? P.carbsInk : P.ink)
-                    HStack(spacing: 3) {
-                        // The food the entry is saved with; Other shows the one typed in.
-                        Text(speed == .other && selected && !otherFood.isEmpty ? otherFood : speed.emoji)
-                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                        Text(duration(speed, selected: selected))
-                            .foregroundStyle(selected ? P.carbsInk : P.inkMuted)
-                    }
-                    .font(LoopDesign.Typeface.footnote.monospacedDigit())
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .padding(.vertical, 10)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(speed.title), \(duration(speed, selected: selected))")
-            }
-            if selection == .other {
-                other
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-        }
-    }
-
-    private func duration(_ speed: Speed, selected: Bool) -> String {
-        if let time = speed.absorptionTime(in: times) { return LoopFormat.duration(time) }
-        return selected
-            ? LoopFormat.duration(absorptionTime)
-            : NSLocalizedString("Custom", comment: "Carb entry absorption choice Other, before it is chosen: you set the food and absorption time yourself")
     }
 }
 
@@ -648,18 +843,6 @@ struct InputRows<Content: View>: View {
             .background(P.surfaceRaised, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
     }
 }
-
-struct InputSectionTitle: View {
-    let title: String
-
-    var body: some View {
-        Text(title)
-            .font(LoopDesign.Typeface.subhead.weight(.semibold))
-            .foregroundStyle(P.inkMuted)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
 struct FoodTypeField<Field: Hashable>: View {
     @Binding var foodType: String
     let focus: FocusState<Field?>.Binding
@@ -670,7 +853,7 @@ struct FoodTypeField<Field: Hashable>: View {
             Text(NSLocalizedString("Food Type", comment: "Label for the food type row on the carb entry screen"))
                 .font(LoopDesign.Typeface.body)
             Spacer()
-            TextField(CarbEntryScreen.Speed.other.emoji, text: $foodType)
+            TextField("🍽️", text: $foodType)
                 .multilineTextAlignment(.trailing)
                 .font(.title3)
                 .inputField(focus: focus, equals: field)
@@ -681,306 +864,20 @@ struct FoodTypeField<Field: Hashable>: View {
     }
 }
 
-struct AbsorptionTimeStepper: View {
+/// Every absorption time Loop allows, in half hours. A saved one that falls between them stays on offer.
+struct AbsorptionPicker: View {
     @Binding var absorptionTime: TimeInterval
     let range: ClosedRange<TimeInterval>
 
-    var body: some View {
-        Stepper(value: $absorptionTime, in: range, step: 30 * 60) {
-            HStack {
-                Text(NSLocalizedString("Absorption Time", comment: "Accessibility label for the button that explains carb absorption time"))
-                    .font(LoopDesign.Typeface.body)
-                Spacer()
-                Text(LoopFormat.duration(absorptionTime))
-                    .font(LoopDesign.Typeface.body.monospacedDigit())
-                    .foregroundStyle(P.carbsInk)
-            }
-        }
-        .padding(.vertical, 10)
-    }
-}
-
-/// A row of choices sharing one track, with a thumb that slides to the chosen one. Two by two at accessibility text sizes.
-private struct ChoiceTrack<Choice: Hashable, Label: View>: View {
-    let choices: [Choice]
-    let selection: Choice?
-    let thumb: String
-    let namespace: Namespace.ID
-    let action: (Choice) -> Void
-    @ViewBuilder let label: (Choice, Bool) -> Label
-
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: typeSize.isAccessibilitySize ? 2 : choices.count)
-        LazyVGrid(columns: columns, spacing: 4) {
-            ForEach(choices, id: \.self) { choice in
-                let selected = choice == selection
-                Button {
-                    action(choice)
-                } label: {
-                    label(choice, selected)
-                        .padding(.horizontal, 4)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background {
-                            if selected {
-                                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                    .fill(P.carbs.opacity(0.18))
-                                    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(P.carbs, lineWidth: 1.5))
-                                    .matchedGeometryEffect(id: thumb, in: namespace)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-        .padding(4)
-        .background(P.surfaceRaised, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-    }
-}
-
-/// The meal's carbs absorbing over time, drawn the way the day page draws carbs on board: a soft fill under a line,
-/// solid up to now and dashed after, over hour gridlines. Touch and hold to read how much is left at any time.
-struct MealAbsorptionChart: View {
-    let grams: Double
-    let absorptionTime: TimeInterval
-    let eaten: Date
-    let now: Date
-    /// The longest absorption on offer, so a faster food draws a visibly shorter curve.
-    let axisLength: TimeInterval
-
-    @State private var selection: Date?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let height: CGFloat = 88
-    private static let nowLabelHeight: CGFloat = 20
-
-    private var absorbed: Date { eaten.addingTimeInterval(absorptionTime) }
-
-    private var window: DateInterval {
-        let start = min(eaten, now)
-        return DateInterval(start: start, end: max(eaten.addingTimeInterval(axisLength), now.addingTimeInterval(15 * 60)))
-    }
-
-    /// Loop's absorption rate as a share of its peak (PiecewiseLinearAbsorption in LoopAlgorithm): rising to the
-    /// peak at 15% of the absorption time, steady until half way, then falling to nothing.
-    fileprivate static func shape(_ t: Double) -> Double {
-        switch t {
-        case ..<0: return 0
-        case ..<0.15: return t / 0.15
-        case ..<0.5: return 1
-        case ..<1: return (1 - t) / 0.5
-        default: return 0
-        }
-    }
-
-    /// The share of the carbs absorbed by `t`: the area under `shape` so far, over its whole area of 0.675.
-    private static func absorbedShare(_ t: Double) -> Double {
-        let t = min(max(t, 0), 1)
-        let area: Double
-        if t < 0.15 {
-            area = t * t / 0.3
-        } else if t < 0.5 {
-            area = 0.075 + (t - 0.15)
-        } else {
-            area = 0.425 + ((t - 0.5) - (t * t - 0.25) / 2) / 0.5
-        }
-        return min(1, area / 0.675)
-    }
-
-    private var peak: Double { Self.peak(grams: grams, absorptionTime: absorptionTime) }
-
-    /// The plotted height of the peak. Its area stands for the grams, so the peak is the rate, grams over
-    /// 0.675 × the absorption time; a square root keeps a small snack visible beside a large fast one.
-    fileprivate static func peak(grams: Double, absorptionTime: TimeInterval) -> Double {
-        guard grams > 0, absorptionTime > 0 else { return 0.42 }
-        let gramsPerHour = grams / (0.675 * absorptionTime / 3600)
-        return min(1, max(0.14, (gramsPerHour / 150).squareRoot()))
-    }
-
-    private struct Sample: Identifiable {
-        let date: Date
-        let value: Double
-        var id: Date { date }
-    }
-
-    /// The curve's corners, plus the point where it crosses now, so the solid and dashed parts meet exactly.
-    private var samples: [Sample] {
-        var shares = [0, 0.15, 0.5, 1.0]
-        let nowShare = now.timeIntervalSince(eaten) / max(absorptionTime, 1)
-        if nowShare > 0 && nowShare < 1 { shares.append(nowShare) }
-        return shares.sorted().map { Sample(date: eaten.addingTimeInterval($0 * absorptionTime), value: Self.shape($0) * peak) }
-    }
-
-    private var hourMarks: [Date] {
-        stride(from: 3600.0, to: window.duration, by: 3600).map { eaten.addingTimeInterval($0) }.filter { window.contains($0) }
+    private var choices: [TimeInterval] {
+        let choices = Array(stride(from: range.lowerBound, through: range.upperBound, by: 30 * 60))
+        return choices.contains(absorptionTime) ? choices : (choices + [absorptionTime]).sorted()
     }
 
     var body: some View {
-        let samples = samples
-        let past = samples.filter { $0.date <= now }
-        let future = samples.filter { $0.date >= now }
-        VStack(spacing: 6) {
-            Chart {
-                ForEach(samples) { sample in
-                    AreaMark(x: .value("Time", sample.date), yStart: .value("Base", 0), yEnd: .value("Rate", sample.value), series: .value("Series", "fill"))
-                        .foregroundStyle(P.carbs.opacity(grams > 0 ? 0.16 : 0))
-                }
-                // Already absorbed: a firmer fill under the solid part.
-                ForEach(past) { sample in
-                    AreaMark(x: .value("Time", sample.date), yStart: .value("Base", 0), yEnd: .value("Rate", sample.value), series: .value("Series", "past-fill"))
-                        .foregroundStyle(P.carbs.opacity(grams > 0 ? 0.22 : 0))
-                }
-                ForEach(past) { sample in
-                    LineMark(x: .value("Time", sample.date), y: .value("Rate", sample.value), series: .value("Series", "past"))
-                        .foregroundStyle(grams > 0 ? P.carbs : P.inkMuted.opacity(0.15))
-                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                }
-                ForEach(future) { sample in
-                    LineMark(x: .value("Time", sample.date), y: .value("Rate", sample.value), series: .value("Series", "future"))
-                        .foregroundStyle(grams > 0 ? P.carbs : P.inkMuted.opacity(0.15))
-                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round, dash: [4, 3]))
-                }
-                RuleMark(y: .value("Zero", 0))
-                    .foregroundStyle(P.separator)
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-                RuleMark(x: .value("Now", now))
-                    .foregroundStyle(P.inkMuted)
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [1, 3]))
-                if let selection {
-                    RuleMark(x: .value("Selected", selection)).foregroundStyle(P.ink.opacity(0.6))
-                }
-            }
-            .chartXScale(domain: window.start...window.end)
-            .chartYScale(domain: 0...1.0)
-            .chartXAxis {
-                AxisMarks(values: hourMarks) { _ in
-                    AxisGridLine().foregroundStyle(P.grid)
-                }
-            }
-            .chartYAxis(.hidden)
-            .chartOverlay { proxy in
-                ZStack(alignment: .topLeading) {
-                    ScrubOverlay(proxy: proxy, selection: $selection, clampTo: window)
-                    if selection == nil, let nowX = proxy.position(forX: now) {
-                        GeometryReader { geometry in
-                            // Centred over the line, kept inside the chart.
-                            Text(NSLocalizedString("Now", comment: "Carb entry time choice: eaten now"))
-                                .font(LoopDesign.Typeface.caption)
-                                .foregroundStyle(P.inkMuted)
-                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                                .fixedSize()
-                                .frame(width: 48)
-                                .position(x: min(max(nowX, 24), geometry.size.width - 24), y: -Self.nowLabelHeight / 2)
-                                .allowsHitTesting(false)
-                        }
-                    }
-                }
-            }
-            .overlay(alignment: .top) {
-                if let selection {
-                    ScrubCallout(rows: scrubRows(at: selection))
-                        .offset(y: -Self.nowLabelHeight)
-                        .allowsHitTesting(false)
-                }
-            }
-            .frame(height: Self.height)
-            .overlay(alignment: .top) {
-                if grams <= 0 {
-                    Text(NSLocalizedString("Type an amount to see when it'll be absorbed", comment: "Carb entry preview before an amount is typed"))
-                        .font(LoopDesign.Typeface.subhead.weight(.medium))
-                        .foregroundStyle(P.inkMuted)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, LoopDesign.Space.s6)
-                        .padding(.top, LoopDesign.Space.s1)
-                        .allowsHitTesting(false)
-                }
-            }
-            .padding(.top, Self.nowLabelHeight)
-            .animation(reduceMotion ? nil : .snappy(duration: 0.35), value: grams)
-            .animation(reduceMotion ? nil : .snappy(duration: 0.35), value: absorptionTime)
-            .animation(reduceMotion ? nil : .snappy(duration: 0.35), value: eaten)
-
-            AxisLabels(start: eaten.timeIntervalSince(window.start) / window.duration, end: absorbed.timeIntervalSince(window.start) / window.duration) {
-                Text(LoopFormat.time(eaten))
-                    .foregroundStyle(P.ink)
-                Text(String(format: NSLocalizedString("Absorbed by %1$@", comment: "Under the end of the carb absorption curve: when the carbs will have absorbed (1: time)"), LoopFormat.time(absorbed)))
-                    .foregroundStyle(P.inkMuted)
-            }
-            .font(LoopDesign.Typeface.footnote.monospacedDigit())
+        Picker(NSLocalizedString("Absorption Time", comment: "Accessibility label for the button that explains carb absorption time"), selection: $absorptionTime) {
+            ForEach(choices, id: \.self) { Text(MealWords.duration($0)).tag($0) }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(format: NSLocalizedString("Eaten at %1$@, absorbed by %2$@", comment: "Accessibility summary of the carb entry preview chart (1: time eaten, 2: time absorbed)"), LoopFormat.time(eaten), LoopFormat.time(absorbed)))
-    }
-
-    private func scrubRows(at date: Date) -> [ScrubCallout.Row] {
-        var rows: [ScrubCallout.Row] = [.init(label: nil, value: LoopFormat.time(date), color: P.ink)]
-        if grams > 0 {
-            let left = grams * (1 - Self.absorbedShare(date.timeIntervalSince(eaten) / max(absorptionTime, 1)))
-            rows.append(.init(label: NSLocalizedString("COB", comment: "Abbreviation for carbs on board (active carbohydrate)"), value: LoopFormat.grams(left), color: P.carbsInk))
-        }
-        return rows
-    }
-}
-
-/// A food's absorption curve in miniature, on the scale Add carbs draws it: sweets are a spike, pizza a long hill.
-struct AbsorptionCurve: Shape {
-    let grams: Double
-    let absorptionTime: TimeInterval
-    /// The time the full width stands for.
-    let axisLength: TimeInterval
-
-    func path(in rect: CGRect) -> Path {
-        let peak = MealAbsorptionChart.peak(grams: grams, absorptionTime: absorptionTime)
-        let width = rect.width * min(1, absorptionTime / max(axisLength, 1))
-        return Path { path in
-            for (index, share) in [0, 0.15, 0.5, 1].enumerated() {
-                let point = CGPoint(x: rect.minX + width * share, y: rect.maxY - rect.height * MealAbsorptionChart.shape(share) * peak)
-                if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
-            }
-        }
-    }
-}
-
-/// Two labels on a time axis: the first starts at `start`, the second ends at `end`, pushed apart when they'd meet.
-/// When they can't share a line, as at large text sizes, the second goes under the first.
-private struct AxisLabels: Layout {
-    var start: Double
-    var end: Double
-
-    private static let gap: CGFloat = 12
-
-    private func stacked(_ width: CGFloat, _ subviews: Subviews) -> Bool {
-        subviews.map { $0.sizeThatFits(.unspecified).width }.reduce(Self.gap, +) > width
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 0
-        guard stacked(width, subviews) else {
-            return CGSize(width: width, height: subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0)
-        }
-        // Stacked labels wrap to the width rather than run off it.
-        let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }.reduce(0, +)
-        return CGSize(width: width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 2 else { return }
-        if stacked(bounds.width, subviews) {
-            let wrapped = ProposedViewSize(width: bounds.width, height: nil)
-            let firstHeight = subviews[0].sizeThatFits(wrapped).height
-            subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), proposal: wrapped)
-            subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + firstHeight), proposal: wrapped)
-            return
-        }
-        let first = subviews[0].sizeThatFits(.unspecified)
-        let second = subviews[1].sizeThatFits(.unspecified)
-        let firstX = min(max(bounds.minX, bounds.minX + bounds.width * start), bounds.maxX - first.width)
-        let secondX = min(max(bounds.minX + bounds.width * end - second.width, firstX + first.width + Self.gap), bounds.maxX - second.width)
-        subviews[0].place(at: CGPoint(x: firstX, y: bounds.minY), proposal: ProposedViewSize(first))
-        subviews[1].place(at: CGPoint(x: secondX, y: bounds.minY), proposal: ProposedViewSize(second))
     }
 }
 
@@ -1079,19 +976,17 @@ struct CarbHelpSheet: View {
     private var speeds: some View {
         let times = LoopCoreConstants.defaultCarbAbsorptionTimes
         return LoopCard {
-            ForEach([CarbEntryScreen.Speed.fast, .medium, .slow], id: \.self) { speed in
-                let time = speed.absorptionTime(in: times) ?? 0
+            ForEach(MealSpeed.allCases, id: \.self) { speed in
+                let time = speed.absorptionTime(in: times)
+                let curve = CarbsLeftCurve(height: 1, length: time / times.slow)
                 HStack(spacing: LoopDesign.Space.s3) {
-                    Text("\(speed.emoji) \(speed.title), \(LoopFormat.duration(time))")
+                    Text("\(speed.title), \(MealWords.duration(time))")
                         .font(LoopDesign.Typeface.subhead)
                         .foregroundStyle(P.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    AbsorptionCurve(grams: 40, absorptionTime: time, axisLength: times.slow)
+                    curve.area
                         .fill(P.carbs.opacity(0.3))
-                        .overlay {
-                            AbsorptionCurve(grams: 40, absorptionTime: time, axisLength: times.slow)
-                                .stroke(P.carbs, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
-                        }
+                        .overlay { curve.stroke(P.carbs, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)) }
                         .frame(maxWidth: .infinity)
                         .frame(height: 36)
                         .accessibilityHidden(true)

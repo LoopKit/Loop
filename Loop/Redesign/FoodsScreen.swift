@@ -14,8 +14,8 @@ import LoopAlgorithm
 
 private typealias P = LoopDesign.Palette
 
-/// The foods that fill in Add carbs, each beside the curve it absorbs on, all on one scale, so the quick ones and the
-/// slow ones tell themselves apart. It drives the same FavoriteFoodsViewModel as FavoriteFoodsView.
+/// The foods that fill in Add carbs, each beside its carbs running down to nothing, all on one scale, so the large and the
+/// small, the quick and the slow, tell themselves apart. It drives the same FavoriteFoodsViewModel as FavoriteFoodsView.
 struct FoodsScreen: View {
     @Environment(\.dismissAction) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -104,6 +104,7 @@ struct FoodsScreen: View {
     private func row(_ food: StoredFavoriteFood) -> some View {
         let grams = food.carbsQuantity.doubleValue(for: .gram)
         let longest = viewModel.favoriteFoods.map(\.absorptionTime).max() ?? food.absorptionTime
+        let largest = viewModel.favoriteFoods.map { $0.carbsQuantity.doubleValue(for: .gram) }.max() ?? grams
         return HStack(spacing: LoopDesign.Space.s3) {
             Text(food.foodType)
                 .font(.title2)
@@ -119,8 +120,8 @@ struct FoodsScreen: View {
             }
             Spacer(minLength: LoopDesign.Space.s2)
             if !typeSize.isAccessibilitySize {
-                let curve = AbsorptionCurve(grams: grams, absorptionTime: food.absorptionTime, axisLength: longest)
-                curve.fill(P.carbs.opacity(0.22))
+                let curve = CarbsLeftCurve(height: grams / max(largest, 1), length: food.absorptionTime / max(longest, 1))
+                curve.area.fill(P.carbs.opacity(0.22))
                     .overlay { curve.stroke(P.carbs, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round)) }
                     .frame(width: 92, height: 34)
                     .accessibilityHidden(true)
@@ -213,8 +214,9 @@ private struct FoodDetailScreen: View {
             }
             .accessibilityElement(children: .combine)
             TimelineView(.everyMinute) { context in
-                MealAbsorptionChart(grams: grams, absorptionTime: food.absorptionTime, eaten: context.date, now: context.date,
-                                    axisLength: max(LoopCoreConstants.defaultCarbAbsorptionTimes.slow, food.absorptionTime))
+                CarbsLeftChart(grams: grams, absorptionTime: food.absorptionTime, eaten: context.date, now: context.date, header: 12, ground: P.surfaceRaised)
+                    .frame(height: 190)
+                    .padding(.horizontal, -LoopDesign.Space.s4)
             }
         }
     }
@@ -263,16 +265,14 @@ struct FoodEditScreen: View {
         case name, amount, foodType
     }
 
-    private typealias Speed = CarbEntryScreen.Speed
     private static let times = LoopCoreConstants.defaultCarbAbsorptionTimes
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var viewModel: FavoriteFoodAddEditViewModel
     @FocusState private var focusedField: Field?
     @State private var showHelp = false
-    /// Other was tapped, so it stays chosen even while its time still matches a speed.
-    @State private var otherChosen = false
+    /// The graph draws the food as if it were eaten as the page opened.
+    @State private var opened = Date()
 
     private let isNewFood: Bool
 
@@ -330,18 +330,7 @@ struct FoodEditScreen: View {
                     Divider()
                     FoodTypeField(foodType: $viewModel.foodType, focus: $focusedField, field: .foodType)
                 }
-                MealPreviewCard(grams: $viewModel.carbsQuantity, focus: $focusedField, field: .amount,
-                                absorptionTime: viewModel.absorptionTime, axisLength: max(Self.times.slow, viewModel.absorptionTime))
-                SpeedPicker(selection: selectedSpeed, times: Self.times, absorptionTime: viewModel.absorptionTime, otherFood: "") { speed in
-                    animated { choose(speed) }
-                } showHelp: {
-                    showHelp = true
-                } other: {
-                    InputRows {
-                        AbsorptionTimeStepper(absorptionTime: Binding(get: { viewModel.absorptionTime }, set: { time in animated { viewModel.absorptionTime = time } }),
-                                              range: viewModel.absorptionRimesRange)
-                    }
-                }
+                meal
             }
             .padding(.horizontal, LoopDesign.Space.s4)
             .padding(.top, LoopDesign.Space.s2)
@@ -362,7 +351,7 @@ struct FoodEditScreen: View {
         }
         .onAppear {
             // As on Add carbs, a new food starts as the medium one, so it has an emoji.
-            if isNewFood && viewModel.foodType.isEmpty { viewModel.foodType = Speed.medium.emoji }
+            if isNewFood && viewModel.foodType.isEmpty { viewModel.foodType = MealSpeed.medium.emoji }
         }
         .alert(item: $viewModel.alert) { alert in
             switch alert {
@@ -383,22 +372,47 @@ struct FoodEditScreen: View {
         return NSLocalizedString("Save food", comment: "Button that saves a favourite food")
     }
 
-    private var selectedSpeed: Speed {
-        if otherChosen { return .other }
-        return Speed.allCases.first { $0.absorptionTime(in: Self.times) == viewModel.absorptionTime } ?? .other
+    private var meal: some View {
+        VStack(spacing: 0) {
+            CarbsLeftChart(grams: viewModel.carbsQuantity ?? 0, absorptionTime: viewModel.absorptionTime, eaten: opened, now: opened,
+                           range: viewModel.absorptionRimesRange, ground: P.surfaceRaised, setLength: set(absorptionTime:))
+                .frame(height: 290)
+                .overlay(alignment: .topLeading) {
+                    CarbAmountField(grams: $viewModel.carbsQuantity, focus: $focusedField, field: .amount)
+                        .padding(.horizontal, 20)
+                        .padding(.top, LoopDesign.Space.s1)
+                }
+            Divider().padding(.horizontal, LoopDesign.Space.s4)
+            HStack(spacing: 0) {
+                Text(NSLocalizedString("Absorption Time", comment: "Accessibility label for the button that explains carb absorption time"))
+                    .font(LoopDesign.Typeface.body)
+                    .foregroundStyle(P.ink)
+                Button { showHelp = true } label: {
+                    Image(systemName: "info.circle")
+                        .foregroundStyle(P.accentInk)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(NSLocalizedString("Absorption Time", comment: "Accessibility label for the button that explains carb absorption time"))
+                Spacer(minLength: LoopDesign.Space.s2)
+                AbsorptionPicker(absorptionTime: Binding(get: { viewModel.absorptionTime }, set: set(absorptionTime:)), range: viewModel.absorptionRimesRange)
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .tint(P.accentInk)
+            }
+            .padding(.leading, LoopDesign.Space.s4)
+            .padding(.trailing, LoopDesign.Space.s1)
+            .frame(minHeight: 50)
+        }
+        .background(P.surfaceRaised, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
     }
 
-    private func choose(_ speed: Speed) {
+    private func set(absorptionTime time: TimeInterval) {
         focusedField = nil
-        otherChosen = speed == .other
-        guard let time = speed.absorptionTime(in: Self.times) else { return }
         viewModel.absorptionTime = time
-        // A food type that only stands for a speed follows the speed; one typed in stays.
-        if Speed.allCases.contains(where: { $0.emoji == viewModel.foodType }) { viewModel.foodType = speed.emoji }
-    }
-
-    private func animated(_ change: () -> Void) {
-        if reduceMotion { change() } else { withAnimation(.snappy(duration: 0.3), change) }
+        // A food type that only stands for a speed follows the time. One the person chose stays.
+        if MealSpeed.isStandIn(viewModel.foodType) { viewModel.foodType = MealSpeed.nearest(to: time, in: Self.times).emoji }
     }
 }
 

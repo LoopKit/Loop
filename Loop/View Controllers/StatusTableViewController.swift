@@ -1853,7 +1853,11 @@ final class StatusTableViewController: LoopChartsTableViewController {
             }
             let hostingController: UIViewController
             if LoopInterfacePreference.useRedesign {
-                hostingController = DismissibleHostingController(rootView: CarbEntryScreen(viewModel: viewModel)
+                hostingController = DismissibleHostingController(rootView: CarbEntryScreen(viewModel: viewModel, loadEarlierCarbs: { [weak loopManager] in
+                    let now = Date()
+                    let values = await loopManager?.dynamicCarbsOnBoard(from: now.addingTimeInterval(LoopConstants.maxCarbEntryPastTime), to: now.addingTimeInterval(LoopConstants.maxCarbAbsorptionTime * 1.5))
+                    return (values ?? []).map { TimedValue(date: $0.startDate, value: $0.value) }
+                })
                     .environmentObject(deviceManager.displayGlucosePreference), isModalInPresentation: false)
             } else {
                 hostingController = DismissibleHostingController(rootView: CarbEntryView(viewModel: viewModel)
