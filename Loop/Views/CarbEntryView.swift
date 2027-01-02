@@ -17,6 +17,7 @@ struct CarbEntryView: View, HorizontalSizeClassOverride {
 
     @EnvironmentObject private var displayGlucosePreference: DisplayGlucosePreference
     @Environment(\.dismissAction) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.guidanceColors) private var guidanceColors
 
     @ObservedObject var viewModel: CarbEntryViewModel
@@ -75,7 +76,34 @@ struct CarbEntryView: View, HorizontalSizeClassOverride {
         }
     }
     
+    @ViewBuilder
     private var content: some View {
+        let inputForm = form.inputForm(focus: $focusedField)
+        if #available(iOS 26.0, *) {
+            inputForm
+                .keyboardDismissButtonStyle(usesNavigationContinue ? .icon : .text)
+                .toolbar {
+                    if usesNavigationContinue {
+                        ToolbarItem(placement: .primaryAction) {
+                            continueActionButton
+                                .buttonStyle(.borderedProminent)
+                                .tint(.accentColor)
+                        }
+                    }
+                }
+        } else {
+            inputForm
+                .actionAreaInset(inlineAtAccessibilitySizes: true) {
+                    continueActionButton.buttonStyle(ActionButtonStyle())
+                }
+        }
+    }
+
+    private var usesNavigationContinue: Bool {
+        return !dynamicTypeSize.isAccessibilitySize
+    }
+
+    private var form: some View {
         ZStack {
             Color(.systemGroupedBackground)
                 .edgesIgnoringSafeArea(.all)
@@ -114,14 +142,18 @@ struct CarbEntryView: View, HorizontalSizeClassOverride {
                 .opacity(0)
                 .accessibility(hidden: true)
 
-                ActionAreaInlineSlot()
+                if #available(iOS 26.0, *) {
+                    if !usesNavigationContinue {
+                        glassContinueButton
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .padding([.horizontal, .bottom])
+                    }
+                } else {
+                    ActionAreaInlineSlot()
+                }
             }
         }
         .initialFocus($focusedField, equals: .amountConsumed, when: viewModel.shouldBeginEditingQuantity)
-        .inputForm(focus: $focusedField)
-        .actionAreaInset(inlineAtAccessibilitySizes: true) {
-            continueActionButton
-        }
         .onChange(of: focusedField) { _, field in
             if field != nil {
                 expandedRow = nil
@@ -378,9 +410,18 @@ extension CarbEntryView {
         }) {
             Text("Continue", comment: "Button label for continue")
         }
-        .buttonStyle(ActionButtonStyle())
         .disabled(viewModel.continueButtonDisabled)
         .accessibilityIdentifier("button_Continue")
+    }
+
+    @available(iOS 26.0, *)
+    private var glassContinueButton: some View {
+        continueActionButton
+            .buttonStyle(.glassProminent)
+            .tint(.accentColor)
+            .controlSize(.regular)
+            .buttonBorderShape(.capsule)
+            .fontWeight(.semibold)
     }
     
 }
