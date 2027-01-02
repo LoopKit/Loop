@@ -22,6 +22,13 @@ struct IOSFocusModesView: View {
         ]
     }
     
+    private var everyFocusCaution: String {
+        NSLocalizedString(
+            "You’ll need to ensure these settings for each Focus Mode you have enabled or plan to enable.",
+            comment: "iOS focus modes callout title"
+        )
+    }
+    
     var body: some View {
         List {
             VStack(alignment: .leading, spacing: 24) {
@@ -74,20 +81,18 @@ struct IOSFocusModesView: View {
                     .foregroundStyle(.secondary)
                 }
                 
-                Callout(
-                    .caution,
-                    title: Text(
-                        NSLocalizedString(
-                            "You’ll need to ensure these settings for each Focus Mode you have enabled or plan to enable.",
-                            comment: "iOS focus modes callout title"
-                        )
-                    )
-                )
-                .padding(.horizontal, -16)
-                .padding(.bottom, -16)
+                if !LoopInterfacePreference.useRedesign {
+                    Callout(.caution, title: Text(everyFocusCaution))
+                        .padding(.horizontal, -16)
+                        .padding(.bottom, -16)
+                }
+            }
+            if LoopInterfacePreference.useRedesign {
+                Section { SettingsCallout(severity: .warning, title: everyFocusCaution) }
             }
         }
         .insetGroupedListStyle()
+        .settingsPage()
         .navigationTitle(NSLocalizedString("iOS Focus Modes", comment: "View title for iOS focus modes"))
     }
 }

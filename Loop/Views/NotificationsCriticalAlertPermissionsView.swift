@@ -51,7 +51,9 @@ public struct NotificationsCriticalAlertPermissionsView: View {
                 Keep these turned ON in your phone’s settings to ensure you receive %1$@ Notifications, Critical Alerts, and Time Sensitive Notifications.
                 """, comment: "Alert Permissions descriptive text (1: app name)"), appName)))
             {
-                manageNotifications
+                if !LoopInterfacePreference.useRedesign {
+                    manageNotifications
+                }
                 notificationsEnabledStatus
                 if !checker.notificationCenterSettings.notificationsDisabled {
                     notificationDelivery
@@ -69,8 +71,17 @@ public struct NotificationsCriticalAlertPermissionsView: View {
                     timeSensitiveStatus
                 }
             }
-            notificationAndCriticalAlertPermissionSupportSection
+            if LoopInterfacePreference.useRedesign {
+                Section {
+                    Button(NSLocalizedString("Manage iOS Permissions", comment: "Manage Permissions in Settings button text"), action: AlertPermissionsChecker.gotoSettings)
+                        .settingsAction(.primary) { $0 }
+                }
+            } else {
+                // "Get help" has no page to open yet, so the redesign leaves it out.
+                notificationAndCriticalAlertPermissionSupportSection
+            }
         }
+        .settingsPage()
         .insetGroupedListStyle()
         .navigationBarTitle(Text(NSLocalizedString("iOS Permissions", comment: "Notification & Critical Alert Permissions screen title")))
     }
@@ -84,7 +95,7 @@ extension NotificationsCriticalAlertPermissionsView {
             Text("On", comment: "Notification Setting Status is On")
         } else {
             HStack {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.critical)
+                Image(systemName: "exclamationmark.triangle.fill").foregroundColor(inRedesign(LoopDesign.Palette.statusCritical, classic: .critical))
                 Text("Off", comment: "Notification Setting Status is Off")
             }
         }
@@ -173,7 +184,7 @@ extension NotificationsCriticalAlertPermissionsView {
             Text("Notification Delivery", comment: "Notification Delivery Status text")
             Spacer()
             if checker.notificationCenterSettings.scheduledDeliveryEnabled {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.critical)
+                Image(systemName: "exclamationmark.triangle.fill").foregroundColor(inRedesign(LoopDesign.Palette.statusCritical, classic: .critical))
                 Text("Scheduled", comment: "Scheduled Delivery status text")
             } else {
                 Text("Immediate", comment: "Immediate Delivery status text")

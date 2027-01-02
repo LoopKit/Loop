@@ -283,73 +283,25 @@ class PredictionTableViewController: LoopChartsTableViewController, Identifiable
         cell.accessoryType = selectedInputs.contains(input) ? .checkmark : .none
 
         var subtitleText = input.localizedDescription(forGlucoseUnit: glucoseChart.glucoseUnit) ?? ""
+        let details = PredictionInputDetails(
+            glucoseUnit: glucoseChart.glucoseUnit,
+            latestGlucose: loopDataManager.latestGlucose?.quantity,
+            lastDiscrepancy: retrospectiveGlucoseDiscrepancies?.last?.quantity,
+            totalRetrospectiveCorrection: totalRetrospectiveCorrection,
+            guardAndRunway: guardAndRunway,
+            slowRetrospectiveCorrection: slowRetrospectiveCorrection)
 
-        if input == .retrospection,
-            let lastDiscrepancy = retrospectiveGlucoseDiscrepancies?.last,
-            let currentGlucose = loopDataManager.latestGlucose
-        {
-            let formatter = QuantityFormatter(for: glucoseChart.glucoseUnit)
-            let predicted = LoopQuantity(unit: glucoseChart.glucoseUnit, doubleValue: currentGlucose.quantity.doubleValue(for: glucoseChart.glucoseUnit) - lastDiscrepancy.quantity.doubleValue(for: glucoseChart.glucoseUnit))
-            var values = [predicted, currentGlucose.quantity].map { formatter.string(from: $0) ?? "?" }
-            formatter.numberFormatter.positivePrefix = formatter.numberFormatter.plusSign
-            values.append(formatter.string(from: lastDiscrepancy.quantity) ?? "?")
-
-            let retro = String(
-                format: NSLocalizedString("Predicted: %1$@\nActual: %2$@ (%3$@)", comment: "Format string describing retrospective glucose prediction comparison. (1: Predicted glucose)(2: Actual glucose)(3: difference)"),
-                values[0], values[1], values[2]
-            )
-            let isIntegralRetrospectiveCorrectionEnabled = UserDefaults.standard.integralRetrospectiveCorrectionEnabled
-            
-            if isIntegralRetrospectiveCorrectionEnabled {
-                var integralEffectDisplay = "?"
-                var totalEffectDisplay = "?"
-                if let totalEffect = self.totalRetrospectiveCorrection {
-                    let integralEffectValue = totalEffect.doubleValue(for: glucoseChart.glucoseUnit) - lastDiscrepancy.quantity.doubleValue(for: glucoseChart.glucoseUnit)
-                    let integralEffect = LoopQuantity(unit: glucoseChart.glucoseUnit, doubleValue: integralEffectValue)
-                    integralEffectDisplay = formatter.string(from: integralEffect) ?? "?"
-                    totalEffectDisplay = formatter.string(from: totalEffect) ?? "?"
-                }
-                let integralRetro = String(
-                    format: NSLocalizedString("prediction-description-integral-retrospective-correction", comment: "Format string describing integral retrospective correction. (1: Integral glucose effect)(2: Total glucose effect)"),
-                    integralEffectDisplay, totalEffectDisplay
-                )
-                subtitleText = String(format: "%@\n%@", retro, integralRetro)
-            } else {
-                subtitleText = String(format: "%@\n%@", subtitleText, retro)
+        switch input {
+        case .retrospection:
+            if let retrospection = details.retrospection {
+                subtitleText = UserDefaults.standard.integralRetrospectiveCorrectionEnabled ? retrospection : "\(subtitleText)\n\(retrospection)"
             }
-
-            if guardAndRunway?.postLowRiseCutActive == true {
-                subtitleText += "\n" + NSLocalizedString("Rises reduced to 30% after a recent low (Guard + Runway)", comment: "Shown under retrospective correction while the guard and runway post-low rise cut is active")
-            }
-        }
-
-        if input == .guardAndRunway, let guardAndRunway {
-            let formatter = QuantityFormatter(for: glucoseChart.glucoseUnit)
-            func display(_ milligramsPerDeciliter: Double) -> String {
-                formatter.string(from: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: milligramsPerDeciliter)) ?? "?"
-            }
-            let guardText = guardAndRunway.bandApplied
-                ? String(format: NSLocalizedString("Low guard checks the forecast lowered up to %1$@ (dotted line, recent volatility %2$@)", comment: "Guard and runway band description. (1: The most the forecast the low guard checks is lowered)(2: Recent glucose volatility)"),
-                         display(guardAndRunway.bandDepth), display(guardAndRunway.volatility))
-                : NSLocalizedString("Low guard checks the forecast unchanged while carbs are active", comment: "Guard and runway band description when active carbs keep it off")
-            let runwayText = guardAndRunway.runwayShift > 0
-                ? String(format: NSLocalizedString("Automatic dosing target lowered %1$@", comment: "Guard and runway runway description. (1: How far the automatic dosing target is lowered)"),
-                         display(guardAndRunway.runwayShift))
-                : NSLocalizedString("Automatic dosing target not lowered", comment: "Guard and runway runway description when the target is not lowered")
-            subtitleText = String(format: "%@\n%@", guardText, runwayText)
-        }
-
-        if input == .slowRetrospectiveCorrection, let slowRetrospectiveCorrection {
-            let formatter = QuantityFormatter(for: glucoseChart.glucoseUnit)
-            formatter.numberFormatter.positivePrefix = formatter.numberFormatter.plusSign
-            let fractionDigits = glucoseChart.glucoseUnit == .milligramsPerDeciliter ? 1 : 2
-            formatter.numberFormatter.minimumFractionDigits = fractionDigits
-            formatter.numberFormatter.maximumFractionDigits = fractionDigits
-            let level = formatter.string(from: LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: slowRetrospectiveCorrection.level)) ?? "?"
-            let multiplier = slowRetrospectiveCorrection.multiplier.formatted(.number.precision(.fractionLength(2)))
-            subtitleText = String(
-                format: NSLocalizedString("Insulin sensitivity × %1$@\nUnexplained change %2$@ per 5 min, weighted over about a day", comment: "Slow retrospective correction description. (1: The multiplier applied to insulin sensitivity)(2: The unexplained glucose change per 5 minutes)"),
-                multiplier, level)
+        case .guardAndRunway:
+            subtitleText = details.guardAndRunwayText ?? subtitleText
+        case .slowRetrospectiveCorrection:
+            subtitleText = details.slowRetrospectiveCorrectionText ?? subtitleText
+        default:
+            break
         }
 
         cell.subtitleLabel?.text = subtitleText
