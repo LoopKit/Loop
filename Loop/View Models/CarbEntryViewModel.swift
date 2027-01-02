@@ -17,6 +17,7 @@ protocol CarbEntryViewModelDelegate: AnyObject, BolusEntryViewModelDelegate, Fav
     var defaultAbsorptionTimes: DefaultAbsorptionTimes { get }
     func isScheduleOverrideActive(at date: Date) -> Bool
     func getGlucoseSamples(start: Date?, end: Date?) async throws -> [StoredGlucoseSample]
+    func getCarbEntries(start: Date?, end: Date?) async throws -> [StoredCarbEntry]
 }
 
 @MainActor
@@ -28,6 +29,7 @@ final class CarbEntryViewModel: ObservableObject {
         
         case maxQuantityExceded
         case warningQuantityValidation
+        case recentCarbEntry
     }
     
     enum Warning: Identifiable {
@@ -49,6 +51,9 @@ final class CarbEntryViewModel: ObservableObject {
     }
     
     @Published var alert: CarbEntryViewModel.Alert?
+
+    /// The saved entry the `.recentCarbEntry` alert is about.
+    private(set) var recentCarbEntry: StoredCarbEntry?
     @Published var warnings: Set<Warning> = []
 
     @Published var bolusViewModel: BolusEntryViewModel?
@@ -225,11 +230,32 @@ final class CarbEntryViewModel: ObservableObject {
             self.alert = .warningQuantityValidation
             return
         }
-        
+
+        warnOfRecentCarbEntryOrContinue()
+    }
+
+    /// Entering the same meal twice doses for it twice, so a new entry close in time to a
+    /// saved one is confirmed first. It only asks: a second entry is often intended.
+    private func warnOfRecentCarbEntryOrContinue() {
         Task { @MainActor in
-            setBolusViewModel()
+            if originalCarbEntry == nil, let recent = await savedCarbEntry(near: time) {
+                recentCarbEntry = recent
+                alert = .recentCarbEntry
+            } else {
+                setBolusViewModel()
+            }
         }
     }
+
+    private func savedCarbEntry(near startDate: Date) async -> StoredCarbEntry? {
+        let window = RecentCarbEntryWarning.window
+        // A failed read must not stop a meal from being entered.
+        guard let entries = try? await delegate?.getCarbEntries(start: startDate.addingTimeInterval(-window), end: startDate.addingTimeInterval(window)) else {
+            return nil
+        }
+        return RecentCarbEntryWarning.entry(in: entries, nearest: startDate)
+    }
+
         
     @MainActor private func setBolusViewModel() {
         let viewModel = BolusEntryViewModel(
@@ -251,9 +277,15 @@ final class CarbEntryViewModel: ObservableObject {
     }
     
     func clearAlertAndContinueToBolus() {
+        let confirmed = alert
         self.alert = nil
-        Task { @MainActor in
-            setBolusViewModel()
+        if confirmed == .warningQuantityValidation {
+            // A large amount confirmed can still repeat a recent entry.
+            warnOfRecentCarbEntryOrContinue()
+        } else {
+            Task { @MainActor in
+                setBolusViewModel()
+            }
         }
     }
     
@@ -453,4 +485,33 @@ final class CarbEntryViewModel: ObservableObject {
             }
             .store(in: &cancellables)
     }
+}
+
+/// Entering the same meal twice doses for it twice, so a new carb entry close in time to a
+/// saved one is confirmed before it is saved. It only asks: a second entry is often intended.
+enum RecentCarbEntryWarning {
+    static let window = LoopConstants.recentCarbEntryWarningWindow
+
+    /// The entry starting closest to `startDate`, if any starts within `window` of it.
+    static func entry(in entries: [StoredCarbEntry], nearest startDate: Date, within window: TimeInterval = window) -> StoredCarbEntry? {
+        entries
+            .filter { abs($0.startDate.timeIntervalSince(startDate)) <= window }
+            .min { abs($0.startDate.timeIntervalSince(startDate)) < abs($1.startDate.timeIntervalSince(startDate)) }
+    }
+
+    static let title = NSLocalizedString("Recent Carb Entry", comment: "Title of the warning shown when a new carb entry is close in time to a saved one")
+
+    static func message(for entry: StoredCarbEntry?) -> String {
+        guard let entry else {
+            return NSLocalizedString("A carb entry near this time is already saved. Do you want to add another entry?", comment: "Alert body when a new carb entry is close in time to a saved one, and the saved one is not known")
+        }
+        return String(
+            format: NSLocalizedString("An entry of %1$@ g at %2$@ is already saved. Do you want to add another entry?", comment: "Alert body when a new carb entry is close in time to a saved one (1: saved quantity in grams)(2: saved entry time)"),
+            NumberFormatter.localizedString(from: NSNumber(value: entry.quantity.doubleValue(for: .gram)), number: .none),
+            DateFormatter.localizedString(from: entry.startDate, dateStyle: .none, timeStyle: .short)
+        )
+    }
+
+    static let goBackButtonTitle = NSLocalizedString("No, go back", comment: "The title of the action used to return to the carb entry instead of adding another one.")
+    static let addEntryButtonTitle = NSLocalizedString("Yes, add entry", comment: "The title of the action used to add a carb entry despite a recent one.")
 }

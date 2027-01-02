@@ -1010,6 +1010,9 @@ extension LoopDataManager: CarbEntryViewModelDelegate {
     func getGlucoseSamples(start: Date?, end: Date?) async throws -> [StoredGlucoseSample] {
         try await glucoseStore.getGlucoseSamples(start: start, end: end)
     }
+    func getCarbEntries(start: Date?, end: Date?) async throws -> [StoredCarbEntry] {
+        try await carbStore.getCarbEntries(start: start, end: end)
+    }
 }
 
 extension LoopDataManager: FavoriteFoodInsightsViewModelDelegate {

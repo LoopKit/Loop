@@ -264,6 +264,13 @@ extension CarbEntryView {
                 primaryButton: .default(Text("No, edit amount", comment: "The title of the action used when rejecting the the amount of carbohydrates entered."), action: viewModel.clearAlert),
                 secondaryButton: .cancel(Text("Yes", comment: "The title of the action used when confirming entered amount of carbohydrates."), action: viewModel.clearAlertAndContinueToBolus)
             )
+        case .recentCarbEntry:
+            return SwiftUI.Alert(
+                title: Text(RecentCarbEntryWarning.title),
+                message: Text(RecentCarbEntryWarning.message(for: viewModel.recentCarbEntry)),
+                primaryButton: .default(Text(RecentCarbEntryWarning.goBackButtonTitle), action: viewModel.clearAlert),
+                secondaryButton: .cancel(Text(RecentCarbEntryWarning.addEntryButtonTitle), action: viewModel.clearAlertAndContinueToBolus)
+            )
         }
     }
 }

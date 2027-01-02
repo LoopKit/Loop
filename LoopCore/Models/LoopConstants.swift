@@ -17,6 +17,8 @@ public enum LoopConstants {
     public static let maxCarbEntryQuantity = LoopQuantity(unit: .gram, doubleValue: 250) // cannot exceed this value
 
     public static let warningCarbEntryQuantity = LoopQuantity(unit: .gram, doubleValue: 99) // user is warned above this value
+
+    public static let recentCarbEntryWarningWindow = TimeInterval(minutes: 15) // user is warned when adding an entry this close to a saved one
     
     public static let validManualGlucoseEntryRange = LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: 10)...LoopQuantity(unit: .milligramsPerDeciliter, doubleValue: 600)
     

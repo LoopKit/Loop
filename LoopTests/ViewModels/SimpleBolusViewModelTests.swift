@@ -23,6 +23,8 @@ class SimpleBolusViewModelTests: XCTestCase {
     
     var addedGlucose: [NewGlucoseSample] = []
     var addedCarbEntry: NewCarbEntry?
+    var savedCarbEntries: [StoredCarbEntry] = []
+    var carbEntriesReadError: Error?
     var storedBolusDecision: BolusDosingDecision?
     var enactedBolus: (units: Double, activationType: BolusActivationType)?
     var currentIOB: InsulinValue = SimpleBolusViewModelTests.noIOB
@@ -35,6 +37,8 @@ class SimpleBolusViewModelTests: XCTestCase {
     override func setUp() {
         addedGlucose = []
         addedCarbEntry = nil
+        savedCarbEntries = []
+        carbEntriesReadError = nil
         enactedBolus = nil
         currentRecommendation = 0
     }
@@ -118,6 +122,103 @@ class SimpleBolusViewModelTests: XCTestCase {
         XCTAssertEqual(0.1, storedBolusDecision?.manualBolusRequested)
         XCTAssertEqual(2.5, storedBolusDecision?.manualBolusRecommendation?.recommendation.amount)
         XCTAssertEqual(addedCarbEntry?.quantity, storedBolusDecision?.carbEntry?.quantity)
+    }
+
+    private func savedCarbEntry(minutesAgo minutes: Double, grams: Double = 20) -> StoredCarbEntry {
+        StoredCarbEntry(
+            startDate: Date().addingTimeInterval(-.minutes(minutes)),
+            quantity: LoopQuantity(unit: .gram, doubleValue: grams),
+            uuid: UUID(),
+            provenanceIdentifier: UUID().uuidString,
+            syncIdentifier: UUID().uuidString,
+            syncVersion: 1,
+            foodType: nil,
+            absorptionTime: nil,
+            createdByCurrentApp: true,
+            userCreatedDate: Date(),
+            userUpdatedDate: nil)
+    }
+
+    private func viewModelWithCarbsAndBolus() -> SimpleBolusViewModel {
+        let viewModel = SimpleBolusViewModel(delegate: self, displayMealEntry: true, displayGlucosePreference: displayGlucosePreference)
+        viewModel.authenticate = { (description, completion) in
+            completion(.success)
+        }
+        currentRecommendation = 2.5
+        viewModel.enteredCarbString = "20"
+        return viewModel
+    }
+
+    func testARecentCarbEntryIsAskedAboutBeforeAnythingIsSaved() async {
+        let recent = savedCarbEntry(minutesAgo: 2)
+        savedCarbEntries = [recent]
+        let viewModel = viewModelWithCarbsAndBolus()
+        var authenticated = false
+        viewModel.authenticate = { (description, completion) in
+            authenticated = true
+            completion(.success)
+        }
+
+        let saved = await viewModel.saveAndDeliver()
+
+        XCTAssertFalse(saved)
+        XCTAssertEqual(viewModel.activeAlert, .recentCarbEntry)
+        XCTAssertEqual(viewModel.recentCarbEntry, recent)
+        XCTAssertFalse(authenticated)
+        XCTAssertNil(addedCarbEntry)
+        XCTAssertNil(enactedBolus)
+    }
+
+    func testConfirmingARecentCarbEntrySavesAndDelivers() async {
+        savedCarbEntries = [savedCarbEntry(minutesAgo: 2)]
+        let viewModel = viewModelWithCarbsAndBolus()
+
+        _ = await viewModel.saveAndDeliver()
+        viewModel.activeAlert = nil
+        viewModel.confirmRecentCarbEntry()
+        let saved = await viewModel.saveAndDeliver()
+
+        XCTAssertTrue(saved)
+        XCTAssertNil(viewModel.activeAlert)
+        XCTAssertEqual(20, addedCarbEntry?.quantity.doubleValue(for: .gram))
+        XCTAssertEqual(2.5, enactedBolus?.units)
+    }
+
+    func testAnOlderCarbEntryIsNotAskedAbout() async {
+        savedCarbEntries = [savedCarbEntry(minutesAgo: 20)]
+        let viewModel = viewModelWithCarbsAndBolus()
+
+        let saved = await viewModel.saveAndDeliver()
+
+        XCTAssertTrue(saved)
+        XCTAssertNil(viewModel.activeAlert)
+        XCTAssertEqual(20, addedCarbEntry?.quantity.doubleValue(for: .gram))
+    }
+
+    func testABolusWithoutCarbsIsNotAskedAbout() async {
+        savedCarbEntries = [savedCarbEntry(minutesAgo: 2)]
+        let viewModel = SimpleBolusViewModel(delegate: self, displayMealEntry: false, displayGlucosePreference: displayGlucosePreference)
+        viewModel.authenticate = { (description, completion) in
+            completion(.success)
+        }
+        viewModel.enteredBolusString = "3"
+
+        let saved = await viewModel.saveAndDeliver()
+
+        XCTAssertTrue(saved)
+        XCTAssertNil(viewModel.activeAlert)
+        XCTAssertEqual(3.0, enactedBolus?.units)
+    }
+
+    func testAFailedReadOfSavedEntriesDoesNotStopTheSave() async {
+        struct ReadFailure: Error {}
+        carbEntriesReadError = ReadFailure()
+        let viewModel = viewModelWithCarbsAndBolus()
+
+        let saved = await viewModel.saveAndDeliver()
+
+        XCTAssertTrue(saved)
+        XCTAssertEqual(20, addedCarbEntry?.quantity.doubleValue(for: .gram))
     }
 
     func testDeleteCarbsRemovesRecommendation() {
@@ -281,6 +382,13 @@ extension SimpleBolusViewModelTests: SimpleBolusViewModelDelegate {
             userCreatedDate: Date(),
             userUpdatedDate: nil)
         return storedCarbEntry
+    }
+
+    func getCarbEntries(start: Date?, end: Date?) async throws -> [StoredCarbEntry] {
+        if let carbEntriesReadError {
+            throw carbEntriesReadError
+        }
+        return savedCarbEntries.filter { $0.startDate >= (start ?? .distantPast) && $0.startDate < (end ?? .distantFuture) }
     }
 
     func storeManualBolusDosingDecision(_ bolusDosingDecision: BolusDosingDecision, withDate date: Date) async {
