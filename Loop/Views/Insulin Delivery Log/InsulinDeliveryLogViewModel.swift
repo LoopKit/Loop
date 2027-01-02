@@ -26,6 +26,26 @@ class InsulinDeliveryLogViewModel {
                 NSLocalizedString("All Events", comment: "")
             }
         }
+
+        func includes(_ event: InsulinDeliveryLogEvent) -> Bool {
+            switch self {
+            case .userInitiated:
+                switch event.type {
+                case .automation,
+                        .preset,
+                        .pumpEvent(.basal(.manualTempBasal, rate: _), _),
+                        .pumpEvent(.insulin, _),
+                        .pumpEvent(.bolus(.correction, _, _), _),
+                        .pumpEvent(.bolus(.meal, _, _), _),
+                        .pumpEvent(.bolus(.external, _, _), _):
+                    return true
+                default:
+                    return false
+                }
+            case .all:
+                return true
+            }
+        }
     }
     
     enum LogEventDisplay: Hashable, Identifiable {
@@ -56,7 +76,8 @@ class InsulinDeliveryLogViewModel {
     }()
     
     private let loopDataManager: LoopDataManager
-    private let pumpManager: PumpManager
+    /// Nil only in the redesign, whose insulin screen also serves people without a pump.
+    private let pumpManager: PumpManager?
 
     private let log = OSLog(category: "InsulinDeliveryLogViewModel")
     
@@ -69,25 +90,7 @@ class InsulinDeliveryLogViewModel {
         
         switch state {
         case .fetched(let data), .refreshing(let data):
-            data.events.filter {
-                switch selectedFilterOption {
-                case .userInitiated:
-                    switch $0.type {
-                    case .automation,
-                            .preset,
-                            .pumpEvent(.basal(.manualTempBasal, rate: _), _),
-                            .pumpEvent(.insulin, _),
-                            .pumpEvent(.bolus(.correction, _, _), _),
-                            .pumpEvent(.bolus(.meal, _, _), _),
-                            .pumpEvent(.bolus(.external, _, _), _):
-                        return true
-                    default:
-                        return false
-                    }
-                case .all:
-                    return true
-                }
-            }.segmentItemsByHour().forEach { events in
+            data.events.filter(selectedFilterOption.includes).segmentItemsByHour().forEach { events in
                 displayEvents.append(.title(id: UUID(), "\(events.start.formatted(date: .omitted, time: .shortened)) - \(events.end.formatted(date: .omitted, time: .shortened))"))
                 events.events.forEach { event in
                     displayEvents.append(.event(event))
@@ -141,7 +144,7 @@ class InsulinDeliveryLogViewModel {
     
     init(
         loopDataManager: LoopDataManager,
-        pumpManager: PumpManager,
+        pumpManager: PumpManager?,
         initialState: State = .loading
     ) {
         self.loopDataManager = loopDataManager
@@ -181,12 +184,8 @@ class InsulinDeliveryLogViewModel {
         let lastAutoBolus = fetchLastAutoBolus(doses: doses)
         let decisions = await fetchDosingDecisions(ids: Set(doses.compactMap(\.decisionId)))
         
-        // map raw event data into delivery log events for display
-        var events = [InsulinDeliveryLogEvent]()
-        handleDoseEvents(doses: doses, decisions: decisions, fetchedDate: fetchedDate, events: &events)
-        handleAutomationEvents(&events)
-        handlePresetEvents(startDate: startDate, fetchedDate: fetchedDate, &events)
-        
+        let events = logEvents(doses: doses, decisions: decisions, startDate: startDate, fetchedDate: fetchedDate)
+
         // update the state of delivery log with the fetched & mapped data
         state = .fetched(
             .init(
@@ -201,14 +200,31 @@ class InsulinDeliveryLogViewModel {
         )
     }
     
+    /// Map raw event data into delivery log events for display.
+    private func logEvents(doses: [DoseEntry], decisions: [UUID: LightDosingDecision], startDate: Date, fetchedDate: Date, endDate: Date = .distantFuture) -> [InsulinDeliveryLogEvent] {
+        var events = [InsulinDeliveryLogEvent]()
+        handleDoseEvents(doses: doses, decisions: decisions, fetchedDate: fetchedDate, endDate: endDate, events: &events)
+        handleAutomationEvents(&events)
+        handlePresetEvents(startDate: startDate, fetchedDate: fetchedDate, &events)
+        return events
+    }
+
+    /// The doses running and the events starting in `interval`, for a log that moves a day at a time.
+    func dayLog(in interval: DateInterval) async throws -> (doses: [DoseEntry], events: [InsulinDeliveryLogEvent]) {
+        let doses = try await loopDataManager.doseStore.getNormalizedDoseEntries(start: interval.start, end: interval.end)
+        let decisions = await fetchDosingDecisions(ids: Set(doses.compactMap(\.decisionId)))
+        let events = logEvents(doses: doses, decisions: decisions, startDate: interval.start, fetchedDate: Date(), endDate: interval.end)
+        return (doses, events.filter { $0.date >= interval.start && $0.date < interval.end })
+    }
+
     private func fetchStatusState() -> InsulinDeliveryOverview.State {
         var insulinSuspended = false
-        if case .suspended = pumpManager.status.basalDeliveryState {
+        if case .suspended = pumpManager?.status.basalDeliveryState {
             insulinSuspended = true
         }
         
         let automationEnabled = loopDataManager.settingsProvider.dosingEnabled
-        let automatedTreatmentState = pumpManager.pumpManagerDelegate?.automatedTreatmentState ?? .neutralNoOverride
+        let automatedTreatmentState = pumpManager?.pumpManagerDelegate?.automatedTreatmentState ?? .neutralNoOverride
 
         if insulinSuspended {
             return .error(status: .suspended)
@@ -238,7 +254,7 @@ class InsulinDeliveryLogViewModel {
             return nil
         }
         
-        guard let currentBasalRate = pumpManager.status.basalDeliveryState?.currentBasalRate(currentScheduledBasalRate: scheduledBasalRate) else {
+        guard let currentBasalRate = pumpManager?.status.basalDeliveryState?.currentBasalRate(currentScheduledBasalRate: scheduledBasalRate) else {
             return nil
         }
 
@@ -548,10 +564,11 @@ class InsulinDeliveryLogViewModel {
         }
     }
     
-    private func handleDoseEvents(doses: [DoseEntry], decisions: [UUID: LightDosingDecision], fetchedDate: Date, events: inout [InsulinDeliveryLogEvent]) {
+    private func handleDoseEvents(doses: [DoseEntry], decisions: [UUID: LightDosingDecision], fetchedDate: Date, endDate: Date, events: inout [InsulinDeliveryLogEvent]) {
         let isPumpSuspended: Bool = {
-            if case .suspended = pumpManager.status.basalDeliveryState {
-                return true
+            // A suspend that began after `endDate` isn't among these doses, whose last one has been resumed.
+            if case .suspended(let since) = pumpManager?.status.basalDeliveryState {
+                return since < endDate
             }
             return false
         }()
