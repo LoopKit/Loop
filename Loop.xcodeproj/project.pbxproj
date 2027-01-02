@@ -785,7 +785,6 @@
 		23B98F0A53A093412229364D /* LogbookScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AEDC42672A7A8C57546EA0C /* LogbookScreen.swift */; };
 		C4B5E0A1D2F3A4B5C6D7E8F9 /* CarbEntryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B5E0A1D2F3A4B5C6D7E8FA /* CarbEntryScreen.swift */; };
 		B0105C4EE0A1D2F3A4B5C6D7 /* BolusScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0105C4EE0A1D2F3A4B5C6D8 /* BolusScreen.swift */; };
-		A1FCE6A4D08288DFBAC671EC /* NowActionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2FCE6A4D08288DFBAC671EC /* NowActionRow.swift */; };
 		A1FDCD963ACE8C143B9B8D8E /* PresetHistoryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2FDCD963ACE8C143B9B8D8E /* PresetHistoryScreen.swift */; };
 		A196B3C56E7AD120EFD2591D /* PresetSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A296B3C56E7AD120EFD2591D /* PresetSheet.swift */; };
 		A11E9377762B950606F48407 /* PresetsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21E9377762B950606F48407 /* PresetsScreen.swift */; };
@@ -1712,7 +1711,6 @@
 		7AEDC42672A7A8C57546EA0C /* LogbookScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogbookScreen.swift; sourceTree = "<group>"; };
 		C4B5E0A1D2F3A4B5C6D7E8FA /* CarbEntryScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarbEntryScreen.swift; sourceTree = "<group>"; };
 		B0105C4EE0A1D2F3A4B5C6D8 /* BolusScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BolusScreen.swift; sourceTree = "<group>"; };
-		A2FCE6A4D08288DFBAC671EC /* NowActionRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowActionRow.swift; sourceTree = "<group>"; };
 		A2FDCD963ACE8C143B9B8D8E /* PresetHistoryScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetHistoryScreen.swift; sourceTree = "<group>"; };
 		A296B3C56E7AD120EFD2591D /* PresetSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetSheet.swift; sourceTree = "<group>"; };
 		A21E9377762B950606F48407 /* PresetsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetsScreen.swift; sourceTree = "<group>"; };
@@ -3202,7 +3200,6 @@
 				844BECBB6357021979B9443F /* MainTabBarController.swift */,
 				C4B5E0A1D2F3A4B5C6D7E8FA /* CarbEntryScreen.swift */,
 				B0105C4EE0A1D2F3A4B5C6D8 /* BolusScreen.swift */,
-				A2FCE6A4D08288DFBAC671EC /* NowActionRow.swift */,
 				A2FDCD963ACE8C143B9B8D8E /* PresetHistoryScreen.swift */,
 				A296B3C56E7AD120EFD2591D /* PresetSheet.swift */,
 				A21E9377762B950606F48407 /* PresetsScreen.swift */,
@@ -3903,7 +3900,6 @@
 				23B98F0A53A093412229364D /* LogbookScreen.swift in Sources */,
 				C4B5E0A1D2F3A4B5C6D7E8F9 /* CarbEntryScreen.swift in Sources */,
 				B0105C4EE0A1D2F3A4B5C6D7 /* BolusScreen.swift in Sources */,
-				A1FCE6A4D08288DFBAC671EC /* NowActionRow.swift in Sources */,
 				A1FDCD963ACE8C143B9B8D8E /* PresetHistoryScreen.swift in Sources */,
 				A196B3C56E7AD120EFD2591D /* PresetSheet.swift in Sources */,
 				A11E9377762B950606F48407 /* PresetsScreen.swift in Sources */,
