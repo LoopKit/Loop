@@ -17,6 +17,9 @@ public class RecentGlucoseTableViewCell: UITableViewCell {
     override public func awakeFromNib() {
         super.awakeFromNib()
 
+        title.text = NSLocalizedString("No Recent Glucose", comment: "The title of the cell indicating no recent glucose data")
+        caption.text = NSLocalizedString("Tap to add", comment: "The caption of the cell prompting to add a manual glucose entry")
+
         paddedView.layer.masksToBounds = true
         paddedView.layer.cornerRadius = 10
         paddedView.layer.borderWidth = 1

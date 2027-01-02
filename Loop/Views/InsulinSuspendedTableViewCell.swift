@@ -18,6 +18,9 @@ public class InsulinSuspendedTableViewCell: UITableViewCell {
     override public func awakeFromNib() {
         super.awakeFromNib()
 
+        label.text = NSLocalizedString("Insulin Suspended", comment: "The title of the cell indicating insulin delivery is suspended")
+        tapToResumeLabel.text = NSLocalizedString("Tap to Resume", comment: "The subtitle of the cell displaying an action to resume insulin delivery")
+
         paddedView.layer.masksToBounds = true
         paddedView.layer.cornerRadius = 10
         paddedView.layer.borderWidth = 1
