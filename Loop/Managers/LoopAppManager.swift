@@ -185,6 +185,7 @@ class LoopAppManager: NSObject {
 
         if isLaunchComplete {
             askUserToConfirmLoopReset()
+            openPendingCarbEntry()
         }
     }
 
@@ -205,6 +206,7 @@ class LoopAppManager: NSObject {
         precondition(state == .launchManagers)
 
         windowProvider?.window?.tintColor = .loopAccent
+        windowProvider?.window?.overrideUserInterfaceStyle = LoopAppearancePreference.current.interfaceStyle
         OrientationLock.deviceOrientationController = self
 
         resetLoopManager = ResetLoopManager(delegate: self)
@@ -534,6 +536,16 @@ class LoopAppManager: NSObject {
 
         analyticsServicesManager.application(didFinishLaunchingWithOptions: launchOptions)
 
+        NotificationCenter.default.publisher(for: LoopAppearancePreference.didChange)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.windowProvider?.window?.overrideUserInterfaceStyle = LoopAppearancePreference.current.interfaceStyle }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: LoopInterfacePreference.didChange)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.relaunchHomeScreenForInterfaceChange() }
+            .store(in: &cancellables)
+
         state = state.next
 
         await loopDataManager.updateDisplayState()
@@ -636,14 +648,14 @@ class LoopAppManager: NSObject {
             return SetupHistory(settings: settings, experiments: experiments, custom: CustomSetupChangeStore().changes)
         }
         viewModel.outcomesPackageBuilder = criticalEventLogExportManager.map { OutcomesPackageBuilder(logs: $0.logs) }
+        viewModel.historyProvider = LoopHistoryProvider(deviceManager: deviceDataManager, loopDataManager: loopDataManager,
+                                                        settingsManager: settingsManager, temporaryPresetsManager: temporaryPresetsManager)
 
         return viewModel
     }()
 
-    private func launchHomeScreen() async {
-        dispatchPrecondition(condition: .onQueue(.main))
-        precondition(state == .launchHomeScreen)
-        
+    /// Builds the status screen and makes it (or the redesign's tabs around it) the window's root.
+    private func installHomeScreen() {
         let viewModel = StatusTableViewModel(
             alertPermissionsChecker: alertPermissionsChecker,
             alertMuter: alertManager.alertMuter,
@@ -669,26 +681,58 @@ class LoopAppManager: NSObject {
 
         self.statusTableViewController = statusTableView.viewController
         
-        var rootNavigationController = rootViewController as? RootNavigationController
-        if rootNavigationController == nil {
-            rootNavigationController = RootNavigationController()
-            rootViewController = rootNavigationController
-        }
+        let showsActionTabs = !LoopInterfacePreference.useRedesign
+        let statusScreen = UIHostingController(
+            rootView: statusTableView
+                .showsActionTabs(showsActionTabs)
+                .environmentObject(deviceDataManager.displayGlucosePreference)
+                .environment(\.appName, Bundle.main.bundleDisplayName)
+                .environment(\.isInvestigationalDevice, FeatureFlags.isInvestigationalDevice)
+                .environment(\.guidanceColors, .default)
+                .environment(\.loopStatusColorPalette, .loopStatus)
+                .environment(\.colorPalette, .default)
+                .environment(\.settingsManager, settingsManager)
+                .environment(\.temporaryPresetsManager, temporaryPresetsManager)
+                .edgesIgnoringSafeArea(.top)
+        )
 
-        rootNavigationController?.setViewControllers([
-            UIHostingController(
-                rootView: statusTableView
-                    .environmentObject(deviceDataManager.displayGlucosePreference)
-                    .environment(\.appName, Bundle.main.bundleDisplayName)
-                    .environment(\.isInvestigationalDevice, FeatureFlags.isInvestigationalDevice)
-                    .environment(\.guidanceColors, .default)
-                    .environment(\.loopStatusColorPalette, .loopStatus)
-                    .environment(\.colorPalette, .default)
-                    .environment(\.settingsManager, settingsManager)
-                    .environment(\.temporaryPresetsManager, temporaryPresetsManager)
-                    .edgesIgnoringSafeArea(.top)
+        LoopInterfacePreference.syncToExtensions()
+        if LoopInterfacePreference.useRedesign {
+            let rootNavigationController = RootNavigationController()
+            rootNavigationController.setViewControllers([statusScreen], animated: false)
+            rootViewController = MainTabBarController(
+                rootNavigationController: rootNavigationController,
+                statusTableViewController: statusTableView.viewController,
+                deviceManager: deviceDataManager,
+                loopDataManager: loopDataManager,
+                settingsManager: settingsManager
             )
-        ], animated: true)
+        } else {
+            var rootNavigationController = rootViewController as? RootNavigationController
+            if rootNavigationController == nil {
+                rootNavigationController = RootNavigationController()
+                rootViewController = rootNavigationController
+            }
+
+            rootNavigationController?.setViewControllers([statusScreen], animated: true)
+        }
+    }
+
+    /// Swaps between the classic and redesigned interface once Loop is running.
+    private func relaunchHomeScreenForInterfaceChange() {
+        guard state == .launchComplete else { return }
+        if let presented = rootViewController?.presentedViewController {
+            presented.dismiss(animated: true) { [weak self] in self?.installHomeScreen() }
+        } else {
+            installHomeScreen()
+        }
+    }
+
+    private func launchHomeScreen() async {
+        dispatchPrecondition(condition: .onQueue(.main))
+        precondition(state == .launchHomeScreen)
+
+        installHomeScreen()
 
         await deviceDataManager.refreshDeviceData()
 
@@ -772,6 +816,7 @@ class LoopAppManager: NSObject {
         }
 
         analyticsServicesManager.didOpenFromLink()
+        (rootViewController as? MainTabBarController)?.showNow()
 
         switch deeplink {
         case let .carbEntry(carbEntryLink):
@@ -799,7 +844,7 @@ class LoopAppManager: NSObject {
     func userActivity(_ userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
         if userActivity.activityType == NewCarbEntryIntent.className {
             log.default("Restoring %{public}@ intent", userActivity.activityType)
-            rootViewController?.restoreUserActivityState(.forNewCarbEntry())
+            openCarbEntry(.forNewCarbEntry())
             return true
         }
 
@@ -814,6 +859,23 @@ class LoopAppManager: NSObject {
         default:
             return false
         }
+    }
+
+    /// An activity that arrived while Loop was still launching, for the redesign's home screen to open.
+    private var pendingCarbEntry: NSUserActivity?
+
+    private func openCarbEntry(_ activity: NSUserActivity) {
+        if LoopInterfacePreference.useRedesign, !isLaunchComplete {
+            pendingCarbEntry = activity
+        } else {
+            rootViewController?.restoreUserActivityState(activity)
+        }
+    }
+
+    private func openPendingCarbEntry() {
+        guard let activity = pendingCarbEntry else { return }
+        pendingCarbEntry = nil
+        openCarbEntry(activity)
     }
 
     // MARK: - Interface
@@ -1129,7 +1191,8 @@ extension LoopAppManager: UNUserNotificationCenterDelegate {
                 let mealTime = userInfo[LoopNotificationUserInfoKey.missedMealTime.rawValue] as? Date,
                 let carbAmount = userInfo[LoopNotificationUserInfoKey.missedMealCarbAmount.rawValue] as? Double
             {
-                let missedEntry = NewCarbEntry(syncIdentifier: UUID().uuidString, quantity: LoopQuantity(unit: .gram,
+                // Add carbs takes the meal's time from `date`, which would otherwise be now.
+                let missedEntry = NewCarbEntry(date: mealTime, syncIdentifier: UUID().uuidString, quantity: LoopQuantity(unit: .gram,
                                                                          doubleValue: carbAmount),
                                                     startDate: mealTime,
                                                     foodType: nil,
@@ -1137,7 +1200,7 @@ extension LoopAppManager: UNUserNotificationCenterDelegate {
                 carbActivity.update(from: missedEntry, isMissedMeal: true)
             }
             
-            rootViewController?.restoreUserActivityState(carbActivity)
+            openCarbEntry(carbActivity)
             
         default:
             let userInfo = response.notification.request.content.userInfo

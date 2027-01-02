@@ -33,16 +33,28 @@ struct TimeInRangeStripe: View {
                 }
             }
             .frame(height: 14)
-            .clipShape(RoundedRectangle(cornerRadius: 4))
-            Text(String(format: NSLocalizedString("%1$@ low · %2$@ high", comment: "Time below and above range for a period (1: percent below, 2: percent above)"),
-                        percent(timeInRange[.low, default: 0] + timeInRange[.veryLow, default: 0]),
-                        percent(timeInRange[.high, default: 0] + timeInRange[.veryHigh, default: 0])))
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .monospacedDigit()
+            .clipShape(RoundedRectangle(cornerRadius: inRedesign(7, classic: 4)))
+            Group {
+                if LoopInterfacePreference.useRedesign {
+                    // Each figure sits under its own end of the bar.
+                    HStack {
+                        Text(String(format: NSLocalizedString("%1$@ low", comment: "Time below range for a period, under the low end of its bar. (1: percent)"), low))
+                        Spacer()
+                        Text(String(format: NSLocalizedString("%1$@ high", comment: "Time above range for a period, under the high end of its bar. (1: percent)"), high))
+                    }
+                } else {
+                    Text(String(format: NSLocalizedString("%1$@ low · %2$@ high", comment: "Time below and above range for a period (1: percent below, 2: percent above)"), low, high))
+                }
+            }
+            .font(.caption)
+            .foregroundColor(.secondary)
+            .monospacedDigit()
         }
         .accessibilityElement(children: .combine)
     }
+
+    private var low: String { percent(timeInRange[.low, default: 0] + timeInRange[.veryLow, default: 0]) }
+    private var high: String { percent(timeInRange[.high, default: 0] + timeInRange[.veryHigh, default: 0]) }
 
     private func percent(_ fraction: Double) -> String {
         fraction.formatted(.percent.precision(.fractionLength(fraction < 0.1 ? 1 : 0)))
@@ -82,7 +94,7 @@ struct MedianComparisonChartView: View {
                 var path = Path()
                 if let first = points.first {
                     path.move(to: first)
-                    AGPChartView.addSmoothCurve(through: points, to: &path)
+                    addSmoothCurve(through: points, to: &path)
                 }
                 return path
             }
@@ -99,7 +111,7 @@ struct MedianComparisonChartView: View {
                 var band = curve(afterSorted, \.p75)
                 let lower = afterSorted.reversed().map { CGPoint(x: x($0), y: y($0.p25)) }
                 band.addLine(to: lower[0])
-                AGPChartView.addSmoothCurve(through: lower, to: &band)
+                addSmoothCurve(through: lower, to: &band)
                 band.closeSubpath()
                 ctx.fill(band, with: .color(Color.accentColor.opacity(0.15)))
             }
@@ -116,5 +128,20 @@ struct MedianComparisonChartView: View {
             }
         }
         .accessibilityLabel(Text(NSLocalizedString("Median glucose by time of day, before and since the change", comment: "Accessibility label for the setup comparison chart")))
+    }
+}
+
+/// Append a smooth (Catmull-Rom) curve through `points` to a path already
+/// positioned at `points[0]`.
+private func addSmoothCurve(through points: [CGPoint], to path: inout Path) {
+    guard points.count > 1 else { return }
+    for i in 0..<(points.count - 1) {
+        let p0 = points[max(0, i - 1)]
+        let p1 = points[i]
+        let p2 = points[i + 1]
+        let p3 = points[min(points.count - 1, i + 2)]
+        let c1 = CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6)
+        let c2 = CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6)
+        path.addCurve(to: p2, control1: c1, control2: c2)
     }
 }

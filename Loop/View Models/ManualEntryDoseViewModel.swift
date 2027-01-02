@@ -47,6 +47,25 @@ final class ManualEntryDoseViewModel: ObservableObject {
     @Published var preMealOverride: TemporaryScheduleOverride?
     private var savedPreMealOverride: TemporaryScheduleOverride?
     @Published var scheduleOverride: TemporaryScheduleOverride?
+    @Published private(set) var suspendThreshold: LoopQuantity?
+    /// The entered dose that `predictedGlucoseValues` are for.
+    struct PredictedDose {
+        let units: Double
+        let date: Date
+        let insulinType: InsulinType
+        let insulinModel: InsulinModel
+
+        /// How much of it is working at `now`, which is none of a dose for later.
+        func stillActive(at now: Date) -> Double {
+            let elapsed = now.timeIntervalSince(date)
+            return elapsed < 0 ? 0 : units * insulinModel.percentEffectRemaining(at: elapsed)
+        }
+
+        func isFor(units: Double, date: Date, insulinType: InsulinType) -> Bool {
+            self.units == units && self.date == date && self.insulinType == insulinType
+        }
+    }
+    @Published private(set) var predictedDose: PredictedDose?
 
     @Published var enteredBolus = LoopQuantity(unit: .internationalUnit, doubleValue: 0)
     private var isInitiatingSaveOrBolus = false
@@ -67,6 +86,21 @@ final class ManualEntryDoseViewModel: ObservableObject {
     @Published var selectedDoseDate: Date = Date()
     
     var insulinTypePickerOptions: [InsulinType]
+
+    /// Allow 6 hours before & after due to longest DIA
+    static var doseDateRange: ClosedRange<Date> {
+        Date().addingTimeInterval(-.hours(6))...Date().addingTimeInterval(.hours(6))
+    }
+
+    static let doseAmountFormatter: NumberFormatter = {
+        let quantityFormatter = QuantityFormatter(for: .internationalUnit)
+        return quantityFormatter.numberFormatter
+    }()
+
+    /// What was typed, in units; zero when it isn't a number.
+    static func doseAmount(from text: String) -> Double {
+        doseAmountFormatter.number(from: text)?.doubleValue ?? 0
+    }
 
     // MARK: - Seams
     private weak var delegate: ManualDoseViewModelDelegate?
@@ -228,7 +262,8 @@ final class ManualEntryDoseViewModel: ObservableObject {
 
         let state = await delegate.algorithmDisplayState
 
-        let insulinModel = delegate.insulinModel(for: selectedInsulinType)
+        let insulinType = selectedInsulinType
+        let insulinModel = delegate.insulinModel(for: insulinType)
 
         let enteredBolusDose = SimpleInsulinDose(
             deliveryType: .bolus,
@@ -257,6 +292,7 @@ final class ManualEntryDoseViewModel: ObservableObject {
         } else {
             predictedGlucoseValues = []
         }
+        predictedDose = PredictedDose(units: enteredBolusDose.volume, date: enteredBolusDose.startDate, insulinType: insulinType, insulinModel: insulinModel)
 
         updateSettings()
     }
@@ -267,6 +303,7 @@ final class ManualEntryDoseViewModel: ObservableObject {
         }
 
         targetGlucoseSchedule = delegate.settings.glucoseTargetRangeSchedule
+        suspendThreshold = delegate.settings.suspendThreshold?.quantity
         scheduleOverride = delegate.scheduleOverride
 
         if preMealOverride?.hasFinished() == true {
