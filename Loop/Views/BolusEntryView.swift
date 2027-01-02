@@ -63,7 +63,7 @@ struct BolusEntryView: View {
         }
         .navigationBarTitle(self.title, displayMode: .inline)
         .supportedInterfaceOrientations(.portrait)
-        .alert(item: self.$viewModel.activeAlert, content: self.alert(for:))
+        .alert(item: self.$viewModel.activeAlert, content: { Self.alert(for: $0, viewModel: viewModel, displayGlucosePreference: displayGlucosePreference) })
         .onReceive(self.viewModel.$recommendedBolus) { recommendation in
             // If the recommendation changes, and the user has not edited the bolus amount, update the bolus amount
             let amount = recommendation?.doubleValue(for: .internationalUnit) ?? 0
@@ -418,7 +418,7 @@ struct BolusEntryView: View {
         .accessibilityIdentifier("button_bolusAction")
     }
 
-    private func alert(for alert: BolusEntryViewModel.Alert) -> SwiftUI.Alert {
+    static func alert(for alert: BolusEntryViewModel.Alert, viewModel: BolusEntryViewModel, displayGlucosePreference: DisplayGlucosePreference) -> SwiftUI.Alert {
         switch alert {
         case .recommendationChanged:
             return SwiftUI.Alert(

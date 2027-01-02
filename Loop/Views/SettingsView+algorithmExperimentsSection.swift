@@ -8,6 +8,7 @@
 
 import Foundation
 import SwiftUI
+import LoopAlgorithm
 import LoopKit
 import LoopKitUI
 
@@ -156,4 +157,15 @@ extension UserDefaults {
         }
     }
 
+}
+
+extension ExperimentOption {
+    var defaultsKey: String {
+        switch self {
+        case .guardAndRunway: return UserDefaults.Key.GuardAndRunwayEnabled.rawValue
+        case .slowRetrospectiveCorrection: return UserDefaults.Key.SlowRetrospectiveCorrectionEnabled.rawValue
+        case .glucoseBasedApplicationFactor: return UserDefaults.Key.GlucoseBasedApplicationFactorEnabled.rawValue
+        case .integralRetrospectiveCorrection: return UserDefaults.Key.IntegralRetrospectiveCorrectionEnabled.rawValue
+        }
+    }
 }
